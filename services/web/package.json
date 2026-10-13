@@ -27,7 +27,8 @@
     "db:reset:users": "node scripts/reset-user-data.ts",
     "dev:bucket": "node scripts/create-bucket.mjs",
     "db:codegen": "kysely-codegen --out-file src/db/types.ts --exclude-pattern \"*.kysely_migration*\"",
-    "typecheck": "pnpm --filter @buttery/lexicons build && tsc && tsc -p tsconfig.sw.json"
+    "typecheck": "pnpm --filter @buttery/lexicons build && tsc && tsc -p tsconfig.sw.json",
+    "mcp:inspect": "mcp-inspector --config mcp-inspector.json"
   },
   "dependencies": {
     "@atproto/lex": "^0.8.5",
@@ -38,12 +39,16 @@
     "@aws-sdk/s3-presigned-post": "^3.1200.0",
     "@aws-sdk/s3-request-presigner": "^3.1200.0",
     "@base-ui/react": "^1.10.0",
+    "@better-auth/cimd": "^1.7.32",
+    "@better-auth/mcp": "^1.7.32",
+    "@better-auth/oauth-provider": "^1.7.32",
     "@buttery/food": "workspace:*",
     "@buttery/lexicons": "workspace:*",
     "@buttery/pipeline-contract": "workspace:*",
     "@buttery/recipe-extract": "workspace:*",
     "@buttery/recipe-schemas": "workspace:*",
     "@mantine/hooks": "^9.9.3",
+    "@modelcontextprotocol/server": "^2.3.1",
     "@posthog/react": "^1.11.4",
     "@resvg/resvg-js": "^2.6.2",
     "@tailwindcss/vite": "^4.3.5",
@@ -82,6 +87,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@modelcontextprotocol/inspector": "^2.10.1",
     "@playwright/test": "^1.66.1",
     "@tailwindcss/typography": "^0.5.20",
     "@tanstack/devtools-vite": "^0.8.8",
