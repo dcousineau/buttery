@@ -20,7 +20,7 @@
     "prepare": "husky"
   },
   "devDependencies": {
-    "@danilocampos/coherence": "^0.37.1",
+    "@posthog/coherence": "^1.18.0",
     "@resvg/resvg-js": "^2.6.2",
     "@types/node": "^26.5.1",
     "husky": "^9.1.7",
