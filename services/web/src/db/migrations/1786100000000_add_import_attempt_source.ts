@@ -1,4 +1,4 @@
-import { type Kysely, sql } from "kysely";
+import type { Kysely } from "kysely";
 
 /**
  * Record HOW an import attempt reached us (Phase C, docs/plans/2026-08-02-create-recipes.md).
@@ -25,7 +25,6 @@ export async function up(db: Kysely<any>): Promise<void> {
     .alterTable("recipe_import_attempt")
     .addColumn("source", "text", (col) => col.notNull().defaultTo("scrape"))
     .execute();
-  void sql;
 }
 
 // oxlint-disable-next-line typescript/no-explicit-any

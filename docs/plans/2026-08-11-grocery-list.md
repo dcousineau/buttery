@@ -259,7 +259,7 @@ so `grocery.db.test.ts` reaches the logic without faking a session. Server-only 
 - `getGroceryList()` → items in canonical aisle order, each with its source recipes resolved
   to titles and ids.
 - `toggleGroceryItem({ itemId, checked })`, `updateGroceryItem({ itemId, displayName?,
-quantity?, unit? })`, `removeGroceryItem({ itemId })`.
+  quantity?, unit? })`, `removeGroceryItem({ itemId })`.
 
 ---
 

@@ -239,7 +239,7 @@ The same recipe as Microdata, annotating markup a human actually reads:
 ```html
 <div itemscope itemtype="https://schema.org/Recipe">
   <h1 itemprop="name">Grilled Cheese</h1>
-  <p>Makes <span itemprop="recipeYield">1 sandwich</span> in <meta itemprop="cookTime" content="PT6M" />6 minutes.</p>
+  <p>Makes <span itemprop="recipeYield">1 sandwich</span> in <meta itemprop="cookTime" content="PT6M" /> 6 minutes.</p>
   <ul>
     <li itemprop="recipeIngredient">2 slices bread</li>
     <li itemprop="recipeIngredient">2 slices cheddar</li>

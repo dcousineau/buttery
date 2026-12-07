@@ -202,7 +202,9 @@ No `@atproto/identity`/`@atproto/api` in the workspace. Best-effort over HTTP: (
 
 ```ts
 type OnboardingVerdict =
-  { kind: "active"; householdId: string; name: string } | { kind: "pick"; households: HouseholdSummary[] } | { kind: "onboard"; pendingInvites: PendingInvite[] };
+  | { kind: "active"; householdId: string; name: string }
+  | { kind: "pick"; households: HouseholdSummary[] }
+  | { kind: "onboard"; pendingInvites: PendingInvite[] };
 // PendingInvite = { inviteId, householdName, inviterHandle: string|null, role }
 ```
 

@@ -13,14 +13,14 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@atproto/api": "^0.20.44",
-    "@atproto/dev-env": "^0.6.7",
-    "@did-plc/lib": "^0.0.4",
+    "@atproto/api": "^0.33.1",
+    "@atproto/dev-env": "^0.8.3",
+    "@did-plc/lib": "^1.0.0",
     "@did-plc/server": "0.0.1",
-    "multiformats": "^14.0.5"
+    "multiformats": "^14.0.8"
   },
   "devDependencies": {
-    "@types/node": "^26.5.1",
+    "@types/node": "^26.6.11",
     "typescript": "^7.0.2"
   }
 }

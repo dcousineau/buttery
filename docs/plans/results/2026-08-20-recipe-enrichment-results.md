@@ -138,7 +138,7 @@ Stack up via `process-compose`, browser driven with Playwright, `127.0.0.1` thro
    `meat-and-dairy-cooccurrence` citing all three. Nobody typed a label.
 4. **Backfill (§12.5).** `POST /jobs/recipe-enrichment {"name":"backfill","data":{"limit":50}}`
    claimed 33, fanned them out, and the report folded them: `succeeded: 33, failed: 0, ok: 33,
-remaining: 0`. A second POST claimed 0 — the fingerprint short-circuit holding.
+   remaining: 0`. A second POST claimed 0 — the fingerprint short-circuit holding.
 5. **The dev panel (§12.3).** A `<details>` pinned bottom-right, collapsed to
    "ENRICHMENT · DEV ONLY · OK · V1" and expanding to status, classifier version, and every
    label's verdict, confidence, method and evidence lines — each `not_detected` carrying its own

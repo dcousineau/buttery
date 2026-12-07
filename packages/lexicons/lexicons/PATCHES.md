@@ -3,7 +3,7 @@
 The `exchange.recipe.*` lexicons published on the AT Protocol network
 (`did:plc:4cx7ts7lqgjtsfquo53qo3sz`, resolved via the `_lexicon.recipe.exchange`
 DNS record) predate `@atproto/lex`'s stricter Lexicon validator. `@atproto/api`'s
-older, laxer validator accepts them as-is, but `@atproto/lex` (lex-schema 0.2.2)
+older, laxer validator accepts them as-is, but `@atproto/lex` (lex-schema 0.4.0)
 rejects several non-conformant constructs.
 
 To generate typed code we vendor the four lexicons into `lexicons/` and apply the
@@ -18,8 +18,8 @@ covers the network-installed deps `app.bsky.embed.defs` and
 | ------------ | ----------------------------------------------------------------- | ----------------------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | recipe.json  | `nutrition.fatContent` / `proteinContent` / `carbohydrateContent` | `type: number`          | `type: string`                 | Lexicon has no float type; **on the wire these are strings** (e.g. `"5.0"`), so `string` is both valid and wire-accurate. `calories` is a genuine integer and is left as-is. |
 | recipe.json  | `nutrition` (property)                                            | inline `type: object`   | `ref` → `#nutrition` def       | Lexicon forbids inline nested objects; must be a named def.                                                                                                                  |
-| defs.json    | `attributionShow.airDate`                                         | `format: date`          | (format removed)               | `date` format unsupported by lex-schema 0.2.2 (only `datetime` is).                                                                                                          |
-| profile.json | `email`                                                           | `format: email`         | (format removed)               | `email` format unsupported by lex-schema 0.2.2.                                                                                                                              |
+| defs.json    | `attributionShow.airDate`                                         | `format: date`          | (format removed)               | `date` format unsupported by lex-schema 0.4.0 (only `datetime` is).                                                                                                          |
+| profile.json | `email`                                                           | `format: email`         | (format removed)               | `email` format unsupported by lex-schema 0.4.0.                                                                                                                              |
 | profile.json | `address.latitude` / `longitude`                                  | `type: number`          | `type: string`                 | No float type. Wire encoding **unverified** (no live profile records exist yet); `string` chosen to match the recipe nutrition convention.                                   |
 | profile.json | `address` (property)                                              | inline `type: object`   | `ref` → `#address` def         | Inline nested object → named def.                                                                                                                                            |
 | profile.json | `links.items`                                                     | inline `type: object`   | `ref` → `#link` def            | Lexicon forbids arrays of inline objects.                                                                                                                                    |

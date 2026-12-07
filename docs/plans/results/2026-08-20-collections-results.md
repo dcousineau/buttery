@@ -353,7 +353,7 @@ local rows"**; and the whole publish-and-add combo including each mapped refusal
 6. **`publishCollection` throws (rather than returning a variant) for a collection that is
    not this household's, or that lost the publish race.** Both are "this id does not name a
    thing you can publish", not a decision a user can make — the same call `fileRecipesInto
-Collection` already makes for an unknown collection.
+   Collection` already makes for an unknown collection.
 
 7. **The kill switch gates publish only.** §5 attaches `isAtprotoPublishEnabled` to
    `publishCollection`, and unpublish/delete deliberately do not consult it: the switch stops
@@ -536,7 +536,7 @@ publish surface (M5).
 - **M4 (mobile).** `CollectionsTree` takes `{ householdId, onNavigate?, className? }` and
   nothing else: it reads its own two cached queries, resolves the active scope from the URL
   itself, and owns the edit dialog. `CollectionsSheet` is `<Sheet>` + `<CollectionsTree
-householdId={hid} onNavigate={close} />`, with **no edit to this file**. `onNavigate` fires
+  householdId={hid} onNavigate={close} />`, with **no edit to this file**. `onNavigate` fires
   after every row click and after a quick-add lands. `CollectionChips` carries a `TODO(m4)`
   at the spot where the `<md` affordance becomes the "File this recipe" button.
 - **M5 (publish).** `EditCollectionDialog`'s header comment names where the publish section

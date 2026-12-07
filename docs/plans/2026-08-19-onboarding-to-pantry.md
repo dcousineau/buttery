@@ -198,7 +198,7 @@ bundle:
 
 - `getHouseholdNudges({ householdId })` (GET) — `assertMember`, then one query returning
   `{ inviteNudge: boolean }`: true ⇔ the live member count (`deleted_at is null and tombstoned
-= false`) is exactly 1 **and** `settings->>'inviteNudgeDismissedAt'` is null.
+  = false`) is exactly 1 **and** `settings->>'inviteNudgeDismissedAt'` is null.
 - `dismissInviteNudge({ householdId })` (POST) — `assertMember`, then merge
   `{"inviteNudgeDismissedAt": <now>}` into `settings` (`settings || jsonb_build_object(...)`).
 

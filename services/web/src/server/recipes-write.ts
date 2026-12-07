@@ -1072,7 +1072,6 @@ async function buildRecordFromRow(
 
 function stripStamps(record: RecipeRecord): Omit<RecipeRecord, "$type" | "createdAt" | "updatedAt"> & Partial<Pick<RecipeRecord, "createdAt" | "updatedAt">> {
   const { $type: _t, createdAt, updatedAt, ...rest } = record;
-  void _t;
   return { ...rest, createdAt, updatedAt };
 }
 

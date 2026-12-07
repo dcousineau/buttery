@@ -202,7 +202,7 @@ dev PDS and writes local records into the (railway dev) Postgres.
 3. Publish a recipe in-app → `status` is success, not `publish_disabled`.
 4. Confirm the record exists in the **local** PDS via the task-5 helper (the
    agent path) — or `curl
-"http://127.0.0.1:2583/xrpc/com.atproto.repo.listRecords?repo=<did>&collection=exchange.recipe.recipe"`,
+   "http://127.0.0.1:2583/xrpc/com.atproto.repo.listRecords?repo=<did>&collection=exchange.recipe.recipe"`,
    or point `pdsls.dev` at the local PDS.
 5. Run the local cron sweep (task 6) → the recipe row lands in the dev Postgres;
    confirm via `mcp__postgres__execute_sql`. This closes the full agent-verifiable

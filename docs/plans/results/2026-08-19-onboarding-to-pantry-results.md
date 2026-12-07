@@ -45,12 +45,12 @@ path.
 ### The pantry nudge (§6)
 
 - **Migration** `1787183960210_household_settings_jsonb` — `household.settings jsonb not
-null default '{}'::jsonb`, created via `db:migrate:new` (never hand-named), then
+  null default '{}'::jsonb`, created via `db:migrate:new` (never hand-named), then
   `db:migrate:up` + `db:codegen`.
 - **`server/household/settings.ts`** — `getHouseholdNudges({ householdId })` (GET,
   `assertMember`, one query: live member count `= 1` AND `settings->>'inviteNudgeDismissedAt'`
   null) and `dismissInviteNudge({ householdId })` (POST, `assertMember`, `settings ||
-jsonb_build_object(...)`). Both use the dynamic-`import()`-inside-the-handler pattern.
+  jsonb_build_object(...)`). Both use the dynamic-`import()`-inside-the-handler pattern.
   Exported through `lib/api/transport.ts`.
 - **`components/pantry/InviteYourHouseCard.tsx`** — primary link to `/households` (where the
   invite form lives) plus a ghost "Not now" that dismisses optimistically.

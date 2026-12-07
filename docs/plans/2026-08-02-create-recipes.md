@@ -157,7 +157,7 @@ Follow the authenticated-mutation prologue from `household-recipes.ts:331-336`
      `{ name: <site/domain>, url: sourceUrl }`. Else require a valid attribution
      union already present. Reject (typed error) if absent/invalid.
   3. **Lexicon validation:** `recipe.safeValidate({ $type, …record, createdAt,
-updatedAt })`; on failure return field-path issues to the client.
+     updatedAt })`; on failure return field-path issues to the client.
   4. **Dedupe (publish only):** if `publish` and `sourceUrl` matches an existing
      **public** record's website attribution → return a `DUPLICATE` result with
      the existing recipe id (client redirects; nothing written).
@@ -384,7 +384,7 @@ Contract:
 - Add a Redis service (Railway, via `.railway/railway.ts`) + `ioredis` dep. New
   `services/web/src/lib/redis.ts` lazy singleton (mirror `lib/db.ts` shape).
 - `scrapeRecipe({ url })` server fn: rate-limit key `scrape:{did}`, `SET NX PX
-60000` → on hit return a generic `RATE_LIMITED` result. **Do not return or
+  60000` → on hit return a generic `RATE_LIMITED` result. **Do not return or
   display the window / retry-after / countdown** — the UI shows only a generic
   "you're going too fast, slow down and try again shortly" message (don't leak
   the limit timing to a potential abuser).

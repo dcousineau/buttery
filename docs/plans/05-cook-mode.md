@@ -296,7 +296,7 @@ interface Timer {
 - **Running** timers store absolute `endsAt`; `remaining = endsAt - now()`.
   **Never** decrement a stored counter.
 - **Paused** store `pausedRemainingMs`; resume → `endsAt = now() +
-pausedRemainingMs`, status `running`.
+  pausedRemainingMs`, status `running`.
 - A single global `setInterval` (250–1000ms) drives **re-render only** (recompute
   from `endsAt`), plus recompute on `visibilitychange`/`focus` so a returning page
   snaps to correct remaining and **fires anything that expired while hidden**
@@ -452,7 +452,7 @@ mode but de-emphasized**:
   the next visibility/tick per §7.3).
 - **Versioning:** a manual **`TIMER_STATE_VERSION`** constant with the comment:
   > `// Bump TIMER_STATE_VERSION on any breaking change to the persisted timer
-shape. Mismatched payloads are discarded, not migrated.`
+  > shape. Mismatched payloads are discarded, not migrated.`
   > Load mismatch → discard.
 - **TTL:** drop timers whose `endsAt`/`firedAt` is older than a cutoff on load so
   a days-old tab doesn't resurrect zombie alarms. Use the same **6h** cutoff as
@@ -491,13 +491,13 @@ The "duration → timer" affordance appears in **both** cook-mode steps and the
 - **`labelFor(prefixText) → string`**: verb-stemmer over the ~14 words before the
   time (then the whole prefix), stemming (`-ing/-ed/-es/-s/-d`, `-e` restore),
   matched against the verb table (`bake, roast, simmer, boil, rest, cool, chill,
-heat, preheat, brown, whisk, melt, sauté, sear, steam, toast, fry, reduce,
-marinate, knead, proof, soak, stir, cook, swirl, warm, broil, poach, braise,
-set`), prefix-match fallback, then a noun table (`oven, skillet, pan, batter,
-dough, butter`), else "Timer". Keep tables as data.
+  heat, preheat, brown, whisk, melt, sauté, sear, steam, toast, fry, reduce,
+  marinate, knead, proof, soak, stir, cook, swirl, warm, broil, poach, braise,
+  set`), prefix-match fallback, then a noun table (`oven, skillet, pan, batter,
+  dough, butter`), else "Timer". Keep tables as data.
 - **Rendering:** a shared `StepText`/`TimeToken` component renders the tokens;
   time tokens are `<button>`s that call `addTimer({ recipeId, recipeTitle, label,
-seconds })` (stop propagation so tapping a time in cook mode doesn't also center
+  seconds })` (stop propagation so tapping a time in cook mode doesn't also center
   the step). Used by both `StepView` (cook) and the detail-pane method list.
   - In the detail pane, style time tokens subtly (an underline/affordance) so
     they read as tappable without shouting; in cook mode they get the prototype's

@@ -18,12 +18,12 @@
   },
   "dependencies": {
     "@buttery/recipe-schemas": "workspace:*",
-    "node-html-parser": "^9.0.4"
+    "node-html-parser": "^9.0.12"
   },
   "devDependencies": {
     "@buttery/lexicons": "workspace:*",
-    "@types/node": "^26.5.1",
+    "@types/node": "^26.6.11",
     "typescript": "^7.0.2",
-    "vitest": "^4.1.11"
+    "vitest": "^5.1.2"
   }
 }

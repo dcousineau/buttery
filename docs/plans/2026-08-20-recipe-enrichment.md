@@ -463,7 +463,7 @@ DB-touching checks need `!` in the prompt or a sandbox-disabled call (AGENTS.md)
    Verify pages with Chrome MCP, not `curl`.
 4. Seed a deliberately tricky recipe — a "vegetarian" pad thai with fish sauce — and confirm
    `diet/vegetarian = excluded` with the fish sauce line as evidence, and `allergen/fish =
-contains`.
+   contains`.
 5. `curl -X POST http://127.0.0.1:3002/jobs/recipe-enrichment -H 'content-type: application/json' -d '{"name":"backfill","data":{"limit":50}}'`
    and watch the fan-out and the report in the board.
 6. Point the sync at the local dev-env PDS and run `pnpm --filter @buttery/pipeline sync:once`;

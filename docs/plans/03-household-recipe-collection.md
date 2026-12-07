@@ -176,13 +176,13 @@ the raw layer is a durable availability signal; the rendered layer is not.
 Design (minimal, no new `recipe` column):
 
 1. **RESTRICT FK as a backstop.** `household_recipe.recipe_id → recipe.id ON
-DELETE RESTRICT`. In normal operation it never fires, because (2) stops the
+   DELETE RESTRICT`. In normal operation it never fires, because (2) stops the
    cron from _attempting_ to delete a saved recipe. It stays as a safety net so
    no other/future delete path can silently orphan a save.
 
 2. **Cron must not delete a saved rendered row.** Both delete sites gain a guard
    `AND NOT EXISTS (SELECT 1 FROM household_recipe hr WHERE hr.recipe_id =
-recipe.id)`, so a saved recipe's rendered row (and its cascade children) is
+   recipe.id)`, so a saved recipe's rendered row (and its cascade children) is
    **left in place as the household's cache**; unseen/invalid _and_ unsaved rows
    are hard-deleted exactly as today. The `household_recipe (recipe_id)` index
    (§3.2) keeps the guard cheap. (This is the whole cron change — §9.1.)
@@ -191,7 +191,7 @@ recipe.id)`, so a saved recipe's rendered row (and its cascade children) is
    - `recipe.origin = 'local'` → always available (Buttery owns it).
    - `recipe.origin = 'sync'` → LEFT JOIN `atproto_collection_recipe acr` on
      `(recipe.did, recipe.rkey)`; `unavailable = acr IS NULL OR acr.deleted_at
-IS NOT NULL OR acr.validation_status <> 'valid'`. Return `unavailable` +
+     IS NOT NULL OR acr.validation_status <> 'valid'`. Return `unavailable` +
      `unavailable_since` (`acr.deleted_at`).
 
    UI: when `unavailable`, a quiet inline banner in the detail pane (Lucide
@@ -503,7 +503,7 @@ TanStack's active-link matching) so the nav item stays active on detail routes.
    rkeys not seen). With the RESTRICT FK, both would throw `23503` and break the
    sweep once a household has saved that recipe. **Required change:** add
    `AND NOT EXISTS (SELECT 1 FROM household_recipe hr WHERE hr.recipe_id =
-recipe.id)` to both deletes so a saved recipe's rendered row is retained as
+   recipe.id)` to both deletes so a saved recipe's rendered row is retained as
    cache; unsaved rows delete exactly as today. This is small and surgical (two
    WHERE clauses), but it lands in a **second service** and must ship together
    with this project's migration — the FK and the guard are a pair.

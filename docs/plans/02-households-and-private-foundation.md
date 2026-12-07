@@ -337,7 +337,7 @@ The acceptance server function validates **in this order**, failing closed:
 On success (atomically, in one transaction):
 
 - Insert `household_member (household_id, did=sessionDid, role=invite.role,
-invited_by_did=invite.created_by_did)`. If a soft-deleted membership row
+  invited_by_did=invite.created_by_did)`. If a soft-deleted membership row
   exists for this `(household_id, did)`, **revive it** (clear `deleted_at`,
   `tombstoned`, reset role to the invite's) rather than violating the PK.
 - `uses += 1`. If `uses >= max_uses`, set `status = 'accepted'` (bound invites

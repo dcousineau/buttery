@@ -230,7 +230,7 @@ Chrome against the running dev stack (household `01KZ9TRSAT15TC4TM0JWQN864R`, si
 
 5. **Native HTML5 drag-and-drop. No new dependency was added.** §14 anticipated a DnD
    library and budgeted for lazy-loading it; none was needed. `git diff HEAD -- package.json
-services/web/package.json` shows **only** the two `test:db` script lines — no dependency
+   services/web/package.json` shows **only** the two `test:db` script lines — no dependency
    changes anywhere in the tree. Cards are `draggable` and set `text/plain` to the entry id;
    `dragover` only `preventDefault()`s when _we_ started the drag, so dragging a file over
    the planner does not light up 28 slots, and `dragleave` ignores moves onto child nodes.
@@ -402,7 +402,7 @@ Five, all re-verified after the fix.
    removed entirely and the four corner cells now round themselves at 10px (12px outer radius
    minus the 2px border). Re-verified across a matrix of eight cases — top-left with 3
    entries, bottom-left with the panel railed, top/bottom-right (flips to `side="top"
-align="end"`), last column with the panel docked (renders _over_ it), at the grid's right
+   align="end"`), last column with the panel docked (renders _over_ it), at the grid's right
    scroll edge after `scrollLeft`, the agenda's last card at the bottom of the page, 606px,
    and dark mode. Nothing clipped anywhere.
 

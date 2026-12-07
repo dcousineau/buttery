@@ -111,7 +111,12 @@ export function useWindowedRows({ count, resetKey }: { count: number; resetKey?:
     });
   }, [sync]);
 
-  useEffect(() => () => void (frame.current !== null && cancelAnimationFrame(frame.current)), []);
+  useEffect(
+    () => () => {
+      if (frame.current !== null) cancelAnimationFrame(frame.current);
+    },
+    [],
+  );
 
   // The pane's height is not known until it is laid out, and it changes with the window.
   useLayoutEffect(() => {

@@ -269,7 +269,7 @@ services/
   the `*_seconds` projections) + `@types/pg` as a dev dep. **dayjs import note:**
   Node's native ESM resolver needs the explicit `.js` on the plugin subpath —
   `import duration from "dayjs/plugin/duration.js"` (the root `import dayjs from
-"dayjs"` is fine; `dayjs/esm` is a bundler-only build with extensionless
+  "dayjs"` is fine; `dayjs/esm` is a bundler-only build with extensionless
   internal imports that Node's ESM rejects — do not use it). Node ships `fetch`
   (Node 18+) and native `.ts` execution (type-stripping, stable in Node 26) — so
   `node src/main.ts` runs the TypeScript directly, **no bundler and no

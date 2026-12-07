@@ -1,4 +1,4 @@
-import { type Kysely, sql } from "kysely";
+import type { Kysely } from "kysely";
 
 /**
  * Cache the PARSED import prefill alongside the fetch attempt (Phase B, user
@@ -17,7 +17,6 @@ import { type Kysely, sql } from "kysely";
 // oxlint-disable-next-line typescript/no-explicit-any
 export async function up(db: Kysely<any>): Promise<void> {
   await db.schema.alterTable("recipe_import_attempt").addColumn("parsed", "jsonb").execute();
-  void sql;
 }
 
 // oxlint-disable-next-line typescript/no-explicit-any

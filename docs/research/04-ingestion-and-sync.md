@@ -21,7 +21,7 @@ on `:2480`. It does:
 
 - **Automatic backfill** — _"When you begin tracking a repository, Tap fetches its complete history
   before delivering live events."_ Historical events are marked `live: false`; live events `live:
-true` act as ordering barriers.
+  true` act as ordering barriers.
 - **Cryptographic verification** — MST integrity, identity signatures, full Sync 1.1 semantics.
 - **Recovery** — _"If a repo becomes desynchronized, Tap automatically resyncs from the authoritative
   PDS"_ with exponential backoff (1 min → 1 hr).

@@ -128,7 +128,7 @@ pre-existing `/login` skeleton↔card hydration mismatch.
   reveals License; status Nothing→Fill the starred fields→**Complete**; completing
   it **enables** both Save buttons.
 - ✅ **Save draft** (non-publish) → recipe saved `origin=local, visibility=draft,
-uri null, rkey null`, auto-boxed into the household, children
+  uri null, rkey null`, auto-boxed into the household, children
   (ingredient/attribution `original/cc_by`/search) written (DB-verified), navigated
   to detail.
 - ✅ **Draft lock** — lock icon on the ledger row; detail shows the clickable
@@ -164,7 +164,7 @@ A PostHog feature flag now gates all atproto publishing.
   error → BLOCKED.
 - `server/recipes-write.ts`: both `saveRecipe` (publish path) and `publishRecipe`
   check the gate before any PDS write and return a new `{ status: "publish_disabled",
-recipeId }` result; any draft is still saved.
+  recipeId }` result; any draft is still saved.
 - UI: `RecipeForm` and `DetailPane` surface `publish_disabled` as a toast
   ("Publishing is turned off right now…") and keep the recipe a draft.
 - **To enable publishing:** create the `atproto-publishing-enabled` flag in PostHog
@@ -222,7 +222,7 @@ the parser:
     `recipe_import_attempt` failure log tells us which hosts earn an adapter).
     Documented "how to add a site adapter".
   - `src/parse/{jsonld,microdata,heuristics}.ts`, `src/normalize/{text,duration,
-diet}.ts`. Uses `node-html-parser` (isomorphic → Phase C browser bundle).
+    diet}.ts`. Uses `node-html-parser` (isomorphic → Phase C browser bundle).
   - Vocab (cuisine/category/method) is emitted as RAW strings (`vocab`) for the
     web app to map via `recipe-vocab` — the package stays free of vocab drift.
     Diet is the exception (schema.org RestrictedDiet is a fixed URL set → mapped
@@ -272,7 +272,7 @@ diet}.ts`. Uses `node-html-parser` (isomorphic → Phase C browser bundle).
    in dev, so no real publish ran.
 6. **Redis.** NEW `services/web/src/lib/redis.ts` (lazy ioredis singleton). Redis
    provisioned on Railway (prod env) + a public TCP proxy for local dev; `.railway/
-railway.ts` declares the service + `REDIS_URL` ref; local `.env` points at the
+   railway.ts` declares the service + `REDIS_URL` ref; local `.env` points at the
    proxy. Rate limit: `SET scrape:{did} NX PX 60000`. **Fails OPEN** if Redis is
    down (abuse mitigation, not a correctness gate). On hit: GENERIC message only —
    the window/retry-after is NEVER revealed to the client.
@@ -312,7 +312,7 @@ indianhealthyrecipes chana dal.
   parse cached) — the `id` matches the URL's import id.
 - ✅ **Raw cache:** `recipe_fetch_cache` stored the 1.1 MB HTML body.
 - ✅ **Import → Save privately:** draft written `origin=local, visibility=draft,
-uri null`, 27 ingredients + 15 steps + **website attribution locked to the URL**
+  uri null`, 27 ingredients + 15 steps + **website attribution locked to the URL**
   - `recipe_pending_image.source_url` set. Detail view rendered; imported step
     times were even picked up by the cook-mode timer extractor.
 - ✅ **Rate limit:** a 2nd import within 60s → "One at a time / You're going a
@@ -422,7 +422,7 @@ parser.
 ## Verification (in the real app, signed in as The Frushineaus)
 
 - ✅ **Bundle serves:** `GET /bookmarklet.js` → 200, `content-type:
-application/javascript`, `__BUTTERY_ORIGIN__` substituted to
+  application/javascript`, `__BUTTERY_ORIGIN__` substituted to
   `http://127.0.0.1:3000` in both the code body (`var ORIGIN=…`) and `BRIDGE_URL`.
 - ✅ **Loader payload detection** on a real page (indianhealthyrecipes chana dal):
   the loader's collection logic found the page's JSON-LD (1 block, 18 KB) and built

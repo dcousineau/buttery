@@ -67,7 +67,7 @@ args. The source file is still `src/publish.ts`.
   and (b) the railway dev-DB tunnel was down this session (the app needs it for the
   OAuth session store). To confirm: bring the dev DB up, run `pnpm atproto:dev-env`,
   paste the env block into `services/web/.env`, `railway run --service buttery --
-pnpm dev`, sign in as `chef.test` / `devpw-chef-000`, publish, then
+  pnpm dev`, sign in as `chef.test` / `devpw-chef-000`, publish, then
   `pnpm --filter @buttery/atproto-dev-env records`.
 - **`railway run` DATABASE_URL is a tunnel.** `railway run` injects
   `localhost:33628` (an ephemeral tunnel). When the dev servers are stopped the

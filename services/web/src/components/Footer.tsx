@@ -1,6 +1,8 @@
 import { Link } from "@tanstack/react-router";
 
 export default function Footer() {
+  // Footer year is read at render on purpose: it only changes once a year, and SSR + hydration run within the same day.
+  // oxlint-disable-next-line react/purity
   const year = new Date().getFullYear();
 
   return (

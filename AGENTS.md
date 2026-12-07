@@ -30,7 +30,7 @@ Before edit files for big task:
 - `src/db/migrations/` — never edit applied migration; always add new one.
 - `.railway/railway.ts` = infra source of truth. Edit it → `railway config plan` → `railway config apply`. Never hand-edit Railway dashboard state.
 - Uploads bucket CORS NOT in `.railway/railway.ts` — Railway IaC no support it, `config apply` never touch it. New/recreated bucket, new env or PR env, changed `publicOrigin`/domain, or new browser method/header on bucket → run `railway run --service buttery -- node services/web/scripts/create-bucket.mjs --cors-only` (sandbox-disabled), verify with OPTIONS + `Origin`. Skip it → prod photo upload die `net::ERR_FAILED`, no server log. Detail in bucket comment in `railway.ts`.
-- `lexicons/*.json` — vendored + hand-patched for strict lex-schema 0.2.2. Read `lexicons/PATCHES.md` before touch or re-pull; CID manifest not track patches.
+- `lexicons/*.json` — vendored + hand-patched for strict lex-schema 0.4.0. Read `lexicons/PATCHES.md` before touch or re-pull; CID manifest not track patches.
 
 ## Conventions Not Enforced by Tooling
 

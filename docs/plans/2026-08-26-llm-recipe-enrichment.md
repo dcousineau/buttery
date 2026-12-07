@@ -515,7 +515,7 @@ returns `{distinctId, event, properties}`; a thin `send` hands it to the client.
 - `distinctId`: **`recipe-enrichment-pipeline`** — a service identity. Never a user DID
   (L10): recipe content must not attach to a person.
 - Properties: `$ai_trace_id` (`crypto.randomUUID()` per llm-enrich run), `$ai_span_name:
-'classify-recipe'`, `$ai_model`, `$ai_provider`, `$ai_input_tokens`/`$ai_output_tokens`
+  'classify-recipe'`, `$ai_model`, `$ai_provider`, `$ai_input_tokens`/`$ai_output_tokens`
   (from `result.usage`), `$ai_latency` (seconds), `$ai_http_status`, `$ai_base_url`, and on
   failure `$ai_is_error: true` + `$ai_error`.
 - Content: `$ai_input` (messages array) and `$ai_output_choices` **only when

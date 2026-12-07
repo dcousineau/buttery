@@ -164,7 +164,7 @@ looking at a real list:
    on an outright (exact/singular) match; a fallback match keeps the recipe's
    own wording.
 2. **Trimming prep clauses at the first comma turned `boneless, skinless chicken
-breasts` into `boneless`** — recipes comma-separate leading modifiers too.
+   breasts` into `boneless`** — recipes comma-separate leading modifiers too.
    The trim now asks which comma segment still resolves to the same food, which
    picks `mushrooms` from `mushrooms, stems discarded, caps thickly sliced` and
    `skinless chicken breasts` from the other shape.
