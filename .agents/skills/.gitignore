@@ -1,1 +1,7 @@
-pnpm-*
+# pnpm
+/ai-sdk
+/devtools-framework-adapters
+/devtools-vite-plugin
+/posthog-js
+/router-plugin
+# pnpm end

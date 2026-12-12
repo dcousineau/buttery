@@ -31,3 +31,24 @@ minimumReleaseAgeExclude:
   - qs@6.15.4
 
 minimumReleaseAge: 1440 # At least a day
+
+permissions:
+  "@tanstack/devtools-utils":
+    skills: true
+  "@tanstack/devtools-vite":
+    skills: true
+  "@tanstack/react-router":
+    skills: false
+  "@tanstack/react-start":
+    skills: false
+  "@tanstack/router-plugin":
+    skills: true
+  ai:
+    skills: true
+  posthog-js:
+    skills: true
+
+skills:
+  dirs:
+    - .agents/skills
+    - .claude/skills
