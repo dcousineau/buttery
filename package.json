@@ -22,13 +22,13 @@
   "devDependencies": {
     "@posthog/coherence": "^1.18.0",
     "@resvg/resvg-js": "^2.6.2",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "husky": "^9.1.7",
-    "lint-staged": "^17.6.3",
+    "lint-staged": "^17.7.0",
     "oxfmt": "^0.81.0",
-    "oxlint": "^1.96.0",
+    "oxlint": "^1.97.0",
     "oxlint-tsgolint": "^7.0.2009",
-    "railway": "^3.20.3",
+    "railway": "^3.22.0",
     "typescript": "^7.0.2"
   },
   "lint-staged": {
@@ -38,9 +38,9 @@
   "devEngines": {
     "runtime": {
       "name": "node",
-      "version": "^26",
+      "version": "^26.15.0",
       "onFail": "error"
     }
   },
-  "packageManager": "pnpm@11.22.0"
+  "packageManager": "pnpm@12.29.0"
 }
