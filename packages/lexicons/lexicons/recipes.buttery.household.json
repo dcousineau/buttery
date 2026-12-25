@@ -1,0 +1,13 @@
+{
+  "lexicon": 1,
+  "id": "recipes.buttery.household",
+  "defs": {
+    "main": {
+      "type": "space",
+      "description": "A household's shared recipe box.",
+      "key": "literal:self",
+      "title": "Buttery household",
+      "collections": ["recipes.buttery.savedRecipe", "recipes.buttery.collection"]
+    }
+  }
+}

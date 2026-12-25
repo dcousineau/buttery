@@ -1,0 +1,62 @@
+{
+  "lexicon": 1,
+  "id": "recipes.buttery.collection",
+  "defs": {
+    "main": {
+      "type": "record",
+      "description": "A named, ordered list of recipes from a household's recipe box.",
+      "key": "any",
+      "record": {
+        "type": "object",
+        "required": ["name", "updatedAt"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 1000,
+            "maxGraphemes": 100
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 30000,
+            "maxGraphemes": 3000
+          },
+          "items": {
+            "type": "array",
+            "maxLength": 2000,
+            "items": {
+              "type": "ref",
+              "ref": "#item"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "datetime"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "datetime"
+          }
+        }
+      }
+    },
+    "item": {
+      "type": "object",
+      "required": ["savedRecipe"],
+      "properties": {
+        "savedRecipe": {
+          "type": "string",
+          "format": "record-key",
+          "description": "Record key of a recipes.buttery.savedRecipe in the same space."
+        },
+        "addedBy": {
+          "type": "string",
+          "format": "did"
+        },
+        "addedAt": {
+          "type": "string",
+          "format": "datetime"
+        }
+      }
+    }
+  }
+}

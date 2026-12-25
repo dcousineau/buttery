@@ -5,17 +5,22 @@
   "type": "module",
   "exports": {
     ".": "./src/generated/index.ts",
+    "./household": "./src/household.ts",
+    "./validate": "./src/validate.ts",
     "./*": "./src/generated/*.ts"
   },
   "scripts": {
     "build": "lex build --lexicons lexicons --out src/generated --pretty --index-file --clear",
     "lex:install": "lex install",
+    "test": "vitest run",
     "typecheck": "tsc"
   },
   "dependencies": {
     "@atproto/lex": "^0.8.3"
   },
   "devDependencies": {
-    "typescript": "^7.0.2"
+    "@types/node": "^26.6.12",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
   }
 }

@@ -25,6 +25,19 @@ covers the network-installed deps `app.bsky.embed.defs` and
 | profile.json | `links.items`                                                     | inline `type: object`   | `ref` → `#link` def            | Lexicon forbids arrays of inline objects.                                                                                                                                    |
 | profile.json | `profileType` / `businessType`                                    | `union` of `token` defs | `type: string` + `knownValues` | Lexicon unions are for object defs, not tokens. Rewritten to match recipe.exchange's **own** enum pattern (`recipeCategory` etc. already use `string`+`knownValues`).        |
 
+`recipes.buttery.savedRecipe#recipe` copies the property definitions of
+`exchange.recipe.recipe`. After a re-pull or a new patch, copy the change across;
+`src/saved-recipe-drift.test.ts` fails until you do.
+
+## `org.atgrp.*` (Atmosphere Groups)
+
+`org/atgrp/{about,config,membership,policy,role}.json` are unpatched copies from the
+`bluesky-social/group-host` repo (`lexicons/org/atgrp/`, commit
+`df9a0ee1dd17a94c33bcac2296c4efd9a52478fd`). They are the records Buttery writes or
+reads, plus the policy object sent with `createSpace`; none refers to another
+document. They are not in `lexicons.json` either: re-copy them when the pinned group
+host image moves to a new version.
+
 ## Read path
 
 `exchange.recipe.recipe` records fetched over XRPC arrive as JSON. Blobs, bytes,
