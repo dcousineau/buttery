@@ -4,7 +4,7 @@ import { PUBLISH_DISABLED_MESSAGE, PUBLISH_FAILED_MESSAGE, describePublishError,
 /**
  * Every arm of `SaveRecipeResult` maps to feedback, and only a real publish
  * counts as success. The duplicate case is the one that shipped silent: the
- * confirm dialog closed and the recipe stayed private with nothing said.
+ * confirm dialog closed and the recipe stayed a draft with nothing said.
  */
 
 describe("describePublishOutcome", () => {
@@ -12,7 +12,7 @@ describe("describePublishOutcome", () => {
     expect(describePublishOutcome({ status: "ok", recipeId: "r1", published: true })).toEqual({ kind: "success", recipeId: "r1" });
   });
 
-  it("does not call an unpublished ok a success", () => {
+  it("does not call an ok that published nothing a success", () => {
     const feedback = describePublishOutcome({ status: "ok", recipeId: "r1", published: false });
     expect(feedback).toMatchObject({ kind: "toast", reason: "not_published" });
   });

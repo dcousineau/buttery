@@ -25,7 +25,7 @@ import { useScreenHeading } from "./useScreenHeading.ts";
  * "The pantry is stocked · 0 recipes".
  *
  * It also says the one thing a network-shaped app has to say out loud: nothing here was
- * published. Everything imported is private to the household until the user publishes it.
+ * published. Everything imported is a draft until the user publishes it.
  */
 export function ImportDoneScreen({ state, importerLabel, householdName, onRestart }: { state: ImportState; importerLabel: string; householdName: string; onRestart: () => void }) {
   const heading = useScreenHeading<HTMLHeadingElement>();
@@ -67,8 +67,8 @@ export function ImportDoneScreen({ state, importerLabel, householdName, onRestar
             </p>
           ) : (
             <p className="mt-3 mb-0 text-base text-pretty text-muted-foreground">
-              {added} {added === 1 ? "recipe" : "recipes"} from {importerLabel} are in <strong className="text-foreground">{householdName}</strong>. They're private to your
-              household — nothing was published to the network. Open any one and publish it yourself when you're ready.
+              {added} {added === 1 ? "recipe" : "recipes"} from {importerLabel} are in <strong className="text-foreground">{householdName}</strong>. They're drafts — only in
+              Buttery, where your household can read them. Nothing was published to the network. Open any one and publish it yourself when you're ready.
             </p>
           )}
         </div>

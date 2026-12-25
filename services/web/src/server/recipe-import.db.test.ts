@@ -207,13 +207,13 @@ async function reset(): Promise<void> {
   await db
     .insertInto("recipe")
     .values([
-      { id: BOX_URL, origin: "local", visibility: "private", name: "Boxed By Url" },
-      { id: BOX_FP, origin: "local", visibility: "private", name: "Boxed By Fingerprint" },
-      { id: BOX_BOTH, origin: "local", visibility: "private", name: "Boxed And Also Public" },
-      { id: BOX_TITLE, origin: "local", visibility: "private", name: FUZZY_NAME },
+      { id: BOX_URL, origin: "local", visibility: "draft", name: "Boxed By Url" },
+      { id: BOX_FP, origin: "local", visibility: "draft", name: "Boxed By Fingerprint" },
+      { id: BOX_BOTH, origin: "local", visibility: "draft", name: "Boxed And Also Public" },
+      { id: BOX_TITLE, origin: "local", visibility: "draft", name: FUZZY_NAME },
       { id: PUBLIC, origin: "sync", visibility: "public", name: "Public Roast Chicken", did: PUB_DID, uri: `at://${PUB_DID}/exchange.recipe.recipe/${RUN}pub` },
       { id: PUBLIC_SHADOW, origin: "sync", visibility: "public", name: "Public Shadow", did: PUB_DID, uri: `at://${PUB_DID}/exchange.recipe.recipe/${RUN}shadow` },
-      { id: PRIVATE_ELSEWHERE, origin: "local", visibility: "private", name: "Someone Else's Recipe", did: PUB_DID },
+      { id: PRIVATE_ELSEWHERE, origin: "local", visibility: "draft", name: "Someone Else's Recipe", did: PUB_DID },
       { id: BOXED_PUBLIC, origin: "sync", visibility: "public", name: "Already Saved", did: PUB_DID, uri: `at://${PUB_DID}/exchange.recipe.recipe/${RUN}saved` },
     ])
     .execute();
@@ -651,9 +651,9 @@ describeDb("commitImportChunk (§7.2)", () => {
 
     const recipeId = (by.i as { recipeId: string }).recipeId;
 
-    // §7.4: private, unpublished, no uri — nothing on this path can reach a PDS.
+    // §7.4: a draft, no uri — nothing on this path can reach a PDS.
     const row = await db!.selectFrom("recipe").select(["uri", "visibility", "recipe_category"]).where("id", "=", recipeId).executeTakeFirstOrThrow();
-    expect(row).toMatchObject({ uri: null, visibility: "private" });
+    expect(row).toMatchObject({ uri: null, visibility: "draft" });
     // §12.3: a tag that maps to the controlled category vocabulary fills it in.
     expect(row.recipe_category).toBe("dinner");
 

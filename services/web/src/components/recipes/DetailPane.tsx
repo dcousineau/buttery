@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useCanGoBack, useRouter } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, CalendarRange, Clock, EyeOff, Settings2, ShoppingBasket, Star, Trash2, UtensilsCrossed } from "lucide-react";
+import { ArrowLeft, CalendarRange, Clock, House, Settings2, ShoppingBasket, Star, Trash2, UtensilsCrossed } from "lucide-react";
 import { useAnalytics } from "#/lib/analytics";
 import { type HouseholdRecipeDetail, keys, publishRecipe, removeRecipeFromHousehold, toggleRecipeFavoriteMutation, upsertHouseholdRecipeNote } from "#/lib/api";
 import { OFFLINE_WRITE_HINT, useIsOnline } from "#/lib/offline/use-online";
 import { Button } from "#/components/ui/button";
 import { Img } from "#/components/ui/img";
 import { Textarea } from "#/components/ui/textarea";
+import { VisibilityBadge } from "#/components/ui/visibility-badge";
 import { ConfirmDialog } from "#/components/ConfirmDialog";
 import { AddToPlanDialog, type AddToPlanRequest } from "#/components/plan/AddToPlanDialog";
 import { AddPreviewDialog, type AddPreviewRequest } from "#/components/grocery/AddPreviewDialog";
@@ -275,14 +276,14 @@ export function DetailPane({
           await invalidateBox();
           return;
         case "reauth":
-          // Grant predates the scopes publishing needs — the recipe stays private
+          // Grant predates the scopes publishing needs — the recipe is not public
           // until the user re-authorizes, via the reconnect prompt this opens.
           posthog.capture("recipe_publish_reauth_required", { recipe_id: recipe.recipeId, missing_scope: feedback.missingScope });
           setNeedsReauth(true);
           return;
         case "toast": {
           // The confirm dialog closes either way; the toast is what says the
-          // recipe is still private and why.
+          // recipe is still not public and why.
           const openId = feedback.openRecipeId;
           // `replaces` names this draft on the published recipe, so its
           // not-in-box bar can offer to swap the two (see `NotInBoxNotice`).
@@ -378,18 +379,16 @@ export function DetailPane({
             {recipe.title}
           </h1>
           <MetaRow className="gap-x-2 text-[0.75rem] font-semibold text-muted-foreground">
-            {inBox && recipe.unpublished && (
-              <button
-                type="button"
-                onClick={() => setConfirmPublish(true)}
-                disabled={!online}
-                title={online ? undefined : OFFLINE_WRITE_HINT}
-                className="inline-flex items-center gap-1 rounded-4xl border-2 border-border bg-secondary px-2 py-0.5 text-secondary-foreground transition-colors not-disabled:hover:bg-accent disabled:opacity-60"
-              >
-                <EyeOff className="size-3" aria-hidden="true" />
-                Private · Publish
-              </button>
-            )}
+            <VisibilityBadge
+              visibility={recipe.visibility}
+              edited={recipe.edited}
+              pending={recipe.pending}
+              action={
+                inBox && recipe.visibility !== "public"
+                  ? { label: "Make public", onClick: () => setConfirmPublish(true), disabled: !online, title: online ? undefined : OFFLINE_WRITE_HINT }
+                  : undefined
+              }
+            />
             {recipe.source && <SourceLink source={recipe.source} />}
             {recipe.totalTimeDisplay && (
               <span className="inline-flex items-center gap-1 whitespace-nowrap">
@@ -407,7 +406,7 @@ export function DetailPane({
           query the tree and the ledger do — memberships are a client-side join,
           not a second request. */}
         {inBox ? (
-          <CollectionChips householdId={householdId} recipeId={recipe.recipeId} recipeTitle={recipe.title} recipeUnpublished={recipe.unpublished} />
+          <CollectionChips householdId={householdId} recipeId={recipe.recipeId} recipeTitle={recipe.title} recipeVisibility={recipe.visibility} />
         ) : (
           <NotInBoxNotice householdId={householdId} recipeId={recipe.recipeId} replaces={replaces} />
         )}
@@ -606,14 +605,14 @@ export function DetailPane({
       <ConfirmDialog
         open={confirmPublish}
         onOpenChange={setConfirmPublish}
-        title="Publish this recipe?"
+        title="Make this recipe public?"
         description={
           <>
             This writes the recipe to your own atproto account{myHandle ? `, ${myHandle}` : ""} — a portable record on your PDS that any app on the network can read. Every future
             update to it goes out from {myHandle ?? "your account"} too, whichever member of your household makes the edit. It’s hard to undo.
           </>
         }
-        confirmLabel="Publish"
+        confirmLabel="Make public"
         pending={publishing}
         onConfirm={onPublish}
       />
@@ -622,7 +621,7 @@ export function DetailPane({
         open={needsReauth}
         onOpenChange={setNeedsReauth}
         title="Buttery needs new permissions"
-        description="Publishing writes this recipe to your own atproto account, and that permission was added after you last signed in. Reconnect to grant it — you'll come back here and can publish again. The recipe stays private until then."
+        description="Publishing writes this recipe to your own atproto account, and that permission was added after you last signed in. Reconnect to grant it — you'll come back here and can publish again. The recipe won’t be public until then."
         confirmLabel="Reconnect account"
         cancelLabel="Not now"
         pending={reauthPending}
@@ -675,7 +674,7 @@ export function DetailPane({
 
 /**
  * The shared private note. Debounced autosave (on idle + on blur); an empty body
- * clears the note. Household-visible, never published (the `eye-off` label is
+ * clears the note. Household-visible, never published (the label is
  * literal — no atproto write path touches this).
  */
 function NoteEditor({ recipeId, initialBody, online }: { recipeId: string; initialBody: string; online: boolean }) {
@@ -726,7 +725,7 @@ function NoteEditor({ recipeId, initialBody, online }: { recipeId: string; initi
           Notes
         </h2>
         <span className="inline-flex items-center gap-1 text-[0.6875rem] font-semibold text-muted-foreground">
-          <EyeOff className="size-3" aria-hidden="true" />
+          <House className="size-3" aria-hidden="true" />
           Never leaves this household
           {/* Autosave status is a status message: announced politely, not focus-stealing. */}
           <span role="status" aria-live="polite" className="ml-1 opacity-70">

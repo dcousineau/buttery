@@ -33,7 +33,7 @@ export function PublishConfirmDialog({
   onOpenChange: (open: boolean) => void;
   collectionName: string;
   ownerHandle: string | null;
-  /** Recipes in the collection that are still private, from `recipes_unpublished`. */
+  /** Recipes in the collection that are not public yet, from `recipes_unpublished`. */
   blockedTitles: string[];
   /** A refusal to keep on screen — the dialog stays open holding it. */
   failure: string | null;
@@ -60,11 +60,9 @@ export function PublishConfirmDialog({
       {blockedTitles.length > 0 && (
         <div className="flex flex-col gap-1 rounded-lg border-2 border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-foreground" role="status">
           <p className="m-0 font-semibold">
-            {blockedTitles.length === 1 ? "One recipe in this collection is still private" : `${blockedTitles.length} recipes in this collection are still private`}
+            {blockedTitles.length === 1 ? "One recipe in this collection isn’t public yet" : `${blockedTitles.length} recipes in this collection aren’t public yet`}
           </p>
-          <p className="m-0">
-            A published collection can only point at published recipes. Publish {blockedTitles.length === 1 ? "it" : "them"} first, then publish the collection.
-          </p>
+          <p className="m-0">A published collection can only point at public recipes. Publish {blockedTitles.length === 1 ? "it" : "them"} first, then publish the collection.</p>
           {/* Capped: a collection can refuse with thirty titles, and an uncapped list
             pushes the dialog's own buttons off a phone screen. */}
           <ul className="m-0 flex max-h-[8.5rem] list-disc flex-col gap-0.5 overflow-auto pl-4 font-semibold">

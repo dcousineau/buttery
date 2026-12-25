@@ -401,15 +401,24 @@ icon font, no PNG icons, and no SVG sprite sheet in the repo.
 | Nav mechanics | `panel-left` · `chevrons-up-down` · `chevron-right` · `arrow-left` · `x` |
 | Theme | `sun` · `moon` · auto `sun-moon` |
 | Off-site | `external-link` · settings `settings-2` · overview `compass` |
-| Visibility | public `globe` · private `eye-off` · source no longer reachable `unlink` |
+| Visibility | draft `cloud-off` · household only `house` · public `globe` |
+| Visibility markers | edited for your household `pencil` · not yet saved to household `cloud-upload` |
+| Unpublish (action) | `globe-off` |
+| Source no longer reachable | `unlink` |
 | Pending | `loader-2` (as `Spinner`) |
 
-`globe` is "public on the atproto network" and `eye-off` is its opposite — the
-pair that says whether a recipe or a collection has left the household.
-`eye-off` is the only privacy glyph; `lock` never carries that meaning, and
-`folder-lock` is the Collections nav icon, not a privacy signal. `unlink` is a
-separate statement about provenance, not visibility: the recipe's original web
-source is no longer reachable.
+A recipe is a **draft** ("Draft — only in Buttery"), **household only**
+("Household only") or **public** ("Public"). Each state has its own glyph and its
+own words, so colour never carries it alone. The app draws all three with one
+component, `VisibilityBadge` (or `VisibilityGlyph` in a list row); see
+`components/core/Badge.prompt.md` for the markup to copy. The two markers sit
+beside a state and never replace it.
+
+`eye-off` is retired as a state glyph, `lock` never carries the meaning, and
+`folder-lock` is the Collections nav icon, not a privacy signal. Do not call a
+recipe "private" or "unpublished", and never call any state encrypted. `unlink`
+is about provenance, not visibility: the recipe's original web source is no
+longer reachable.
 
 **In this design system**, Lucide is loaded from CDN
 (`https://unpkg.com/lucide@0.474.0/dist/umd/lucide.js`) and rendered through the

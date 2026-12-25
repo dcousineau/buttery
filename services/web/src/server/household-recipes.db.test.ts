@@ -162,6 +162,30 @@ describe.skipIf(!db)(db ? "readHouseholdRecipeDetail (§6.2)" : "readHouseholdRe
     expect((await box.readHouseholdRecipeDetail(db!, DID_MEMBER, HH, R_BOXED))!.inBox).toBe(true);
   });
 
+  it("derives the displayed state from the recipe row and THIS household's box row", async () => {
+    const stateOf = async (id: string) => {
+      const { visibility, edited, pending } = (await box.readHouseholdRecipeDetail(db!, DID_MEMBER, HH, id))!;
+      return { visibility, edited, pending };
+    };
+    const setBox = (id: string, values: { publish_state: string; overrides?: string }) =>
+      db!.updateTable("household_recipe").set(values).where("household_id", "=", HH).where("recipe_id", "=", id).execute();
+    await db!.insertInto("household_recipe").values({ household_id: HH, recipe_id: R_DRAFT, added_by_did: DID_MEMBER }).execute();
+    expect(await stateOf(R_DRAFT)).toEqual({ visibility: "draft", edited: false, pending: false });
+
+    await setBox(R_DRAFT, { publish_state: "stale" });
+    expect(await stateOf(R_DRAFT)).toEqual({ visibility: "household", edited: false, pending: true });
+    await setBox(R_DRAFT, { publish_state: "synced" });
+    expect(await stateOf(R_DRAFT)).toEqual({ visibility: "household", edited: false, pending: false });
+
+    await db!
+      .updateTable("recipe")
+      .set({ uri: `at://${DID_MEMBER}/exchange.recipe.recipe/${R_BOXED}` })
+      .where("id", "=", R_BOXED)
+      .execute();
+    await setBox(R_BOXED, { publish_state: "synced", overrides: JSON.stringify({ name: "Ours" }) });
+    expect(await stateOf(R_BOXED)).toEqual({ visibility: "public", edited: true, pending: false });
+  });
+
   it("reads a public recipe outside the box with every household-private field empty", async () => {
     // Another household keeps it, favourites it and notes it — none of which
     // may reach a household that only reads it.

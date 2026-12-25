@@ -1,4 +1,4 @@
-import { Check, CookingPot, EyeOff, Unlink } from "lucide-react";
+import { Check, CookingPot, Unlink } from "lucide-react";
 import { useRef, useState } from "react";
 import type { PlanEntry } from "#/lib/api";
 import type { MealSlot, PlanDate } from "#/lib/plan/week";
@@ -11,6 +11,7 @@ import { usePlanActions } from "./PlanActions";
 import { isOptimisticId } from "./optimistic";
 import { useTextSafeDrag } from "#/lib/hooks/use-drag-source";
 import { cn } from "#/lib/utils";
+import { VisibilityBadge } from "#/components/ui/visibility-badge";
 
 /**
  * One planned entry — a recipe or a free-text note — as drawn in both the week
@@ -218,14 +219,17 @@ export function PlanEntryCard({ entry, date, slot, variant, isPast = false }: Pl
   );
 }
 
+/** The micro-chip type every flag shares, the visibility pills included. */
+const FLAG_TEXT = "px-1.5 py-px text-[0.5625rem] font-bold tracking-wide uppercase";
+
 /**
  * The provenance flags.
  *
  * `scope="card"` shows only "not in box" — the one flag that changes what you
- * can do with the entry from the card itself. `scope="popover"` adds the two
- * availability flags, using the recipes-index vocabulary (eye-off = the source
- * went away, lock = never published) so the same condition looks the same
- * wherever the user meets it.
+ * can do with the entry from the card itself. `scope="popover"` adds "source
+ * unavailable" and, for anything but a plain public recipe, the shared
+ * `VisibilityBadge`, so the same condition looks the same wherever the user
+ * meets it.
  */
 export function PlanEntryFlags({ entry, scope }: { entry: PlanEntry; scope: "card" | "popover" }) {
   if (entry.kind !== "recipe") return null;
@@ -233,10 +237,11 @@ export function PlanEntryFlags({ entry, scope }: { entry: PlanEntry; scope: "car
   const flags = [
     !entry.inBox ? { key: "box", label: "not in box", icon: null, tone: "muted" as const } : null,
     showAvailability && entry.unavailable ? { key: "unavailable", label: "source unavailable", icon: Unlink, tone: "destructive" as const } : null,
-    showAvailability && entry.unpublished ? { key: "unpublished", label: "private draft", icon: EyeOff, tone: "secondary" as const } : null,
   ].filter((flag) => flag !== null);
 
-  if (flags.length === 0) return null;
+  const showState = showAvailability && (entry.visibility !== "public" || entry.edited || entry.pending);
+
+  if (flags.length === 0 && !showState) return null;
 
   return (
     <span className="flex flex-wrap items-center gap-1">
@@ -244,9 +249,9 @@ export function PlanEntryFlags({ entry, scope }: { entry: PlanEntry; scope: "car
         <span
           key={flag.key}
           className={cn(
-            "inline-flex items-center gap-1 rounded-4xl border-2 px-1.5 py-px text-[0.5625rem] font-bold tracking-wide uppercase",
+            "inline-flex items-center gap-1 rounded-4xl border-2",
+            FLAG_TEXT,
             flag.tone === "destructive" && "border-destructive/40 bg-destructive/10 text-destructive",
-            flag.tone === "secondary" && "border-border bg-secondary text-secondary-foreground",
             flag.tone === "muted" && "border-border/40 bg-muted text-muted-foreground",
           )}
         >
@@ -254,6 +259,7 @@ export function PlanEntryFlags({ entry, scope }: { entry: PlanEntry; scope: "car
           {flag.label}
         </span>
       ))}
+      {showState && <VisibilityBadge visibility={entry.visibility} edited={entry.edited} pending={entry.pending} className={cn("h-auto [&>svg]:size-[9px]!", FLAG_TEXT)} />}
     </span>
   );
 }

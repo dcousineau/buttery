@@ -1,7 +1,7 @@
 import { type FormEvent, useState } from "react";
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { ChevronDown, ChevronUp, EyeOff, Globe, Plus, RefreshCw, Trash2, UtensilsCrossed, X } from "lucide-react";
+import { ChevronDown, ChevronUp, CloudOff, Globe, GlobeOff, Plus, RefreshCw, Trash2, UtensilsCrossed, X } from "lucide-react";
 import {
   type CollectionSummary,
   deleteCollection,
@@ -501,7 +501,7 @@ function PublishSection({
   const [pending, setPending] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
-  /** Ids from a `recipes_unpublished` preflight — the collection's own private members. */
+  /** Ids from a `recipes_unpublished` preflight — the collection's own members that are not public. */
   const [blockedIds, setBlockedIds] = useState<string[]>([]);
 
   const published = collection.publishedAt != null;
@@ -641,8 +641,8 @@ function PublishSection({
               </>
             ) : (
               <>
-                <EyeOff className="size-3.5 shrink-0" aria-hidden="true" />
-                <span>Household only — this collection isn’t on the network.</span>
+                <CloudOff className="size-3.5 shrink-0" aria-hidden="true" />
+                <span>Draft — only in Buttery. This collection isn’t on the network.</span>
               </>
             )}
           </CardDescription>
@@ -683,7 +683,7 @@ function PublishSection({
                       setUnpublishOpen(true);
                     }}
                   >
-                    <EyeOff data-icon="inline-start" aria-hidden="true" />
+                    <GlobeOff data-icon="inline-start" aria-hidden="true" />
                     Unpublish
                   </Button>
                 ) : (

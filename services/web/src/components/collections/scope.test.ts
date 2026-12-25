@@ -27,7 +27,9 @@ function recipe(recipeId: string, overrides: Partial<HouseholdRecipeRow> = {}): 
     addedAt: "2026-01-01T00:00:00.000Z",
     addedByHandle: null,
     unavailable: false,
-    unpublished: false,
+    visibility: "public",
+    edited: false,
+    pending: false,
     ...overrides,
   };
 }
@@ -50,8 +52,8 @@ function collection(id: string, recipeIds: string[]): CollectionSummary {
 
 const box = [
   recipe("carbonara", { title: "Carbonara", addedAt: "2026-03-01T00:00:00.000Z", favorite: true, keywords: ["pasta"] }),
-  recipe("apple-pie", { title: "Apple pie", addedAt: "2026-05-01T00:00:00.000Z", unpublished: true }),
-  recipe("borscht", { title: "Borscht", addedAt: "2026-04-01T00:00:00.000Z", sourceLabel: "nytimes.com" }),
+  recipe("apple-pie", { title: "Apple pie", addedAt: "2026-05-01T00:00:00.000Z", visibility: "draft" }),
+  recipe("borscht", { title: "Borscht", addedAt: "2026-04-01T00:00:00.000Z", sourceLabel: "nytimes.com", visibility: "household" }),
 ];
 
 describe("resolveScope", () => {
@@ -82,9 +84,11 @@ describe("smartScopeRows", () => {
     expect(smartScopeRows(box, "recent").map((r) => r.title)).toEqual(["Apple pie", "Borscht", "Carbonara"]);
   });
 
-  it("filters `favorites` and `unpublished` before sorting", () => {
+  it("filters `favorites` and each publish state", () => {
     expect(smartScopeRows(box, "favorites").map((r) => r.recipeId)).toEqual(["carbonara"]);
-    expect(smartScopeRows(box, "unpublished").map((r) => r.recipeId)).toEqual(["apple-pie"]);
+    expect(smartScopeRows(box, "drafts").map((r) => r.recipeId)).toEqual(["apple-pie"]);
+    expect(smartScopeRows(box, "household").map((r) => r.recipeId)).toEqual(["borscht"]);
+    expect(smartScopeRows(box, "public").map((r) => r.recipeId)).toEqual(["carbonara"]);
   });
 
   it("never mutates the box it was handed", () => {
@@ -124,7 +128,9 @@ describe("searchRows", () => {
 
 describe("labels and counts", () => {
   it("names every scope", () => {
-    expect(scopeLabel({ kind: "smart", scope: "unpublished" })).toBe("Unpublished");
+    expect(scopeLabel({ kind: "smart", scope: "drafts" })).toBe("Drafts");
+    expect(scopeLabel({ kind: "smart", scope: "household" })).toBe("Household only");
+    expect(scopeLabel({ kind: "smart", scope: "public" })).toBe("Public");
     expect(scopeLabel({ kind: "collection", collection: collection("weeknights", []) })).toBe("weeknights");
     expect(scopeLabel({ kind: "missing-collection", collectionId: "gone" })).toBe("Collection not found");
   });
@@ -139,6 +145,8 @@ describe("labels and counts", () => {
     expect(smartScopeCount(box, "mine")).toBe(3);
     expect(smartScopeCount(box, "recent")).toBe(3);
     expect(smartScopeCount(box, "favorites")).toBe(1);
-    expect(smartScopeCount(box, "unpublished")).toBe(1);
+    expect(smartScopeCount(box, "drafts")).toBe(1);
+    expect(smartScopeCount(box, "household")).toBe(1);
+    expect(smartScopeCount(box, "public")).toBe(1);
   });
 });

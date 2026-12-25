@@ -211,11 +211,10 @@ const describeImages = db && hasBucket ? describe : describe.skip;
 
 // --- tests ---------------------------------------------------------------
 
-describeDb("saveRecipe — the private save", () => {
+describeDb("saveRecipe — the draft save", () => {
   it("writes the recipe, boxes it in the caller's household, and publishes nothing", async () => {
     const result = await save({
       record: validRecord({ attribution: { $type: "exchange.recipe.defs#attributionPerson", name: "Grandma" } as never }),
-      visibility: "private",
       publish: false,
     });
 
@@ -224,7 +223,7 @@ describeDb("saveRecipe — the private save", () => {
     expect(result.published).toBe(false);
 
     const row = await db!.selectFrom("recipe").selectAll().where("id", "=", result.recipeId).executeTakeFirstOrThrow();
-    expect(row).toMatchObject({ origin: "local", visibility: "private", uri: null, did: null, name: `Roast Chicken ${RUN}` });
+    expect(row).toMatchObject({ origin: "local", visibility: "draft", uri: null, did: null, name: `Roast Chicken ${RUN}` });
 
     const boxed = await db!.selectFrom("household_recipe").selectAll().where("recipe_id", "=", result.recipeId).executeTakeFirstOrThrow();
     expect(boxed).toMatchObject({ household_id: HH, added_by_did: DID });
@@ -239,7 +238,6 @@ describeDb("saveRecipe — the private save", () => {
   it("keeps a lexicon attribution the record already carries when there is no source URL", async () => {
     const result = await save({
       record: validRecord({ attribution: { $type: "exchange.recipe.defs#attributionPerson", name: "Grandma" } as never }),
-      visibility: "private",
       publish: false,
     });
     expect(result.status).toBe("ok");
@@ -254,7 +252,7 @@ describeDb("saveRecipe — the private save", () => {
       .select(sql<number>`count(*)::int`.as("n"))
       .executeTakeFirstOrThrow();
 
-    const result = await save({ record: validRecord(), visibility: "private", publish: false });
+    const result = await save({ record: validRecord(), publish: false });
 
     expect(result.status).toBe("invalid");
     if (result.status !== "invalid") return;
@@ -276,7 +274,7 @@ describeDb("saveRecipe — the lexicon gate", () => {
     const record = validRecord({ attribution: { $type: "exchange.recipe.defs#attributionPerson", name: "Grandma" } as never });
     delete (record as { text?: string }).text;
 
-    const result = await save({ record, visibility: "private", publish: false });
+    const result = await save({ record, publish: false });
 
     expect(result.status).toBe("invalid");
     if (result.status !== "invalid") return;
@@ -296,7 +294,6 @@ describeDb("saveRecipe — the lexicon gate", () => {
   it("returns `invalid` for a record that violates a length bound", async () => {
     const result = await save({
       record: validRecord({ name: "x".repeat(300), attribution: { $type: "exchange.recipe.defs#attributionPerson", name: "Grandma" } as never }),
-      visibility: "private",
       publish: false,
     });
 
@@ -308,7 +305,7 @@ describeDb("saveRecipe — the lexicon gate", () => {
 
 describeDb("saveRecipe — the publish-time duplicate probe", () => {
   it("offers the existing public record instead of creating a second copy", async () => {
-    const result = await save({ record: validRecord(), visibility: "private", publish: true, sourceUrl: PUBLISHED_URL });
+    const result = await save({ record: validRecord(), publish: true, sourceUrl: PUBLISHED_URL });
 
     expect(result).toEqual({ status: "duplicate", existingRecipeId: PUBLISHED });
 
@@ -318,17 +315,17 @@ describeDb("saveRecipe — the publish-time duplicate probe", () => {
   });
 
   it("matches the cited URL case-insensitively", async () => {
-    const result = await save({ record: validRecord(), visibility: "private", publish: true, sourceUrl: PUBLISHED_URL.toUpperCase() });
+    const result = await save({ record: validRecord(), publish: true, sourceUrl: PUBLISHED_URL.toUpperCase() });
     expect(result.status).toBe("duplicate");
   });
 
   /**
-   * The probe is scoped to `publish`. A private save of the same URL is a
+   * The probe is scoped to `publish`. A draft save of the same URL is a
    * legitimate personal copy of a public recipe and must go through — the whole
    * point of §16.9's "imports are never published".
    */
-  it("does NOT fire on a private save of the same URL", async () => {
-    const result = await save({ record: validRecord(), visibility: "private", publish: false, sourceUrl: PUBLISHED_URL });
+  it("does NOT fire on a draft save of the same URL", async () => {
+    const result = await save({ record: validRecord(), publish: false, sourceUrl: PUBLISHED_URL });
     expect(result.status).toBe("ok");
   });
 
@@ -351,7 +348,7 @@ describeDb("saveRecipe — the publish-time duplicate probe", () => {
     const record = validRecord();
     delete (record as { text?: string }).text; // lexicon-invalid
 
-    const result = await save({ record, visibility: "private", publish: true, sourceUrl: PUBLISHED_URL });
+    const result = await save({ record, publish: true, sourceUrl: PUBLISHED_URL });
 
     expect(result.status).toBe("duplicate");
   });
@@ -367,7 +364,6 @@ describeDb("saveRecipe — attribution (§8.2: never invented, never client-trus
         // came from. The URL is the fact; the claim is not.
         attribution: { $type: "exchange.recipe.defs#attributionPerson", name: "Grandma" } as never,
       }),
-      visibility: "private",
       publish: false,
       sourceUrl,
     });
@@ -389,7 +385,6 @@ describeDb("saveRecipe — attribution (§8.2: never invented, never client-trus
   it("trims a whitespace-only source URL back to 'no source' rather than attributing to it", async () => {
     const result = await save({
       record: validRecord({ attribution: { $type: "exchange.recipe.defs#attributionPerson", name: "Grandma" } as never }),
-      visibility: "private",
       publish: false,
       sourceUrl: "   ",
     });
@@ -405,7 +400,7 @@ describeDb("saveRecipe — dedupe keys (§6, §6.6 writer 1)", () => {
     const sourceUrl = `https://www.Keys-Example.test/${RUN}/dish/?utm_campaign=x`;
     const record = validRecord({ attribution: { $type: "exchange.recipe.defs#attributionPerson", name: "Grandma" } as never });
 
-    const result = await save({ record, visibility: "private", publish: false, sourceUrl });
+    const result = await save({ record, publish: false, sourceUrl });
     expect(result.status).toBe("ok");
     if (result.status !== "ok") return;
 
@@ -422,7 +417,6 @@ describeDb("saveRecipe — dedupe keys (§6, §6.6 writer 1)", () => {
   it("writes only content_fp when there is no source URL — an absent key, never a null one", async () => {
     const result = await save({
       record: validRecord({ attribution: { $type: "exchange.recipe.defs#attributionPerson", name: "Grandma" } as never }),
-      visibility: "private",
       publish: false,
     });
     expect(result.status).toBe("ok");
@@ -449,7 +443,6 @@ describeDb("publishRecipe — publishing a draft that already exists", () => {
   it("gets past the lexicon gate — the record is stamped, not rejected for a missing createdAt", async () => {
     const saved = await save({
       record: validRecord({ attribution: { $type: "exchange.recipe.defs#attributionPerson", name: "Grandma" } as never }),
-      visibility: "private",
       publish: false,
     });
     expect(saved.status).toBe("ok");
@@ -498,7 +491,6 @@ describeImages("saveRecipe — the image is always OURS (never the origin's URL)
 
     const result = await save({
       record: validRecord({ attribution: { $type: "exchange.recipe.defs#attributionPerson", name: "Grandma" } as never }),
-      visibility: "private",
       publish: false,
       image: { uploadId, alt: "the bird" },
     });
@@ -560,7 +552,6 @@ describeImages("saveRecipe — the image is always OURS (never the origin's URL)
 
     const result = await save({
       record: validRecord({ attribution: { $type: "exchange.recipe.defs#attributionPerson", name: "Grandma" } as never }),
-      visibility: "private",
       publish: false,
       image: { uploadId },
     });
@@ -581,7 +572,6 @@ describeImages("saveRecipe — the image is always OURS (never the origin's URL)
 
     const result = await save({
       record: validRecord({ attribution: { $type: "exchange.recipe.defs#attributionPerson", name: "Grandma" } as never }),
-      visibility: "private",
       publish: false,
       image: { uploadId, sourceUrl: origin },
     });
@@ -600,7 +590,6 @@ describeImages("saveRecipe — the image is always OURS (never the origin's URL)
     // has no row for a read path to render.
     const result = await save({
       record: validRecord({ attribution: { $type: "exchange.recipe.defs#attributionPerson", name: "Grandma" } as never }),
-      visibility: "private",
       publish: false,
       image: { uploadId: ulid() },
     });

@@ -956,10 +956,10 @@ export async function seed(db: Kysely<DB>): Promise<void> {
           id: recipe.id,
           // 'local' and never 'sync': the cron reconciler owns 'sync' rows and
           // would eventually notice these have no record behind them. 'local'
-          // rows it never touches. `private` + null `uri` is exactly how an
-          // unpublished, household-only recipe looks to the read path.
+          // rows it never touches. `draft` + null `uri` is exactly how a
+          // recipe that only Buttery holds looks to the read path.
           origin: "local",
-          visibility: "private",
+          visibility: "draft",
           name: recipe.name,
           recipe_yield: recipe.recipeYield,
           total_time: recipe.totalTime,

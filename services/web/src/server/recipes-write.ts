@@ -62,8 +62,6 @@ export interface RecipeImageInput {
 
 export interface SaveRecipeInput {
   record: RecipeRecordInput;
-  /** Where the draft lands. Publishing is a separate boolean, not a visibility. */
-  visibility: "draft" | "private";
   publish: boolean;
   /** Set for imported recipes; locks Website attribution + drives dedupe. */
   sourceUrl?: string | null;
@@ -436,7 +434,6 @@ export interface PersistRecipeDraftInput {
    * row-locked transactions open across 25 bucket round trips (§11).
    */
   image?: RecipeImageInput | null;
-  visibility: "draft" | "private";
 }
 
 export type PersistRecipeDraftResult =
@@ -489,7 +486,7 @@ export const persistRecipeDraft = createServerOnlyFn(async (db: Kysely<DB>, ctx:
   const recipeId = ulid();
   const dedupeKeys = await computeDedupeKeys(record, input.sourceUrl);
   const ownsTransaction = !db.isTransaction;
-  await insertLocalRecipe(db, ctx, recipeId, record, input.visibility, dedupeKeys);
+  await insertLocalRecipe(db, ctx, recipeId, record, dedupeKeys);
 
   // Enqueue *after* insertLocalRecipe's transaction has committed — a job that
   // started before the commit landed would race it and find no recipe row to
@@ -511,7 +508,7 @@ export const persistRecipeDraft = createServerOnlyFn(async (db: Kysely<DB>, ctx:
   }
 
   // 3. The hero: point the recipe at the object the browser uploaded, so a
-  //    privately-saved import keeps its photo and the publish path has bytes to
+  //    import saved as a draft keeps its photo and the publish path has bytes to
   //    pipe to the PDS. A hero we cannot get is a recipe with no photo, never a
   //    recipe that borrows one.
   if (input.image) {
@@ -558,7 +555,6 @@ const runSave = createServerOnlyFn(async (db: Kysely<DB>, ctx: Ctx, input: SaveR
     attribution,
     sourceUrl,
     image: input.image ?? null,
-    visibility: input.visibility,
   });
   if (persisted.status === "invalid") return persisted;
   const { recipeId, record } = persisted;
@@ -668,7 +664,7 @@ async function inTransaction<T>(db: Kysely<DB>, fn: (trx: Kysely<DB>) => Promise
 // Insert the recipe + all child rows for a new local (unpublished) recipe,
 // plus its dedupe keys — one transaction, so a recipe cannot exist without the
 // keys that make it findable by every later dedupe pass (§6.6).
-async function insertLocalRecipe(db: Kysely<DB>, ctx: Ctx, id: string, record: RecipeRecord, visibility: "draft" | "private", dedupeKeys: DedupeKeys): Promise<void> {
+async function insertLocalRecipe(db: Kysely<DB>, ctx: Ctx, id: string, record: RecipeRecord, dedupeKeys: DedupeKeys): Promise<void> {
   const { sql } = await import("kysely");
   const { setRecipeMeta } = await import("./recipe-meta");
   await inTransaction(db, async (trx) => {
@@ -677,7 +673,8 @@ async function insertLocalRecipe(db: Kysely<DB>, ctx: Ctx, id: string, record: R
       .values({
         id,
         origin: "local",
-        visibility,
+        // Stays a draft until `publishLocalRecipe` puts a public record behind it.
+        visibility: "draft",
         name: record.name,
         description: record.text ?? null,
         recipe_yield: record.recipeYield ?? null,
@@ -702,8 +699,8 @@ async function insertLocalRecipe(db: Kysely<DB>, ctx: Ctx, id: string, record: R
 
     await writeChildren(trx, id, record, sql);
 
-    // Auto-box into the creator's active household (any visibility, immediately
-    // private to the household). Idempotent.
+    // Auto-box into the creator's active household, the only one that can read
+    // the draft. Idempotent.
     await trx
       .insertInto("household_recipe")
       .values({ household_id: ctx.householdId, recipe_id: id, added_by_did: ctx.did })

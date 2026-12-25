@@ -9,6 +9,7 @@ import { Button } from "#/components/ui/button";
 import { cn } from "#/lib/utils";
 import { CollectionPickerDialog } from "./CollectionPickerDialog";
 import { FileRecipeSheet } from "./FileRecipeSheet";
+import type { RecipeVisibility } from "#/lib/recipes/visibility";
 
 /**
  * The collections row on a recipe's detail pane (§7): which collections this
@@ -38,13 +39,13 @@ export function CollectionChips({
   householdId,
   recipeId,
   recipeTitle,
-  recipeUnpublished,
+  recipeVisibility,
   className,
 }: {
   householdId: string;
   recipeId: string;
   recipeTitle: string;
-  recipeUnpublished: boolean;
+  recipeVisibility: RecipeVisibility;
   className?: string;
 }) {
   const { data: collections } = useSuspenseQuery(householdCollectionsQuery(householdId));
@@ -95,7 +96,7 @@ export function CollectionChips({
           householdId={householdId}
           recipeId={recipeId}
           recipeTitle={recipeTitle}
-          recipeUnpublished={recipeUnpublished}
+          recipeVisibility={recipeVisibility}
         />
       </div>
     );
@@ -129,7 +130,7 @@ export function CollectionChips({
         householdId={householdId}
         recipeId={recipeId}
         recipeTitle={recipeTitle}
-        recipeUnpublished={recipeUnpublished}
+        recipeVisibility={recipeVisibility}
       />
     </div>
   );

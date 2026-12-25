@@ -56,7 +56,7 @@ const DID2 = `did:test:debug-2-${RUN}`;
 const AUTHOR_DID = `did:test:debug-author-${RUN}`;
 
 const R_PUB = `rec-debug-pub-${RUN}`; // published: has did/rkey + a matching atproto_collection_recipe row
-const R_PRIV = `rec-debug-priv-${RUN}`; // unpublished local draft, boxed in HH, every private layer populated
+const R_PRIV = `rec-debug-priv-${RUN}`; // local draft, boxed in HH, every private layer populated
 const R_COUNTERPART = `rec-debug-counterpart-${RUN}`; // shares R_PRIV's content_fp, boxed only in HH2
 const R_SHARED = `rec-debug-shared-${RUN}`; // boxed in BOTH households — the leak-check fixture
 const R_FOREIGN = `rec-debug-foreign-${RUN}`; // exists, but boxed only in HH2 — "foreign id" for HH
@@ -124,12 +124,12 @@ async function reset(): Promise<void> {
         rev: "rev-1",
         published_at: sql`now()`,
       },
-      { id: R_PRIV, origin: "local", visibility: "private", name: "Private Fixture" },
-      { id: R_COUNTERPART, origin: "local", visibility: "private", name: "Counterpart Fixture" },
-      { id: R_SHARED, origin: "local", visibility: "private", name: "Shared Fixture" },
-      { id: R_FOREIGN, origin: "local", visibility: "private", name: "Foreign Fixture" },
-      { id: R_KEYWORDS, origin: "local", visibility: "private", name: "Keyword Fixture" },
-      { id: R_LLM, origin: "local", visibility: "private", name: "LLM Highlight Fixture" },
+      { id: R_PRIV, origin: "local", visibility: "draft", name: "Private Fixture" },
+      { id: R_COUNTERPART, origin: "local", visibility: "draft", name: "Counterpart Fixture" },
+      { id: R_SHARED, origin: "local", visibility: "draft", name: "Shared Fixture" },
+      { id: R_FOREIGN, origin: "local", visibility: "draft", name: "Foreign Fixture" },
+      { id: R_KEYWORDS, origin: "local", visibility: "draft", name: "Keyword Fixture" },
+      { id: R_LLM, origin: "local", visibility: "draft", name: "LLM Highlight Fixture" },
     ])
     .execute();
 

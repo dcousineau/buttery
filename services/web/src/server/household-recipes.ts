@@ -3,6 +3,7 @@ import type { Kysely } from "kysely";
 import type { DB } from "#/db/types";
 import { blobImageUrl } from "#/lib/atproto/images";
 import { deriveSource, prettify, profileUrl } from "#/lib/recipe-provenance";
+import { displayedRecipeState } from "#/lib/recipes/visibility";
 import type { GlobalRecipeResult, HouseholdRecipeDetail, HouseholdRecipeNoteView, HouseholdRecipeRow, RecipeNutrition } from "#/lib/api/types";
 
 /**
@@ -134,8 +135,8 @@ export const listHouseholdRecipes = createServerFn({ method: "GET" }).handler(as
     .innerJoin("recipe as r", "r.id", "hr.recipe_id")
     .leftJoin("recipe_image as img", (join) => join.onRef("img.recipe_id", "=", "r.id").on("img.ordinal", "=", 0))
     // A draft's photo lives in our bucket, not as a blob ref. The key is joined
-    // so the row can be handed a signed URL straight to the object, and an
-    // unpublished recipe shows its thumbnail in the box like any other.
+    // so the row can be handed a signed URL straight to the object, and a
+    // draft shows its thumbnail in the box like any other.
     .leftJoin("recipe_pending_image as pimg", "pimg.recipe_id", "r.id")
     .leftJoin("recipe_attribution as attr", "attr.recipe_id", "r.id")
     .leftJoin("atproto_repo as repo", "repo.did", "r.did")
@@ -151,6 +152,8 @@ export const listHouseholdRecipes = createServerFn({ method: "GET" }).handler(as
       "hr.favorite as favorite",
       "hr.added_at as added_at",
       "hr.added_by_did as added_by_did",
+      "hr.publish_state as publish_state",
+      "hr.overrides as overrides",
       "img.blob_cid as blob_cid",
       "img.blob_mime as blob_mime",
       "pimg.object_key as pending_object_key",
@@ -215,7 +218,7 @@ export const listHouseholdRecipes = createServerFn({ method: "GET" }).handler(as
         addedAt: new Date(row.added_at).toISOString(),
         addedByHandle: handleByDid.get(row.added_by_did) ?? null,
         unavailable,
-        unpublished: row.visibility !== "public" || row.uri == null,
+        ...displayedRecipeState({ recipeVisibility: row.visibility, uri: row.uri, publishState: row.publish_state, overrides: row.overrides }),
       };
     }),
   );
@@ -253,7 +256,7 @@ export async function readHouseholdRecipeDetail(db: Kysely<DB>, did: string, hou
   // has since gone unavailable — the whole point of the cache), or it is
   // public, the same `visibility='public'` rule `getRecipe` and
   // `addRecipeToHousehold` read by. Anything else — another household's draft,
-  // a private recipe, an unknown id — is the 404. The box row is a LEFT join so
+  // an unknown id — is the 404. The box row is a LEFT join so
   // its absence is the `inBox: false` signal rather than a missing row. The
   // children ride along as json sub-selects rather than a fan-out of
   // one-table-each queries: each is keyed by `recipe_id` (plus `household_id`
@@ -270,6 +273,8 @@ export async function readHouseholdRecipeDetail(db: Kysely<DB>, did: string, hou
       "hr.recipe_id as box_recipe_id",
       "hr.favorite as favorite",
       "hr.added_by_did as added_by_did",
+      "hr.publish_state as publish_state",
+      "hr.overrides as overrides",
       "r.id as id",
       "r.name as name",
       "r.description as description",
@@ -296,7 +301,7 @@ export async function readHouseholdRecipeDetail(db: Kysely<DB>, did: string, hou
       "acr.deleted_at as acr_deleted_at",
       "acr.validation_status as acr_validation_status",
       jsonArrayFrom(eb.selectFrom("recipe_image as ri").select(["ri.blob_cid", "ri.blob_mime", "ri.alt"]).whereRef("ri.recipe_id", "=", "r.id").orderBy("ri.ordinal")).as("images"),
-      // Draft/private hero: a not-yet-published recipe keeps its photo in OUR
+      // Draft hero: a not-yet-published recipe keeps its photo in OUR
       // bucket. The page gets a signed URL onto that object — minted below,
       // where the caller has already passed the household check that authorizes
       // it. This used to select `source_url` and render a third-party URL
@@ -413,7 +418,7 @@ export async function readHouseholdRecipeDetail(db: Kysely<DB>, did: string, hou
     addedByHandle: adder,
     unavailable,
     unavailableSince: row.acr_deleted_at ? new Date(row.acr_deleted_at).toISOString() : null,
-    unpublished: row.visibility !== "public" || row.uri == null,
+    ...displayedRecipeState({ recipeVisibility: row.visibility, uri: row.uri, publishState: row.publish_state, overrides: row.overrides }),
     plannedUsage,
     autoimportLock,
     suitableForDiet: (row.suitable_for_diet ?? []).map((slug) => prettify(slug)).filter((label): label is string => label !== null),

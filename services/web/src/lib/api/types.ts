@@ -21,6 +21,7 @@
 import type { Aisle } from "@buttery/food/aisles";
 import type { UnitDim } from "@buttery/food/units";
 import type { MealSlot, PlanDate } from "#/lib/plan/week";
+import type { RecipeDisplayState } from "#/lib/recipes/visibility";
 import type { RecipeTagLabel } from "#/lib/recipe-tags";
 
 // --- provenance ---------------------------------------------------------
@@ -38,7 +39,7 @@ export interface RecipeSource {
 // --- the household recipe box -------------------------------------------
 
 /** One ledger row (left pane). Filter/sort/search happen client-side over these. */
-export interface HouseholdRecipeRow {
+export interface HouseholdRecipeRow extends RecipeDisplayState {
   recipeId: string;
   title: string;
   favorite: boolean;
@@ -58,8 +59,6 @@ export interface HouseholdRecipeRow {
   addedByHandle: string | null;
   /** Source went unavailable on the network; still renders from cache. */
   unavailable: boolean;
-  /** A local draft/private recipe with no atproto record yet (shows a lock). */
-  unpublished: boolean;
 }
 
 /** Per-serving nutrition; individual cells are null when the value is absent. */
@@ -77,7 +76,7 @@ export interface HouseholdRecipeNoteView {
 }
 
 /** Full detail for a boxed recipe (right pane). */
-export interface HouseholdRecipeDetail {
+export interface HouseholdRecipeDetail extends RecipeDisplayState {
   recipeId: string;
   title: string;
   description: string | null;
@@ -102,8 +101,6 @@ export interface HouseholdRecipeDetail {
   unavailable: boolean;
   /** ISO timestamp the source went unavailable, when known. */
   unavailableSince: string | null;
-  /** A local draft/private recipe with no atproto record yet (publishable). */
-  unpublished: boolean;
   /**
    * Whether (and when next) this recipe is on the household's meal plan, so the
    * remove-from-box flow can warn without a second round trip (plan §7.2 / D8).
@@ -219,7 +216,7 @@ export interface CollectionSummary {
 
 // --- the meal plan ------------------------------------------------------
 
-export interface PlanRecipeEntry {
+export interface PlanRecipeEntry extends RecipeDisplayState {
   id: string;
   kind: "recipe";
   position: number;
@@ -235,8 +232,6 @@ export interface PlanRecipeEntry {
   inBox: boolean;
   /** Source went unavailable on the network; still renders from the local cache. */
   unavailable: boolean;
-  /** A local draft with no atproto record yet ("private draft" flag). */
-  unpublished: boolean;
   cookedAt: string | null;
   /** "@sam", already prefixed; null when unresolvable. */
   cookedByHandle: string | null;

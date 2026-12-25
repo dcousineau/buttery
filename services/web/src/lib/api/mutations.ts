@@ -368,9 +368,9 @@ export function addRecipesToCollectionMutation(queryClient: QueryClient, househo
     ),
     /**
      * The "Publish recipe & add" combo (§5) changes something this key does not
-     * hold: the recipes it published stopped being private. `keys.household.recipes`
+     * hold: the recipes it published became public. `keys.household.recipes`
      * is the prefix of `keys.household.recipe(hid, id)`, so one invalidation
-     * covers both the box list (the private chip, the Unpublished smart row) and
+     * covers both the box list (the state glyph, the Drafts / Household only / Public smart rows) and
      * every recipe detail under it — and it only runs when a recipe was actually
      * published, so an ordinary filing still touches exactly one cache entry.
      */

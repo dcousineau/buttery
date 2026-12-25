@@ -4,6 +4,7 @@ import { Button } from "#/components/ui/button";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "#/components/ui/sheet";
 import { CollectionCheckRow } from "./CollectionCheckRow";
 import { useFileRecipe } from "./use-file-recipe";
+import type { RecipeVisibility } from "#/lib/recipes/visibility";
 
 /**
  * "File this recipe" — one recipe into many collections, on a phone (§7).
@@ -28,15 +29,15 @@ export function FileRecipeSheet({
   householdId,
   recipeId,
   recipeTitle,
-  recipeUnpublished,
+  recipeVisibility,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   householdId: string;
   recipeId: string;
   recipeTitle: string;
-  /** A private draft with no atproto record; blocked from published collections (§2.4). */
-  recipeUnpublished: boolean;
+  /** Anything but `public` is blocked from published collections (§2.4). */
+  recipeVisibility: RecipeVisibility;
 }) {
   const { collections, disabledHint, filedCount, publishingId, publishAndAdd, reauthOpen, setReauthOpen, toggle } = useFileRecipe(householdId, recipeId, recipeTitle);
 
@@ -71,7 +72,7 @@ export function FileRecipeSheet({
                   key={collection.id}
                   collection={collection}
                   filed={filed}
-                  blocked={!filed && recipeUnpublished && collection.publishedAt != null}
+                  blocked={!filed && recipeVisibility !== "public" && collection.publishedAt != null}
                   size="default"
                   disabledHint={disabledHint}
                   onToggle={(checked) => toggle(collection, checked)}

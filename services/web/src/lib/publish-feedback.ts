@@ -7,7 +7,7 @@ import type { SaveRecipeResult } from "#/lib/api";
  * `SaveRecipeResult`), so every caller has to read the union, and a caller that
  * only checks for the cases it knows about treats the rest as success: the
  * dialog closes, a `recipe_published` event fires, and the recipe is still
- * private. This mapping is the one place that reads the union for feedback. Its
+ * not public. This mapping is the one place that reads the union for feedback. Its
  * `switch` is exhaustive, so a status added to the union fails to compile here
  * rather than falling through to "published" at some call site.
  *
@@ -34,7 +34,7 @@ export type PublishFeedback =
       replacesRecipeId?: string;
     };
 
-export const PUBLISH_DISABLED_MESSAGE = "Publishing is turned off right now — kept private.";
+export const PUBLISH_DISABLED_MESSAGE = "Publishing is turned off right now — this recipe isn’t public.";
 export const PUBLISH_FAILED_MESSAGE = "Couldn’t publish right now. Try again.";
 
 /**
@@ -46,11 +46,11 @@ export function describePublishOutcome(result: SaveRecipeResult, sourceRecipeId?
   switch (result.status) {
     case "ok":
       // `ok` also covers a plain draft save. Reaching here after asking to
-      // publish and getting `published: false` means it is still private, which
+      // publish and getting `published: false` means it is still not public, which
       // is not something to celebrate silently.
       return result.published
         ? { kind: "success", recipeId: result.recipeId }
-        : { kind: "toast", reason: "not_published", message: "Saved, but not published — it’s still private.", variant: "default" };
+        : { kind: "toast", reason: "not_published", message: "Saved, but not published — it isn’t public yet.", variant: "default" };
     case "invalid": {
       const first = result.issues.find((issue) => issue.message.trim())?.message.trim();
       return {

@@ -18,8 +18,8 @@ import type { CollectionSummary, HouseholdRecipeRow } from "#/lib/api";
  * fact. That is a *state* (`missing-collection`), never a 404 (§8).
  */
 
-/** The four smart rows, in the order the tree lists them. */
-export const SMART_SCOPES = ["mine", "recent", "favorites", "unpublished"] as const;
+/** The smart rows, in the order the tree lists them. */
+export const SMART_SCOPES = ["mine", "recent", "favorites", "drafts", "household", "public"] as const;
 
 export type SmartScope = (typeof SMART_SCOPES)[number];
 
@@ -30,7 +30,9 @@ export const SMART_SCOPE_LABELS: Record<SmartScope, string> = {
   mine: "My recipes",
   recent: "Recently added",
   favorites: "Favorites",
-  unpublished: "Unpublished",
+  drafts: "Drafts",
+  household: "Household only",
+  public: "Public",
 };
 
 /**
@@ -68,6 +70,19 @@ export function scopeLabel(scope: LedgerScope): string {
   return SMART_SCOPE_LABELS[scope.scope];
 }
 
+/** What each filtering scope keeps. The rest (`mine`, `recent`) are the whole box. */
+const SCOPE_FILTERS: Partial<Record<SmartScope, (row: HouseholdRecipeRow) => boolean>> = {
+  favorites: (row) => row.favorite,
+  drafts: (row) => row.visibility === "draft",
+  household: (row) => row.visibility === "household",
+  public: (row) => row.visibility === "public",
+};
+
+function filterScope(recipes: HouseholdRecipeRow[], scope: SmartScope): HouseholdRecipeRow[] {
+  const keep = SCOPE_FILTERS[scope];
+  return keep ? recipes.filter(keep) : recipes;
+}
+
 const byTitle = (a: HouseholdRecipeRow, b: HouseholdRecipeRow) => a.title.localeCompare(b.title);
 
 /**
@@ -78,8 +93,7 @@ const byTitle = (a: HouseholdRecipeRow, b: HouseholdRecipeRow) => a.title.locale
  */
 export function smartScopeRows(recipes: HouseholdRecipeRow[], scope: SmartScope): HouseholdRecipeRow[] {
   if (scope === "recent") return [...recipes].sort((a, b) => b.addedAt.localeCompare(a.addedAt));
-  const list = scope === "favorites" ? recipes.filter((r) => r.favorite) : scope === "unpublished" ? recipes.filter((r) => r.unpublished) : recipes;
-  return [...list].sort(byTitle);
+  return [...filterScope(recipes, scope)].sort(byTitle);
 }
 
 /**
@@ -114,7 +128,5 @@ export function searchRows(rows: HouseholdRecipeRow[], query: string): Household
 
 /** The count beside a smart row in the tree. */
 export function smartScopeCount(recipes: HouseholdRecipeRow[], scope: SmartScope): number {
-  if (scope === "favorites") return recipes.filter((r) => r.favorite).length;
-  if (scope === "unpublished") return recipes.filter((r) => r.unpublished).length;
-  return recipes.length;
+  return filterScope(recipes, scope).length;
 }

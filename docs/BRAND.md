@@ -233,15 +233,34 @@ Established glyph vocabulary — reuse rather than picking new ones: `house`,
 `user-plus`, `mail`, `mail-question`, `link-2`, `clock`, `pencil`, `check`, `copy`,
 `trash-2`, `log-out`, `panel-left`, `chevrons-up-down`, `chevron-right`,
 `chevron-up`, `chevron-down`, `arrow-left`, `x`, `sun`, `moon`, `sun-moon`,
-`external-link`, `settings-2`, `compass`, `loader-2`, `globe`, `eye-off`, `unlink`,
-`refresh-cw`.
+`external-link`, `settings-2`, `compass`, `loader-2`, `globe`, `globe-off`,
+`cloud-off`, `cloud-upload`, `unlink`, `refresh-cw`.
 
-`globe` is "public on the atproto network" and `eye-off` is its opposite — the
-pair that says whether a recipe or a collection has left the household. `eye-off`
-is the only privacy glyph; `lock` never carries that meaning, and `folder-lock`
-is the Collections nav icon, not a privacy signal. `unlink` is a separate
-statement about provenance, not visibility: the recipe's original web source is
-no longer reachable.
+### Draft, household only, public
+
+A recipe is in exactly one of three states, and each has one glyph and one label:
+
+| State     | Glyph       | Label                   | Who can read it                                    |
+| --------- | ----------- | ----------------------- | -------------------------------------------------- |
+| Draft     | `cloud-off` | Draft — only in Buttery | The household, through Buttery only                |
+| Household | `house`     | Household only          | The household, through any app a member authorises |
+| Public    | `globe`     | Public                  | Everyone                                           |
+
+Two markers sit beside a state and never replace it: `pencil` "Edited for your
+household" and `cloud-upload` "Not yet saved to household".
+
+- Always draw them with `ui/visibility-badge.tsx`: `VisibilityBadge` (pill with
+  words) or `VisibilityGlyph` (12px, in a list row, with an accessible name).
+  Never hand-roll the pill, and never let colour alone say which state it is.
+- `eye-off` is retired as a state glyph. `lock` never carried the meaning, and
+  `folder-lock` is the Collections nav icon. `house` is still Home in the nav; in
+  a badge or a row it means household only.
+- `globe-off` is an action, "Unpublish", not a state.
+- Say "draft", "household only" and "public". Do not call a recipe "private" or
+  "unpublished", and never describe any of the three as encrypted: they are
+  access-controlled, which is a different promise.
+- `unlink` is about provenance, not visibility: the recipe's original web source
+  is no longer reachable.
 
 **No emoji, ever.** The only non-icon glyphs used as UI are `·` as a metadata
 separator and `—` in prose.

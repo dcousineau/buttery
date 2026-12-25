@@ -1,6 +1,6 @@
 import { useId, useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { BookOpenText, EyeOff, UtensilsCrossed } from "lucide-react";
+import { BookOpenText, UtensilsCrossed } from "lucide-react";
 import { addRecipesToCollectionMutation, type CollectionSummary, type HouseholdRecipeRow } from "#/lib/api";
 import { OFFLINE_WRITE_HINT, useIsOnline } from "#/lib/offline/use-online";
 import { AtprotoReauthDialog } from "#/components/AtprotoReauthDialog";
@@ -12,6 +12,7 @@ import { SourceIcon } from "#/components/recipes/SourceIcon";
 import { cn } from "#/lib/utils";
 import { searchRows } from "./scope";
 import { useStaleToast } from "./use-stale-toast";
+import { VisibilityGlyph } from "#/components/ui/visibility-badge";
 
 /**
  * "Add recipes" — many recipes onto one collection, on a phone (§7).
@@ -50,8 +51,8 @@ import { useStaleToast } from "./use-stale-toast";
  * Rows are ≥44px (§7) and two-line: a title alone is not enough to tell two
  * "Chana masala"s apart, and the source line is what does it in the ledger too.
  *
- * **The refusal has an escape hatch.** A published collection cannot hold a
- * private recipe (§2.4), and a batch is the one place that can be true of
+ * **The refusal has an escape hatch.** A published collection can only hold
+ * public recipes (§2.4), and a batch is the one place that can be true of
  * several recipes at once — so the footer's refusal grows a single "Publish N &
  * add" that re-sends the same selection with those ids in `publishRecipeIds`,
  * and every refused row is tinted so the list says which ones it means. The
@@ -117,7 +118,7 @@ export function AddRecipesSheet({
 
   /**
    * File the selection. `publishRecipeIds` is non-empty only on the second pass,
-   * after someone has read which recipes are private and pressed the combo.
+   * after someone has read which recipes are not public and pressed the combo.
    */
   async function onAdd(publishRecipeIds?: string[]) {
     if (picked.length === 0) return;
@@ -223,7 +224,7 @@ export function AddRecipesSheet({
                     <RecipeSlatBody>
                       <RecipeSlatTitle>
                         <span className="truncate">{row.title}</span>
-                        {row.unpublished && <EyeOff className="size-3 shrink-0 text-muted-foreground" aria-label="Private — not published" />}
+                        <VisibilityGlyph visibility={row.visibility} edited={row.edited} pending={row.pending} />
                       </RecipeSlatTitle>
                       {row.sourceKind && row.sourceLabel ? (
                         <RecipeSlatMeta className="flex items-center gap-1">
@@ -244,7 +245,7 @@ export function AddRecipesSheet({
           {blockedTitles.length > 0 && (
             <div className="flex flex-col gap-2 rounded-lg border-2 border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-foreground" role="status">
               <p className="m-0">
-                {collection.name} is published, so it can only hold published recipes: {blockedTitles.join(", ")}.
+                {collection.name} is published, so it can only hold public recipes: {blockedTitles.join(", ")}.
               </p>
               <Button
                 variant="outline"

@@ -52,9 +52,8 @@ const DID_MEMBER = `did:test:autoimport-member-${RUN}`;
 const DID_STRANGER = `did:test:autoimport-stranger-${RUN}`;
 
 const R_PUBLIC = `rec-autoimport-public-${RUN}`;
-const R_PRIVATE = `rec-autoimport-private-${RUN}`;
 const R_DRAFT = `rec-autoimport-draft-${RUN}`;
-const RECIPES = [R_PUBLIC, R_PRIVATE, R_DRAFT];
+const RECIPES = [R_PUBLIC, R_DRAFT];
 
 type AutoimportModule = typeof import("./autoimport");
 type HouseholdRecipesModule = typeof import("../household-recipes");
@@ -77,7 +76,6 @@ async function reset(): Promise<void> {
     .insertInto("recipe")
     .values([
       { id: R_PUBLIC, origin: "local", visibility: "public", name: "Public", did: DID_MEMBER, rkey: R_PUBLIC },
-      { id: R_PRIVATE, origin: "local", visibility: "private", name: "Private", did: DID_MEMBER, rkey: R_PRIVATE },
       { id: R_DRAFT, origin: "local", visibility: "draft", name: "Draft", did: DID_MEMBER, rkey: R_DRAFT },
     ])
     .execute();

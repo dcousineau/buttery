@@ -187,7 +187,6 @@ export function RecipeForm({ householdName, sourceUrl: initialSourceUrl, importI
     try {
       const result = await saveRecipe({
         record: buildRecord(),
-        visibility: "draft",
         publish,
         sourceUrl,
         image: photoState.status === "ready" ? { uploadId: photoState.uploadId, alt: name.trim(), sourceUrl: photoState.sourceUrl ?? null } : null,
@@ -505,7 +504,8 @@ export function RecipeForm({ householdName, sourceUrl: initialSourceUrl, importI
                 <span className="text-sm font-bold">Where it lands</span>
               </div>
               <p className="m-0 text-sm text-muted-foreground">
-                A private recipe in <strong className="text-foreground">{householdName}</strong>. Nothing leaves your account until you publish.
+                A draft in <strong className="text-foreground">{householdName}</strong> — only in Buttery, where your household can read it. Nothing goes public until you publish
+                it.
               </p>
               <Separator />
               <div className="flex flex-col gap-2">
@@ -514,14 +514,14 @@ export function RecipeForm({ householdName, sourceUrl: initialSourceUrl, importI
                   Preview
                 </Button>
                 {/* Primary action follows intent: entering by hand → keep it
-                    private; reviewing an import → publish it. */}
+                    a draft; reviewing an import → publish it. */}
                 <Button variant={imported ? "outline" : "default"} disabled={saveDisabled} onClick={() => submit(false)}>
                   {pending === "draft" ? <Spinner data-icon="inline-start" /> : <Check data-icon="inline-start" aria-hidden="true" />}
-                  Save privately
+                  Save draft
                 </Button>
                 <Button variant={imported ? "default" : "outline"} disabled={saveDisabled} onClick={() => setConfirmPublish(true)}>
                   {pending === "publish" ? <Spinner data-icon="inline-start" /> : <BookOpenText data-icon="inline-start" aria-hidden="true" />}
-                  Save &amp; publish
+                  Save &amp; publish publicly
                 </Button>
                 <Button variant="ghost" onClick={() => navigate({ to: "/household/recipes" })}>
                   Cancel

@@ -78,10 +78,10 @@ async function reset(): Promise<void> {
   await db
     .insertInto("recipe")
     .values([
-      { id: R1, origin: "local", visibility: "private", name: "Fish Sauce Pad Thai" },
-      { id: R2, origin: "local", visibility: "private", name: "Never Enriched" },
-      { id: R3, origin: "local", visibility: "private", name: "Enriched, No Labels Yet" },
-      { id: R4, origin: "local", visibility: "private", name: "Sparsely Labeled Toast" },
+      { id: R1, origin: "local", visibility: "draft", name: "Fish Sauce Pad Thai" },
+      { id: R2, origin: "local", visibility: "draft", name: "Never Enriched" },
+      { id: R3, origin: "local", visibility: "draft", name: "Enriched, No Labels Yet" },
+      { id: R4, origin: "local", visibility: "draft", name: "Sparsely Labeled Toast" },
     ])
     .execute();
 }

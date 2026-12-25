@@ -43,7 +43,7 @@ import { seo } from "#/lib/seo";
  * default and toggled from the ledger's filter bar. What the ledger shows is
  * **URL state**, on this layout route so that it survives selecting a recipe:
  *
- * - `?scope=mine|favorites|recent|unpublished` — the smart rows. Absent means
+ * - `?scope=mine|recent|favorites|drafts|household|public` — the smart rows. Absent means
  *   `mine`, the whole box A–Z, so the landing view has exactly one spelling.
  * - `?c=<collectionId>` — a collection, and it wins when both are present.
  *
