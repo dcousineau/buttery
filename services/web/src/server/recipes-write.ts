@@ -76,7 +76,7 @@ export type SaveRecipeResult =
   // still saved; `recipeId` points at it so the caller can land on the draft.
   | { status: "publish_disabled"; recipeId: string }
   // The signed-in account's atproto grant predates the scopes publishing needs
-  // (see ATPROTO_SCOPE). The draft is saved; the caller must send the user back
+  // (see PERSONAL_SCOPE). The draft is saved; the caller must send the user back
   // through authorization before the PDS write can succeed.
   | { status: "reauth_required"; recipeId: string; missingScope: string | null };
 

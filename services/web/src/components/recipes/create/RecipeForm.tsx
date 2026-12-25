@@ -228,7 +228,9 @@ export function RecipeForm({ householdName, sourceUrl: initialSourceUrl, importI
 
   async function onReconnect() {
     setReauthPending(true);
-    const failure = await reconnectAtproto(session?.user?.handle);
+    // The recipe is already saved as a draft, so come back to the box, not to an
+    // empty form.
+    const failure = await reconnectAtproto(session?.user?.handle, "/household/recipes");
     // Only reached when the redirect didn't happen.
     if (failure) {
       setReauthPending(false);
