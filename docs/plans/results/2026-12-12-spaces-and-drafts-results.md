@@ -13,7 +13,7 @@ This file records what was built and where reality differs from the spec. The sp
 | M3 — client and sessions      | Done                      |
 | M4 — setup and membership     | Done                      |
 | M5 — recipe box               | Done                      |
-| M6 — collections              | not started               |
+| M6 — collections              | Done                      |
 | Stretch — migration script    | not started               |
 | M7–M9                         | out of scope for this run |
 
@@ -496,3 +496,50 @@ CI (`.github/workflows/pr.yml`) runs only web's tests; the new package tests run
 - Not tested: "Save & publish publicly" and the import screens in a browser; offline; screen
   readers; phone width; two web processes writing one recipe; publishing a recipe with overrides
   (no UI makes overrides yet).
+
+---
+
+## M6 — Collections
+
+### What was built
+
+- Each collection in a household with a group is one `recipes.buttery.collection` record in the
+  household space, keyed by `recipe_collection.id`. Items refer to savedRecipe records by
+  `household_recipe.rkey`. Create, rename, describe, file, unfile and reorder rewrite the record.
+  The order of the collection list itself is in no record.
+- Each edit is one transaction that locks the box rows, then the collection row (each in id
+  order), and marks it `stale`; after commit the record is written and marked `synced`. A failed
+  write stays `stale` and catch-up heals it.
+- `box-sync.ts` is now one write engine for both record kinds (`collection-sync.ts` supplies the
+  collection side). `household-collection.ts` is the pure record builder.
+- A recipe with no record key is saved to the household before a collection record refers to it.
+- Taking a recipe out of the box takes it off every collection, rewrites those records, then
+  deletes its savedRecipe.
+- Deleting a collection records an owed delete in the same transaction.
+- UI: the tree and edit dialog show draft, household only or public, plus "Not yet saved to
+  household". The hardcoded draft line is gone.
+- Migration `1798175542703_recipe_collection_space_outbox` (additive): `space_revision`.
+
+### Deviations
+
+- The row lock is not held across the host call; a revision counter orders writes, as in M5.
+- **Any member can now delete an unpublished collection** (plan section 4). A published one still
+  needs an owner. Before, every delete was owner-only.
+- Public publishing of a collection is kept as it was: owner-only, a separate public record.
+- The edit dialog sends only the fields the person changed, so saving a description cannot undo
+  another member's rename.
+- `CACHE_SCHEMA_VERSION` 2 → 3: saved offline caches are dropped once.
+- Removed: `pushDelete`, `collectionsHoldingRecipe`, `notifyStale`.
+
+### Tests
+
+- `pnpm typecheck`, `pnpm format:check` — pass. `pnpm lint` — exit 0, 3 warnings in untouched
+  files. `pnpm test` — pass (web 1155). `pnpm --filter @buttery/web test:db` — 424 passed.
+  `pnpm --filter @buttery/pipeline test:db` — 43 passed.
+- `node services/web/scripts/e2e-collections.mjs` — 53 of 53: make, add, rename, remove, reorder,
+  **both members editing at the same moment** (both edits land, one record on the host), an old
+  collection, publish, a change while the account needs reconnecting, unbox, delete, a member
+  leaving (their content stays). The other two e2e scripts still pass (39 and 40).
+- Not tested: two web processes writing one record; a collection over the lexicon's 2000 items;
+  the collections drawer and edit sheet at phone width; screen readers.
+- Catch-up starts when someone opens the recipe box, so an owed write waits until then.

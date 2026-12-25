@@ -26,7 +26,7 @@ export function useFileRecipe(householdId: string, recipeId: string, recipeTitle
   const queryClient = useQueryClient();
   const online = useIsOnline();
   const { pushToast } = useRecipesView();
-  const { notifyStale } = useStaleToast(householdId);
+  const { notifySync } = useStaleToast(householdId);
   const file = useMutation(addRecipesToCollectionMutation(queryClient, householdId));
   const unfile = useMutation(removeRecipeFromCollectionMutation(queryClient, householdId));
 
@@ -46,8 +46,7 @@ export function useFileRecipe(householdId: string, recipeId: string, recipeTitle
       });
       if (result.ok) {
         if (publishFirst) pushToast(`Published ${recipeTitle} and filed it on ${collection.name}`);
-        // The filing saved; the publisher's copy of the collection is what is behind.
-        if (result.stale) notifyStale(collection);
+        notifySync(collection, result);
         return;
       }
       if (result.reason === "scope_error") {
@@ -70,9 +69,7 @@ export function useFileRecipe(householdId: string, recipeId: string, recipeTitle
     unfile.mutate(
       { collectionId: collection.id, recipeId },
       {
-        onSuccess: (result) => {
-          if (result.stale) notifyStale(collection);
-        },
+        onSuccess: (result) => notifySync(collection, result),
       },
     );
   }

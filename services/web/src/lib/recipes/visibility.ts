@@ -1,5 +1,5 @@
 /**
- * Where a recipe stands, as one household sees it — computed here and nowhere
+ * Where a recipe or a collection stands, as one household sees it — computed here and nowhere
  * else (spaces plan §6.1, "Displayed state"). Every server reader that puts a
  * recipe on the wire goes through {@link displayedRecipeState}; every surface
  * that draws the answer goes through `ui/visibility-badge.tsx`.
@@ -44,9 +44,20 @@ export interface RecipeStateInput {
 }
 
 export function displayedRecipeState({ recipeVisibility, uri, publishState, overrides }: RecipeStateInput): RecipeDisplayState {
+  return { ...stateOf(recipeVisibility === "public" && uri != null, publishState), edited: overrides != null };
+}
+
+/** The part of a collection DTO this module owns. A collection has no overrides. */
+export type CollectionDisplayState = Omit<RecipeDisplayState, "edited">;
+
+/** The same answer for a collection, from `recipe_collection.uri` (its public record) and `.publish_state`. */
+export function displayedCollectionState({ uri, publishState }: Pick<RecipeStateInput, "uri" | "publishState">): CollectionDisplayState {
+  return stateOf(uri != null, publishState);
+}
+
+function stateOf(isPublic: boolean, publishState: string | null): CollectionDisplayState {
   return {
-    visibility: recipeVisibility === "public" && uri != null ? "public" : publishState != null && publishState !== "draft" ? "household" : "draft",
-    edited: overrides != null,
+    visibility: isPublic ? "public" : publishState != null && publishState !== "draft" ? "household" : "draft",
     pending: publishState === "stale",
   };
 }

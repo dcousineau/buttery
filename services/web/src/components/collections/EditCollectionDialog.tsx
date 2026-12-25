@@ -1,9 +1,10 @@
 import { type FormEvent, useState } from "react";
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { ChevronDown, ChevronUp, CloudOff, Globe, GlobeOff, Plus, RefreshCw, Trash2, UtensilsCrossed, X } from "lucide-react";
+import { ChevronDown, ChevronUp, Globe, GlobeOff, Plus, RefreshCw, Trash2, UtensilsCrossed, X } from "lucide-react";
 import {
   type CollectionSummary,
+  type CollectionSync,
   deleteCollection,
   householdCollectionsQuery,
   type HouseholdRecipeRow,
@@ -30,6 +31,7 @@ import { Sheet, SheetContent } from "#/components/ui/sheet";
 import { Field, FieldContent, FieldDescription, FieldLabel, FieldTitle } from "#/components/ui/field";
 import { Input } from "#/components/ui/input";
 import { Textarea } from "#/components/ui/textarea";
+import { VisibilityBadge } from "#/components/ui/visibility-badge";
 import { AddRecipesSheet } from "./AddRecipesSheet";
 import { DeleteCollectionDialog } from "./DeleteCollectionDialog";
 import { PublishConfirmDialog } from "./PublishConfirmDialog";
@@ -63,9 +65,8 @@ import { publisherName, useStaleToast } from "./use-stale-toast";
  *
  * Every write here is the port's optimistic mutation, so the tree's counts and
  * the scoped ledger behind the dialog move on the same frame as the click — and
- * every one of them can come back `stale`, meaning the local rows saved but the
- * publisher's copy is behind. That is a notice with a retry, never a failure:
- * see `use-stale-toast.ts`.
+ * every one of them can come back saved but with a record left behind. That is a
+ * notice, never a failure: see `use-stale-toast.ts`.
  */
 export function EditCollectionDialog({
   householdId,
@@ -133,6 +134,8 @@ function EditCollectionForm({
   const online = useIsOnline();
   const [name, setName] = useState(collection.name);
   const [description, setDescription] = useState(collection.description ?? "");
+  /** What the fields held when the form opened. `collection` itself follows other members' edits. */
+  const [opened] = useState({ name: collection.name, description: collection.description ?? "" });
   const [addOpen, setAddOpen] = useState(false);
   /** What the last move did — either kind — for people who cannot see rows move. */
   const [moved, setMoved] = useState("");
@@ -146,24 +149,22 @@ function EditCollectionForm({
    */
   const { data: siblings } = useSuspenseQuery(householdCollectionsQuery(householdId));
 
-  const { notifyStale } = useStaleToast(householdId);
+  const { notifySync } = useStaleToast(householdId);
 
   /**
-   * `stale` is handled in each mutation's **own** options rather than in a
-   * per-call `onSuccess`, because saving closes this dialog: query-core skips a
+   * A record left behind is handled in each mutation's **own** options rather than
+   * in a per-call `onSuccess`, because saving closes this dialog: query-core skips a
    * `mutate(vars, { onSuccess })` callback when the observer has no listeners
    * left (the component unmounted), and drops the notice with it. Options-level
    * callbacks run on the mutation itself and survive the unmount, which is
    * exactly what a message about a write that outlived its dialog needs.
    */
-  const onStale = (result: { stale: boolean }) => {
-    if (result.stale) notifyStale(collection);
-  };
-  const update = useMutation({ ...updateCollectionMutation(queryClient, householdId), onSuccess: onStale });
-  const unfile = useMutation({ ...removeRecipeFromCollectionMutation(queryClient, householdId), onSuccess: onStale });
-  const reorder = useMutation({ ...reorderCollectionRecipesMutation(queryClient, householdId), onSuccess: onStale });
-  // No `onStale` on this one, and that is not an oversight: the household's list
-  // order is local-only and has no published copy to fall behind (§2.10).
+  const onSaved = (result: CollectionSync) => notifySync(collection, result);
+  const update = useMutation({ ...updateCollectionMutation(queryClient, householdId), onSuccess: onSaved });
+  const unfile = useMutation({ ...removeRecipeFromCollectionMutation(queryClient, householdId), onSuccess: onSaved });
+  const reorder = useMutation({ ...reorderCollectionRecipesMutation(queryClient, householdId), onSuccess: onSaved });
+  // No `onSaved` on this one, and that is not an oversight: the household's list
+  // order is local-only and is in no record that could fall behind (§2.10).
   const reorderList = useMutation(reorderCollectionsMutation(queryClient, householdId));
 
   const byId = new Map(recipes.map((row) => [row.recipeId, row]));
@@ -182,14 +183,19 @@ function EditCollectionForm({
 
   const trimmed = name.trim();
   const nextDescription = description.trim();
-  const dirty = trimmed !== collection.name || nextDescription !== (collection.description ?? "");
+  // Only the fields this person changed are sent, so that saving a description
+  // does not put back a name someone else has changed in the meantime.
+  const changed = {
+    ...(trimmed === opened.name ? {} : { name: trimmed }),
+    ...(nextDescription === opened.description ? {} : { description: nextDescription === "" ? null : nextDescription }),
+  };
 
   function onSubmit(event: FormEvent) {
     event.preventDefault();
     // A blank name is not a rename, it is a slip: the server refuses it and a
     // nameless row is unreadable in the tree.
     if (!trimmed) return;
-    if (dirty) update.mutate({ collectionId: collection.id, name: trimmed, description: nextDescription === "" ? null : nextDescription });
+    if (Object.keys(changed).length > 0) update.mutate({ collectionId: collection.id, ...changed });
     onClose();
   }
 
@@ -451,10 +457,10 @@ function EditCollectionForm({
  * container that says so. The card's own border replaces the separator this
  * section used to carry; keeping both would draw the same line twice.
  *
- * **Who sees what.** Publishing, unpublishing and deleting are owner-only
- * server-side (`assertMember(…, "owner")`, §2.8), so a member is shown the
- * *state* — "Published by @sam", or that the collection is household-only — and none
- * of the buttons, rather than discovering the rule by pressing one. The retry
+ * **Who sees what.** Publishing, unpublishing and deleting a published collection
+ * are owner-only server-side (`assertMember(…, "owner")`, §2.8), so a member is
+ * shown the *state* and none of those buttons, rather than discovering the rule by
+ * pressing one. Any member may delete a collection that is not published. The retry
  * beside a stale badge is the deliberate exception: `retryCollectionSync` is
  * member-level, because the person looking at "your change didn't reach the
  * published copy" is whoever just made the change.
@@ -486,7 +492,7 @@ function PublishSection({
   const navigate = useNavigate();
   const search = useSearch({ from: "/household/recipes" });
   const { pushToast } = useRecipesView();
-  const { retrySync } = useStaleToast(householdId);
+  const { notifyHousehold, retrySync } = useStaleToast(householdId);
   // Role is the only thing this read is for; it decides what to draw, never what
   // is allowed. `undefined` while it is in flight, so the owner controls appear
   // when the answer does rather than flashing and being taken away.
@@ -583,6 +589,7 @@ function PublishSection({
       if (result.ok) {
         setDeleteOpen(false);
         pushToast(`Deleted ${collection.name}`);
+        notifyHousehold(result.household);
         // The collection that was on screen is gone; leaving `?c=<id>` in the URL
         // would answer the click with "this collection no longer exists".
         if (search.c === collection.id) await navigate({ to: "/household/recipes", search: {} });
@@ -616,6 +623,8 @@ function PublishSection({
 
   /** Shown to members as well as owners — see the note on the strip below. */
   const stale = published && collection.recordStale;
+  /** Mirrors `deleteCollection`: a published one takes a record off someone's PDS. */
+  const canDelete = isOwner || !published;
 
   return (
     <>
@@ -632,18 +641,11 @@ function PublishSection({
             Publishing
           </CardTitle>
           <CardDescription className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[0.8125rem]">
-            {published ? (
-              <>
-                <Globe className="size-3.5 shrink-0" aria-hidden="true" />
-                <span>
-                  Published by <span className="font-semibold text-foreground">{publisher}</span>
-                </span>
-              </>
-            ) : (
-              <>
-                <CloudOff className="size-3.5 shrink-0" aria-hidden="true" />
-                <span>Draft — only in Buttery. This collection isn’t on the network.</span>
-              </>
+            <VisibilityBadge visibility={collection.visibility} pending={collection.pending} />
+            {published && (
+              <span>
+                Published by <span className="font-semibold text-foreground">{publisher}</span>
+              </span>
             )}
           </CardDescription>
         </CardHeader>
@@ -651,7 +653,7 @@ function PublishSection({
         {/* Nothing to say and nothing to press — a member looking at a healthy
           published collection — leaves the card as its header alone, rather than
           an empty content slot padding the bottom of it. */}
-        {(stale || isOwner) && (
+        {(stale || isOwner || canDelete) && (
           <CardContent className="flex flex-col gap-2">
             {stale && (
               // Not an error state: the local rows are saved and every later write
@@ -669,9 +671,9 @@ function PublishSection({
               </div>
             )}
 
-            {isOwner && (
+            {canDelete && (
               <div className="flex flex-wrap items-center gap-2">
-                {published ? (
+                {!isOwner ? null : published ? (
                   <Button
                     type="button"
                     variant="outline"

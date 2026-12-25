@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { displayedRecipeState, type RecipeStateInput } from "./visibility";
+import { displayedCollectionState, displayedRecipeState, type RecipeStateInput } from "./visibility";
 
 const draft: RecipeStateInput = { recipeVisibility: "draft", uri: null, publishState: "draft", overrides: null };
 const published: RecipeStateInput = { ...draft, recipeVisibility: "public", uri: "at://did:plc:a/exchange.recipe.recipe/r1" };
@@ -28,6 +28,12 @@ describe("displayedRecipeState", () => {
   it("reads a recipe outside the box, which has no household row at all", () => {
     expect(displayedRecipeState({ ...draft, publishState: null })).toEqual({ visibility: "draft", edited: false, pending: false });
     expect(displayedRecipeState({ ...published, publishState: null })).toEqual({ visibility: "public", edited: false, pending: false });
+  });
+
+  it("answers the same way for a collection", () => {
+    expect(displayedCollectionState({ uri: null, publishState: "draft" })).toEqual({ visibility: "draft", pending: false });
+    expect(displayedCollectionState({ uri: null, publishState: "stale" })).toEqual({ visibility: "household", pending: true });
+    expect(displayedCollectionState({ uri: "at://did:plc:a/exchange.recipe.collection/b", publishState: "synced" })).toEqual({ visibility: "public", pending: false });
   });
 
   it("marks overrides and an owed write independently of the visibility", () => {

@@ -22,7 +22,7 @@ import type { Aisle } from "@buttery/food/aisles";
 import type { UnitDim } from "@buttery/food/units";
 import type { MealSlot, PlanDate } from "#/lib/plan/week";
 import type { RecipeRecordInput } from "#/lib/recipe-record";
-import type { RecipeDisplayState } from "#/lib/recipes/visibility";
+import type { CollectionDisplayState, RecipeDisplayState } from "#/lib/recipes/visibility";
 import type { RecipeTagLabel } from "#/lib/recipe-tags";
 
 // --- provenance ---------------------------------------------------------
@@ -199,7 +199,7 @@ export interface GlobalRecipeResult {
  * @sam" without a second lookup, and can still be null for a DID nothing in
  * this instance has ever seen.
  */
-export interface CollectionSummary {
+export interface CollectionSummary extends CollectionDisplayState {
   id: string;
   name: string;
   description: string | null;
@@ -449,13 +449,24 @@ export interface HouseholdMemberView {
 export type HouseholdActionResult<T extends object = object> = ({ status: "ok" } & T) | { status: "reauth_required"; missingScope: string | null } | { status: "needs_reauth" };
 
 /**
- * How far a change to the recipe box has got. In every case it is saved in Buttery.
+ * How far a change to the recipe box or a collection has got. In every case it is saved in Buttery.
  * - `none` — the household has no account, so there is nowhere further to go.
  * - `synced` — it is in the household space.
  * - `pending` — it is owed to the space, and a later request will make the write.
  * - `needs_reauth` — as `pending`, but an owner has to reconnect the account first.
  */
 export type HouseholdSync = "none" | "synced" | "pending" | "needs_reauth";
+
+/**
+ * What an edit to a collection reports beyond being saved. A collection can have
+ * two records, and either can be behind without the other.
+ */
+export interface CollectionSync {
+  /** The public copy, if it has one, could not be updated. `retryCollectionSync` tries again. */
+  stale: boolean;
+  /** The household's own record. `none` also when the edit changed nothing. */
+  household: HouseholdSync;
+}
 
 /** What the edit form starts from. */
 export interface RecipeForEdit {

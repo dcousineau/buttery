@@ -1,8 +1,8 @@
 import { jsonToLex } from "@atproto/lex";
 import { SAVED_RECIPE_NSID } from "@buttery/lexicons/household";
-import { type RecordIssue, validateSavedRecipe } from "@buttery/lexicons/validate";
+import { validateSavedRecipe } from "@buttery/lexicons/validate";
 import type { RecipeRecordInput } from "#/lib/recipe-record";
-import type { BlobJson } from "./space";
+import type { BlobJson, RecordBuild } from "./space";
 
 /**
  * Build the `recipes.buttery.savedRecipe` record for one boxed recipe. Pure.
@@ -30,10 +30,8 @@ export interface SavedRecipeFacts {
   addedAt: Date;
 }
 
-export type SavedRecipeBuild = { status: "ok"; record: Record<string, unknown> } | { status: "invalid"; issues: RecordIssue[] };
-
 /** The record as JSON, ready to send, or why the lexicon refuses it. */
-export function buildSavedRecipe(facts: SavedRecipeFacts, now: Date): SavedRecipeBuild {
+export function buildSavedRecipe(facts: SavedRecipeFacts, now: Date): RecordBuild {
   const recipe = facts.source ? (facts.overrides ?? undefined) : wholeRecipe(facts);
   // Through JSON, which is how it is sent, to drop the absent fields.
   const record = JSON.parse(

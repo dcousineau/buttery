@@ -24,7 +24,7 @@ export const VISIBILITY: Record<RecipeVisibility, { icon: LucideIcon; short: str
 const EDITED = { icon: Pencil, label: "Edited for your household" };
 const PENDING = { icon: CloudUpload, label: "Not yet saved to household" };
 
-/** The recipe-state fields of any recipe DTO; a literal may name just the state. */
+/** The state fields of any recipe or collection DTO; a literal may name just the state. */
 type StateProps = Pick<RecipeDisplayState, "visibility"> & Partial<RecipeDisplayState>;
 
 function markersFor({ edited, pending }: Partial<RecipeDisplayState>) {

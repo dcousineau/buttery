@@ -53,6 +53,23 @@ export const householdNamed = (name) => one("select h.id, h.deleted_at, g.* from
 /** A household's group and space, as the host's space methods take them. */
 export const spaceOf = (h) => ({ group: h.group_did, space: `at:space/${h.group_did}/recipes.buttery.household/self` });
 
+/** The records of one collection in the household space, by key, read as `person`. */
+export async function recordsIn(household, collection, person) {
+  const { status, body } = await askHost(person, "org.atgrp.internal.listSpaceRecords", { ...spaceOf(household), collection });
+  if (status !== 200) throw new Error(`the host refused to list the space: ${JSON.stringify(body)}`);
+  return new Map(body.records.filter((r) => r.collection === collection || r.uri?.includes(collection)).map((r) => [r.rkey ?? r.uri.split("/").at(-1), r.value ?? r.record]));
+}
+
+/** What `holds` answers, once it answers something. */
+export async function until(label, holds) {
+  for (let i = 0; i < 60; i++) {
+    const found = await holds();
+    if (found) return found;
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  throw new Error(`gave up waiting for ${label}`);
+}
+
 // --- driving the app ------------------------------------------------------
 
 export const browser = await chromium.launch();
@@ -84,6 +101,38 @@ export const shot = (page, name) => shots && page.screenshot({ path: `${shots}/$
 export async function act(button, settled) {
   await button.click();
   await settled.waitFor({ timeout: 20_000 });
+}
+
+export const title = (page, name) => page.getByRole("heading", { level: 1, name });
+
+/** Make a household from wherever signing in left the page, and make it the active one. */
+export async function makeHousehold(page, name) {
+  if (page.url().endsWith("/onboarding")) {
+    await page.getByRole("button", { name: "Create a household" }).first().click();
+    await page.getByLabel("Household name").fill(name);
+    await page.locator("form").getByRole("button", { name: "Create a household" }).click();
+    await page.waitForURL(`${APP}/household`);
+    return;
+  }
+  if (page.url().endsWith("/households/switch")) {
+    await page.locator("main button").first().click();
+    await page.waitForURL(`${APP}/household`);
+  }
+  await page.goto(`${APP}/households`, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "create another" }).click();
+  await page.getByLabel("New household name").fill(name);
+  await act(page.getByRole("button", { name: "Create another" }), title(page, name));
+}
+
+/** Bring `guest` into the household `host` has open, by an invite link. */
+export async function invite(host, guest) {
+  await host.goto(`${APP}/households`, { waitUntil: "networkidle" });
+  await host.getByRole("radio", { name: /Shareable link/ }).check({ force: true });
+  await host.getByRole("button", { name: "Create invite" }).click();
+  await host.getByText("Invite link", { exact: true }).waitFor();
+  await guest.goto(await host.locator("input[readonly]").inputValue(), { waitUntil: "networkidle" });
+  await guest.getByRole("button", { name: "Accept invite" }).click();
+  await guest.waitForURL(`${APP}/household`);
 }
 
 /** Run the steps, then report. A step that throws ends the run as a failure, with what each page showed. */

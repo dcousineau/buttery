@@ -2,6 +2,7 @@ import type { ComponentType, DragEventHandler, ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { FolderLock, Settings2 } from "lucide-react";
 import type { CollectionSummary } from "#/lib/api";
+import { VisibilityGlyph } from "#/components/ui/visibility-badge";
 import { selectableRowVariants } from "#/components/ui/selectable-row";
 import { cn } from "#/lib/utils";
 import type { ScopeSearch } from "./scope";
@@ -66,6 +67,7 @@ export interface CollectionRowDrag {
 export function CollectionTreeRow({
   icon: Icon,
   label,
+  state,
   count,
   active,
   search,
@@ -76,6 +78,8 @@ export function CollectionTreeRow({
 }: {
   icon: ComponentType<{ className?: string }>;
   label: string;
+  /** Where a collection stands, drawn before the count. A smart row has none. */
+  state?: ReactNode;
   /** Shown after the name; `null` renders no count at all. */
   count: number | null;
   active: boolean;
@@ -142,6 +146,7 @@ export function CollectionTreeRow({
       >
         <Icon className="size-3.5 shrink-0 text-muted-foreground touch:size-5" aria-hidden="true" />
         <span className="min-w-0 flex-1 truncate">{label}</span>
+        {state}
         {count != null && (
           <span className="shrink-0 text-[0.6875rem] font-bold tabular-nums text-muted-foreground touch:text-xs">
             {count}
@@ -193,10 +198,11 @@ export function CollectionRow({
 }) {
   return (
     <CollectionTreeRow
-      // `folder-lock` is the established glyph for collections (BRAND.md), and
-      // the padlock is the honest part: these collections are household-only.
+      // The established glyph for collections (BRAND.md). It says nothing about who
+      // can read this one; `state` does.
       icon={FolderLock}
       label={collection.name}
+      state={<VisibilityGlyph visibility={collection.visibility} pending={collection.pending} />}
       count={collection.recipeIds.length}
       active={active}
       search={{ c: collection.id }}
