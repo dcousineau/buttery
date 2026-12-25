@@ -634,7 +634,7 @@ The four e2e scripts drive a browser at `http://127.0.0.1:3000` against the runn
 | Publishing: no note in the public record, `source` set on the same record, collections unchanged | Verified (recipe-box and collections e2e)                                                                                                                                            |
 | Two members editing one collection both see both edits; one record                               | Verified, within one web process                                                                                                                                                     |
 | A member leaving removes no content                                                              | Verified                                                                                                                                                                             |
-| States distinguishable without colour; no copy claims encryption                                 | Icon plus text label seen in tree, dialog, ledger; no "encrypt" in UI copy (grep). No full copy audit, no screen reader                                                              |
+| States distinguishable without colour; no copy claims encryption                                 | Icon plus text label seen in tree, dialog, ledger; the only "encrypt" in UI copy says "private but not encrypted" (grep). No full copy audit, no screen reader                       |
 
 ### Open decisions for the owner
 
