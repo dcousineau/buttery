@@ -8,10 +8,10 @@ This file records what was built and where reality differs from the spec. The sp
 | Milestone                     | State                     |
 | ----------------------------- | ------------------------- |
 | M0 — local stack and spike    | **Passed** (gate open)    |
-| M1 — lexicons                 | not started               |
-| M2 — schema and draft relabel | not started               |
-| M3 — client and sessions      | not started               |
-| M4 — setup and membership     | not started               |
+| M1 — lexicons                 | Done                      |
+| M2 — schema and draft relabel | Done                      |
+| M3 — client and sessions      | Done                      |
+| M4 — setup and membership     | Done                      |
 | M5 — recipe box               | not started               |
 | M6 — collections              | not started               |
 | Stretch — migration script    | not started               |
@@ -340,3 +340,85 @@ CI (`.github/workflows/pr.yml`) runs only web's tests; the new package tests run
 - Browser: ledger, detail pane, scope tree, planner popover and create form show the right state
   for seeded draft, household, pending and public-edited rows. Not opened: preview dialog,
   import-done screen, collection dialogs, mobile, dark mode.
+
+---
+
+## M3 — Client and sessions
+
+### What was built
+
+- `lib/atproto/scopes.ts`: the personal scope now carries `rpc:` scopes for the group host calls;
+  the group scope is separate. Client metadata declares the union.
+- `lib/atproto/group-host.ts` (server only): `callHostAsPerson`, `assertPersonMayCall`,
+  `authorizeGroupSession` (the console-less sign-in from M0), `revokeGroupSession`, `callAsGroup`,
+  `fetchAsGroup` (raw, for blobs), `describeGroupHost`.
+- `lib/atproto/group-host-errors.ts`: `GroupHostError {status, error}` and its subclasses
+  `GroupSessionLostError`, `GroupForbiddenError`, `LastAdminError`.
+- `lib/atproto/group-host-url.ts`: `GROUP_HOST_URL`, defaulting to `http://localhost:2600` only
+  when the app itself runs on loopback.
+- `lib/atproto/return-to.ts`: after a personal re-auth the person lands back on the page or form
+  they left.
+- A grant that predates the new scopes: the PDS answers `getServiceAuth` with 403
+  `ScopeMissingError`; that maps to `AtprotoScopeError` → `reauth_required` → the existing re-auth
+  dialog.
+
+### Deviations
+
+- Signing in to Buttery with a household group's own handle is refused. It would overwrite the
+  stored group session. Not in the spec.
+- Re-auth keeps the browser session, so the active household survives it.
+- The lock around refreshing a group session is per process. Several web replicas could race.
+  Local dev runs one; this is an M9 matter.
+
+## M4 — Household setup and membership
+
+### What was built
+
+- `server/household/group.ts`: `loadHouseholdGroup`, `withHouseholdGroup`, `callAsHousehold`
+  (marks `needs_reauth` on a lost or forbidden session), `requireActive`, `resolveRefusals`.
+- `lifecycle.ts`, `membership.ts`, `join.ts`, `account.ts`, `group-mapping.ts`: create, rename,
+  delete; join by invite; leave, remove, promote, demote; reconnect.
+- Every change runs in the same order: check in Postgres, call the host, then one Postgres
+  transaction that checks again. No transaction stays open across a host call. Host calls can be
+  repeated, so a retry heals a half-finished change.
+- Create: `createGroup` → group sign-in → `createSpace` → one transaction. Any failure revokes the
+  session and deletes the group; if that cleanup fails the group DID is logged.
+- An invite use is spent only in the last transaction, so it survives a re-auth.
+- If another owner removes or demotes the authorising owner, the acting owner takes over the
+  authorisation first. If the authorising owner leaves or demotes themselves, the household
+  becomes `needs_reauth` and any owner can reconnect it.
+- UI: a disclosure on create and join saying what a household account is (it never says
+  "encrypted"), and a "Household account" section in settings with state, handle and Reconnect.
+- `scripts/e2e-households.mjs`: a browser run against the real stack.
+
+### Deviations
+
+- **Household names are at most 64 characters** (was 100): the group's `displayName` allows 64
+  graphemes. Longer old names still show; a rename must shorten them.
+- The UI says "Needs reconnecting" / "Reconnect", not "re-authorise".
+- While a household is `needs_reauth`, joining, renaming and role changes wait. Leaving works.
+- Deleting a household revokes Buttery's group session but leaves the group on the host.
+- A household with no `household_group` row (made before this change) stays Postgres-only.
+- A production host with `INVITE_REQUIRED` on would refuse new founders (M9).
+
+### Tests
+
+- `pnpm typecheck`, `pnpm format:check` — pass. `pnpm lint` — exit 0, 3 warnings in untouched
+  files. `pnpm test` — pass (web: 1095). `pnpm --filter @buttery/web test:db` — 385 passed, 15
+  files.
+- `node services/web/scripts/e2e-households.mjs` — 39 of 39: create, join with an old grant
+  (refused, reconnect, returns to the invite), promote, demote, rename, takeover, authoriser
+  leaves → needs reconnecting → reconnect, last owner cannot leave, delete. Each step is checked
+  in Postgres and on the host.
+- With the host mocked only: create failing part-way, host down, the last-use invite race, an
+  owner removing a member, an owner demoting themselves, group-less households.
+- Not exercised: accepting a bound invite from the onboarding card; phone width; screen reader.
+- `.dev-logs/web.log` during the e2e shows `Unknown authorization session` twice (the script
+  plants old grants) and `aborted`/`ECONNRESET` twice (believed to be requests cut by page
+  navigation; not traced).
+
+### Notes for later
+
+- **After pulling, each local account must sign in again once**: the dev client id contains the
+  scope string.
+- `importMemberRecipes` still inserts box rows as `draft` inside the create and join transactions.

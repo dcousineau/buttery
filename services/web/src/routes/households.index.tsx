@@ -6,7 +6,10 @@ import { requireActiveHousehold, listHouseholdMembers } from "#/lib/api";
 import { listMyHouseholds, renameHousehold, deleteHousehold, createHousehold } from "#/lib/api";
 import { listInvites, createInvite, revokeInvite } from "#/lib/api";
 import { removeMember, setMemberRole, leaveHousehold, setHouseholdMemberAutoimport, backfillAutoimportRecipes } from "#/lib/api";
-import { errorMessage } from "#/lib/api";
+import { errorMessage, getHouseholdAccount } from "#/lib/api";
+import { HouseholdAccountDisclosure } from "#/components/households/HouseholdAccountDisclosure";
+import { HouseholdAccountSection } from "#/components/households/HouseholdAccountSection";
+import { useHouseholdRefusals } from "#/components/households/use-household-refusals";
 import { ConfirmDialog } from "#/components/ConfirmDialog";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
@@ -19,8 +22,9 @@ import { Select } from "#/components/ui/select";
 import { Separator } from "#/components/ui/separator";
 import { Spinner } from "#/components/ui/spinner";
 import { Switch } from "#/components/ui/switch";
+import { HOUSEHOLD_NAME_MAX } from "#/lib/household-name";
 import { seo } from "#/lib/seo";
-import type { Role } from "#/lib/api";
+import type { HouseholdActionResult, Role } from "#/lib/api";
 import type { HouseholdMemberView } from "#/lib/api";
 import type { InviteSummary } from "#/lib/api";
 import type { FormEvent } from "react";
@@ -44,13 +48,16 @@ function useAutoFocus<T extends HTMLElement>(active: boolean = true) {
  * household; owner-only data + controls are gated on the caller's server-derived
  * role — the client never decides authorization. */
 export const Route = createFileRoute("/households/")({
+  // `create` carries a half-made household’s name through re-authorization. Sent
+  // as a JSON string, or the router would read a household called "123" as a number.
+  validateSearch: (search: Record<string, unknown>): { create?: string } => (typeof search.create === "string" ? { create: search.create } : {}),
   loader: async () => {
     const active = await requireActiveHousehold();
-    const [members, mine] = await Promise.all([listHouseholdMembers(active.householdId), listMyHouseholds()]);
+    const [members, mine, account] = await Promise.all([listHouseholdMembers(active.householdId), listMyHouseholds(), getHouseholdAccount(active.householdId)]);
     const summary = mine.find((h) => h.id === active.householdId);
     const myRole: Role = summary?.role ?? "member";
     const invites = myRole === "owner" ? await listInvites(active.householdId) : [];
-    return { householdId: active.householdId, name: active.name, myRole, members, invites, householdCount: mine.length };
+    return { householdId: active.householdId, name: active.name, myRole, members, account, invites, householdCount: mine.length };
   },
   head: ({ loaderData }) => ({ meta: seo({ title: loaderData ? `${loaderData.name} · Buttery` : "Household · Buttery", description: "Manage your household." }) }),
   component: HouseholdPage,
@@ -58,11 +65,15 @@ export const Route = createFileRoute("/households/")({
 
 function HouseholdPage() {
   const data = Route.useLoaderData();
+  const { create } = Route.useSearch();
   const isOwner = data.myRole === "owner";
   return (
     <div className="page-wrap px-4 pt-8 pb-12 sm:pt-10">
       <div className="rise-in mx-auto flex max-w-2xl flex-col gap-6">
-        <HouseholdHeader householdId={data.householdId} name={data.name} isOwner={isOwner} />
+        {/* Keyed: creating another household swaps this page's household in place. */}
+        <HouseholdHeader key={data.householdId} householdId={data.householdId} name={data.name} isOwner={isOwner} />
+
+        <HouseholdAccountSection householdId={data.householdId} account={data.account} isOwner={isOwner} />
 
         <MembersSection householdId={data.householdId} members={data.members} isOwner={isOwner} />
 
@@ -70,7 +81,7 @@ function HouseholdPage() {
 
         <Separator />
 
-        <CreateAnotherSection currentName={data.name} />
+        <CreateAnotherSection currentName={data.name} initialName={create} />
 
         <DangerZone householdId={data.householdId} isOwner={isOwner} memberCount={data.members.length} />
       </div>
@@ -87,6 +98,7 @@ function HouseholdHeader({ householdId, name, isOwner }: { householdId: string; 
   const [value, setValue] = useState(name);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { accepted, reauthDialog } = useHouseholdRefusals(setError);
   const focusRef = useAutoFocus<HTMLInputElement>(editing);
 
   async function onSave(e: FormEvent) {
@@ -98,7 +110,7 @@ function HouseholdHeader({ householdId, name, isOwner }: { householdId: string; 
     setError(null);
     setPending(true);
     try {
-      await renameHousehold({ householdId, name: value.trim() });
+      if (!accepted(await renameHousehold({ householdId, name: value.trim() }))) return;
       posthog.capture("household_renamed", { household_id: householdId });
       setEditing(false);
       await router.invalidate();
@@ -115,7 +127,14 @@ function HouseholdHeader({ householdId, name, isOwner }: { householdId: string; 
         <FieldGroup>
           <Field data-invalid={error ? true : undefined}>
             <FieldLabel htmlFor="rename-household">Household name</FieldLabel>
-            <Input ref={focusRef} id="rename-household" value={value} onChange={(e) => setValue(e.target.value)} maxLength={100} aria-invalid={error ? true : undefined} />
+            <Input
+              ref={focusRef}
+              id="rename-household"
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+              maxLength={HOUSEHOLD_NAME_MAX}
+              aria-invalid={error ? true : undefined}
+            />
           </Field>
         </FieldGroup>
         <div className="flex gap-2">
@@ -142,6 +161,7 @@ function HouseholdHeader({ householdId, name, isOwner }: { householdId: string; 
             {error}
           </p>
         ) : null}
+        {reauthDialog}
       </form>
     );
   }
@@ -194,14 +214,19 @@ function MemberRow({ householdId, member, isOwner }: { householdId: string; memb
   const [backfillPending, setBackfillPending] = useState(false);
   const [autoimportEnabled, setAutoimportEnabled] = useState(member.autoimportMyRecipes);
 
-  async function run(action: () => Promise<unknown>) {
+  const { accepted, reauthDialog } = useHouseholdRefusals(setError);
+
+  async function run(action: () => Promise<HouseholdActionResult>): Promise<boolean> {
     setError(null);
     setPending(true);
     try {
-      await action();
+      if (!accepted(await action())) return false;
       await router.invalidate();
+      return true;
     } catch (err) {
       setError(errorMessage(err));
+      return false;
+    } finally {
       setPending(false);
     }
   }
@@ -211,10 +236,8 @@ function MemberRow({ householdId, member, isOwner }: { householdId: string; memb
   async function onRemove() {
     // On success the member row unmounts after invalidate; on error `run`
     // surfaces it inline below, so close the dialog either way.
-    await run(async () => {
-      await removeMember({ householdId, did: member.did });
-      posthog.capture("household_member_removed", { household_id: householdId });
-    });
+    const removed = await run(() => removeMember({ householdId, did: member.did }));
+    if (removed) posthog.capture("household_member_removed", { household_id: householdId });
     setRemoveOpen(false);
   }
 
@@ -333,6 +356,7 @@ function MemberRow({ householdId, member, isOwner }: { householdId: string; memb
         pending={pending}
         onConfirm={onRemove}
       />
+      {reauthDialog}
     </div>
   );
 }
@@ -595,12 +619,14 @@ function InviteRow({ invite }: { invite: InviteSummary }) {
  * form. The link opens a modal that carries the friction copy AND the name input,
  * so the whole flow (nudge → name → confirm) lives behind one deliberate click.
  */
-function CreateAnotherSection({ currentName }: { currentName: string }) {
+function CreateAnotherSection({ currentName, initialName }: { currentName: string; initialName?: string }) {
   const navigate = useNavigate();
-  const [open, setOpen] = useState(false);
-  const [name, setName] = useState("");
+  const router = useRouter();
+  const [open, setOpen] = useState(initialName !== undefined);
+  const [name, setName] = useState(initialName ?? "");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { accepted, reauthDialog } = useHouseholdRefusals(setError, `/households?create=${encodeURIComponent(JSON.stringify(name.trim()))}`);
   const focusRef = useAutoFocus<HTMLInputElement>(open);
 
   async function onSubmit(e: FormEvent) {
@@ -612,16 +638,20 @@ function CreateAnotherSection({ currentName }: { currentName: string }) {
     setError(null);
     setPending(true);
     try {
-      await createHousehold(name.trim());
+      if (!accepted(await createHousehold(name.trim()))) {
+        setPending(false);
+        return;
+      }
       // Every one of these changes `session.active_household_id` server-side, and
       // better-auth's client store only refetches after its own endpoints — so
       // without this the offline cache partition keeps pointing at the previous
       // household until some later window focus, filing the new household's rows
       // under the old one's buster (offline plan §2.4, §2.7).
       await refreshSession();
-      setOpen(false);
+      onOpenChange(false);
       // createHousehold sets the new one active server-side; land in it.
       await navigate({ to: "/households" });
+      await router.invalidate();
     } catch (err) {
       setError(errorMessage(err));
       setPending(false);
@@ -663,11 +693,12 @@ function CreateAnotherSection({ currentName }: { currentName: string }) {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="The lake house"
-                maxLength={100}
+                maxLength={HOUSEHOLD_NAME_MAX}
                 aria-invalid={error ? true : undefined}
               />
             </Field>
           </FieldGroup>
+          <HouseholdAccountDisclosure id="new-household-account-disclosure" />
           {error ? (
             <p role="alert" className="m-0 text-sm font-semibold text-destructive">
               {error}
@@ -675,12 +706,13 @@ function CreateAnotherSection({ currentName }: { currentName: string }) {
           ) : null}
           <DialogFooter className="mt-1">
             <DialogClose render={<Button type="button" variant="ghost" disabled={pending} />}>Cancel</DialogClose>
-            <Button type="submit" variant="outline" disabled={pending}>
+            <Button type="submit" variant="outline" aria-describedby="new-household-account-disclosure" disabled={pending}>
               {pending ? <Spinner data-icon="inline-start" /> : <Plus data-icon="inline-start" aria-hidden="true" />}
-              Create another
+              {pending ? "Creating…" : "Create another"}
             </Button>
           </DialogFooter>
         </form>
+        {reauthDialog}
       </DialogContent>
     </Dialog>
   );
@@ -695,12 +727,17 @@ function DangerZone({ householdId, isOwner, memberCount }: { householdId: string
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { accepted, reauthDialog } = useHouseholdRefusals(setError);
 
   async function onLeave() {
     setError(null);
     setPending(true);
     try {
-      await leaveHousehold(householdId);
+      if (!accepted(await leaveHousehold(householdId))) {
+        setLeaveOpen(false);
+        setPending(false);
+        return;
+      }
       // The server just cleared `active_household_id`; without a refresh the
       // client store keeps naming a household this person no longer belongs to,
       // and the cache partition — readable offline — follows the stale answer.
@@ -777,6 +814,7 @@ function DangerZone({ householdId, isOwner, memberCount }: { householdId: string
         pending={pending}
         onConfirm={onDelete}
       />
+      {reauthDialog}
     </section>
   );
 }

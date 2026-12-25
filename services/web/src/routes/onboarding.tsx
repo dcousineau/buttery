@@ -7,12 +7,15 @@ import { createHousehold } from "#/lib/api";
 import { errorMessage } from "#/lib/api";
 import { useHydratedSession } from "#/lib/auth-client";
 import { formatPublished } from "#/lib/format";
+import { HouseholdAccountDisclosure } from "#/components/households/HouseholdAccountDisclosure";
+import { useHouseholdRefusals } from "#/components/households/use-household-refusals";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
 import { Card, CardContent } from "#/components/ui/card";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "#/components/ui/field";
 import { Input } from "#/components/ui/input";
 import { Spinner } from "#/components/ui/spinner";
+import { HOUSEHOLD_NAME_MAX } from "#/lib/household-name";
 import { seo } from "#/lib/seo";
 import type { PendingInvite } from "#/lib/api";
 import type { FormEvent } from "react";
@@ -35,6 +38,9 @@ import { refreshSession } from "#/lib/auth-client";
  * used to wear when it sat below a separator.
  */
 export const Route = createFileRoute("/onboarding")({
+  // `create` carries a half-made household’s name through re-authorization. Sent
+  // as a JSON string, or the router would read a household called "123" as a number.
+  validateSearch: (search: Record<string, unknown>): { create?: string } => (typeof search.create === "string" ? { create: search.create } : {}),
   loader: async () => {
     const verdict = await resolveOnboarding();
     if (verdict.kind === "active") throw redirect({ to: "/household" });
@@ -58,11 +64,12 @@ const HAIRLINE = "h-px bg-border/60";
 
 function OnboardingPage() {
   const { pendingInvites } = Route.useLoaderData();
+  const { create } = Route.useSearch();
   // Invites waiting means the answer is almost certainly "join", so the tab
   // opens there. With nothing waiting we deliberately choose NOTHING: the
   // no-tab panel is what explains the two ways in, and pre-selecting create
   // would put a form in front of someone who may just need to wait.
-  const [tab, setTab] = useState<Tab>(pendingInvites.length > 0 ? "join" : null);
+  const [tab, setTab] = useState<Tab>(create !== undefined ? "create" : pendingInvites.length > 0 ? "join" : null);
   const count = pendingInvites.length;
 
   return (
@@ -138,7 +145,7 @@ function OnboardingPage() {
 
         {tab === "create" ? (
           <div id={CREATE_PANEL_ID} role="region" aria-labelledby={CREATE_CHIP_ID}>
-            <CreateHouseholdCard />
+            <CreateHouseholdCard initialName={create ?? ""} />
           </div>
         ) : null}
       </div>
@@ -190,12 +197,16 @@ function PendingInviteCard({ invite }: { invite: PendingInvite }) {
   const router = useRouter();
   const [pending, setPending] = useState<"accept" | "decline" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const { accepted, reauthDialog } = useHouseholdRefusals(setError);
 
   async function onAccept() {
     setError(null);
     setPending("accept");
     try {
-      await acceptBoundInviteById(invite.inviteId);
+      if (!accepted(await acceptBoundInviteById(invite.inviteId))) {
+        setPending(null);
+        return;
+      }
       // Every one of these changes `session.active_household_id` server-side, and
       // better-auth's client store only refetches after its own endpoints — so
       // without this the offline cache partition keeps pointing at the previous
@@ -251,6 +262,7 @@ function PendingInviteCard({ invite }: { invite: PendingInvite }) {
             {error}
           </p>
         ) : null}
+        {reauthDialog}
       </CardContent>
     </Card>
   );
@@ -445,12 +457,13 @@ function PasteInviteRow() {
  * On this screen the caller has zero memberships, so no second-household confirm
  * is needed here (that lives on the management surface).
  */
-function CreateHouseholdCard() {
+function CreateHouseholdCard({ initialName }: { initialName: string }) {
   const navigate = useNavigate();
   const { posthog } = useAnalytics();
-  const [name, setName] = useState("");
+  const [name, setName] = useState(initialName);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { accepted, reauthDialog } = useHouseholdRefusals(setError, `/onboarding?create=${encodeURIComponent(JSON.stringify(name.trim()))}`);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -461,7 +474,10 @@ function CreateHouseholdCard() {
     setError(null);
     setPending(true);
     try {
-      await createHousehold(name.trim());
+      if (!accepted(await createHousehold(name.trim()))) {
+        setPending(false);
+        return;
+      }
       // Every one of these changes `session.active_household_id` server-side, and
       // better-auth's client store only refetches after its own endpoints — so
       // without this the offline cache partition keeps pointing at the previous
@@ -497,16 +513,20 @@ function CreateHouseholdCard() {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="The Cousineau kitchen"
-                maxLength={100}
+                maxLength={HOUSEHOLD_NAME_MAX}
                 aria-invalid={error ? true : undefined}
                 aria-describedby={error ? "household-name-error" : undefined}
               />
-              <FieldDescription>You can rename it later — nothing here is permanent.</FieldDescription>
+              <FieldDescription>You can rename it later.</FieldDescription>
             </Field>
           </FieldGroup>
 
+          <div className="mt-4">
+            <HouseholdAccountDisclosure id="household-account-disclosure" />
+          </div>
+
           <div className="mt-4 flex flex-wrap items-center gap-3">
-            <Button type="submit" size="lg" disabled={pending || name.trim() === ""}>
+            <Button type="submit" size="lg" aria-describedby="household-account-disclosure" disabled={pending || name.trim() === ""}>
               {pending ? <Spinner data-icon="inline-start" /> : <Plus data-icon="inline-start" aria-hidden="true" />}
               {pending ? "Creating…" : "Create a household"}
             </Button>
@@ -519,6 +539,7 @@ function CreateHouseholdCard() {
             </p>
           ) : null}
         </form>
+        {reauthDialog}
       </CardContent>
     </Card>
   );
