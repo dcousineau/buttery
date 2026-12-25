@@ -58,6 +58,19 @@ try {
   seeded = "restored";
 }
 
+// Further accounts (a household needs someone to join it). Same idempotent
+// rule: create, or sign in when the handle already exists.
+const extras: { handle: string; did: string; password: string }[] = [];
+for (const account of cfg.extraAccounts) {
+  const extra = new AtpAgent({ service: net.pds.url });
+  try {
+    await extra.createAccount(account);
+  } catch {
+    await extra.login({ identifier: account.handle, password: account.password });
+  }
+  extras.push({ handle: account.handle, did: extra.session?.did ?? "(unknown)", password: account.password });
+}
+
 const line = "─".repeat(72);
 console.log(`\n${line}`);
 console.log("  Local ATProto dev-env is UP (isolated — never touches the real network)");
@@ -67,6 +80,9 @@ console.log(`  PLC:    ${net.plc.url}`);
 console.log(`  Handle: ${cfg.handle}`);
 console.log(`  DID:    ${did}   (stable — ${seeded})`);
 console.log(`  Pass:   ${cfg.password}`);
+for (const extra of extras) {
+  console.log(`  Also:   ${extra.handle}   ${extra.did}   Pass: ${extra.password}`);
+}
 console.log(`  State:  ${cfg.dataDir}   (${restored} DID(s) restored; delete to reset)`);
 console.log(line);
 console.log("  Add these to services/web/.env to publish locally via the app:\n");

@@ -223,6 +223,33 @@ processes:
     log_location: ./.dev-logs/atproto-dev-env.log
     log_configuration: *log_config
 
+  group-host:
+    # Every household is an Atmosphere Group on this host. It follows DID
+    # documents to the dev PDS and registers groups in the dev PLC, so it starts
+    # after them. Its state lives in .dev-data/group-host — delete that directory
+    # together with .dev-data/atproto, never one without the other.
+    description: "Atmosphere Groups host (docker compose; http://localhost:2600)"
+    command: "docker compose up --no-log-prefix group-host"
+    working_dir: "."
+    depends_on:
+      atproto-dev-env:
+        condition: process_healthy
+    availability: *container_availability
+    readiness_probe:
+      http_get:
+        host: 127.0.0.1
+        port: 2600
+        path: /xrpc/_health
+        scheme: http
+      initial_delay_seconds: 2
+      period_seconds: 2
+      failure_threshold: 30
+    shutdown:
+      command: "docker compose stop group-host"
+      timeout_seconds: 30
+    log_location: ./.dev-logs/group-host.log
+    log_configuration: *log_config
+
   web:
     description: "TanStack Start dev server (http://127.0.0.1:3000)"
     # Server-side config (DATABASE_URL, REDIS_URL, BLOB_S3_*, the ATPROTO_*
@@ -243,6 +270,8 @@ processes:
       redis:
         condition: process_healthy
       atproto-dev-env:
+        condition: process_healthy
+      group-host:
         condition: process_healthy
       # Every recipe that comes through Buttery has its image here before it is
       # anything else, so a web server without a bucket is one that cannot sign

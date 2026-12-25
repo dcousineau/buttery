@@ -1,0 +1,262 @@
+# Results — 2026-12-12 household groups, spaces, and drafts
+
+Spec: `docs/plans/2026-12-12-spaces-and-drafts.md` (revision 5). Branch: `feat/household-groups-spaces`.
+This file records what was built and where reality differs from the spec. The spec is not edited.
+
+## Status
+
+| Milestone                     | State                     |
+| ----------------------------- | ------------------------- |
+| M0 — local stack and spike    | **Passed** (gate open)    |
+| M1 — lexicons                 | not started               |
+| M2 — schema and draft relabel | not started               |
+| M3 — client and sessions      | not started               |
+| M4 — setup and membership     | not started               |
+| M5 — recipe box               | not started               |
+| M6 — collections              | not started               |
+| Stretch — migration script    | not started               |
+| M7–M9                         | out of scope for this run |
+
+## Packages moved to an alpha build
+
+**None.** Every step of the round trip works on the released packages already in the repo:
+`@atproto/pds` 0.7.0 (through `@atproto/dev-env` 0.8.8), `@atproto/oauth-client-node` 0.5.25,
+`@atproto/lex` 0.8.3. The spec preferred the released set if it worked, so the alpha builds
+(`0.0.0-spaces-alpha-20261124235736`) were **not installed and not run**. Milestone 9 has nothing
+to revisit here. `@atproto/lex-space` is not installed either: Buttery reads and writes the
+group's own repo with the group session and plain XRPC calls, which needs no space reader.
+
+---
+
+## M0 — Local stack and spike
+
+### What was built
+
+- `docker-compose.yml`: service `group-host`, image `ghcr.io/bluesky-social/group-host:0.16.0`,
+  port 2600, data in `.dev-data/group-host` (bind mount).
+- `scripts/dev/group-host-entry.mjs`: container entry point. Forwards the container's
+  `localhost:2582` / `:2583` to the machine running docker, then starts the host. The host follows
+  DID documents, and those name the PDS as `http://localhost:2583`; inside a container that would
+  be the container itself. This avoids host networking, so it works on Linux and Docker Desktop.
+- `process-compose.yaml`: process `group-host` (after `atproto-dev-env`; `web` waits for it).
+- `services/atproto-dev-env`: seeds a second account, `sous.test` / `devpw-sous-000`.
+- `services/web/.env.example`: `GROUP_HOST_URL=http://localhost:2600`. Existing `.env` files are
+  never rewritten by the bootstrap script, so the app must default to this address in local dev.
+- Two spike scripts, kept as evidence (local stack only):
+  - `scripts/dev/spike-group-host.mjs` — raw XRPC + hand-made DPoP. Covers the whole round trip.
+  - `services/web/scripts/spike-group-oauth.mjs` — the same through `@atproto/oauth-client-node`,
+    the way the app will do it, with OAuth-scoped personal sessions.
+
+Host settings used locally: `PUBLIC_URL=http://localhost:2600` (test-network mode),
+`PLC_URL=http://localhost:2582`, `DID_WEB_SCHEME=http`, `HANDLE_RESOLVERS=http://localhost:2583`,
+`HANDLE_DOMAIN=.household.test`, `INVITE_REQUIRED=false`, `RATE_LIMITS=off`,
+`DNS_SERVERS=127.0.0.1:1`, `PROVISIONING_CLIENTS=*`. Host DID: `did:web:localhost%3A2600`.
+
+### Commands run
+
+```sh
+pnpm atproto:dev-env                      # released PDS 0.7.0 + PLC
+docker compose up -d group-host
+node scripts/dev/spike-group-host.mjs     # → "SPIKE DONE"
+node services/web/scripts/spike-group-oauth.mjs   # → "SPIKE 2 DONE"
+process-compose up --detached             # whole stack; group-host Ready, web Ready
+```
+
+### Round trip proven (all against released PDS 0.7.0)
+
+| Step                                                                       | Result                           |
+| -------------------------------------------------------------------------- | -------------------------------- |
+| Start a group (`org.atgrp.internal.createGroup`, service auth)             | 200                              |
+| Sign in as the group, no browser step (see deviation 2)                    | 200                              |
+| Name it (`org.atgrp.about`, `self`, in `meta`)                             | 200, `validationStatus: valid`   |
+| Create the household space (`com.atproto.space.createSpace`, `skey: self`) | 200                              |
+| Second member asks to join, group writes their membership                  | 200                              |
+| Write a `savedRecipe` as the group, then edit it                           | 200, `validationStatus: unknown` |
+| `savedRecipe` holding a `strongRef` to a public `at://` URI                | 200                              |
+| Collection record keyed by a ULID                                          | 200                              |
+| Upload an image blob, reference it from the record, read it back           | 200, `image/png`                 |
+| Read back (`getRecord`, `listRecords`, `getLatestCommit`, `listRepoOps`)   | 200                              |
+| Refresh the group session (`restore(did, true)`)                           | 200                              |
+| Member leaves (`org.atgrp.leaveGroup`); records still there                | 200, 4 records before and after  |
+| Last admin tries to leave                                                  | 400 `LastConfigurer`             |
+| Public `exchange.recipe.recipe` publish with the widened personal scope    | 200                              |
+
+### Deviations from the spec, and why
+
+1. **Method names.** The spec says `org.atgrp.createGroup` and `provisionGroup`. In host 0.16.0
+   they are `org.atgrp.internal.createGroup` and `org.atgrp.internal.provisionGroup`: the host's
+   own methods, "not part of the Atmosphere Groups spec, and may change". `requestJoin` and
+   `leaveGroup` are spec methods (`org.atgrp.requestJoin`, `org.atgrp.leaveGroup`). Pinning the
+   host version (D2) is what makes relying on `internal.*` acceptable.
+
+2. **Group sign-in without the host's console.** The spec has the admin "sent through OAuth
+   against the new group's DID". On the host that means its console (a second web app in the same
+   image) shows the approval page, and the console signs people in as an OAuth client of their PDS
+   — which a PDS only allows over https at a hostname. Instead Buttery does ordinary atproto OAuth
+   against the group DID and then approves its own request **as the admin**:
+   `oauth.authorize(groupDid)` → take `request_uri` from the returned URL →
+   `org.atgrp.internal.approveAuthorization { requestUri, group }` with service auth from the
+   admin's PDS → the host returns the redirect URL with `code`/`state`/`iss` →
+   `oauth.callback(params)`. The host records the grant as that admin's, exactly as if they had
+   pressed the button. The admin's consent is given twice: at their own PDS, whose consent page
+   covers the `rpc:` scopes, and in Buttery's create-household disclosure. The console is **not
+   run** locally. Whether production should show the host's own approval page instead is a
+   decision for milestone 9.
+
+3. **`provisionGroup` is not used.** It works (spike 1), but `createGroup` + the flow in (2) is
+   one path for setup, re-authorisation and the migration script, and it goes through
+   `NodeOAuthClient`, so sessions are stored and refreshed like personal ones with no hand-made
+   DPoP. `PROVISIONING_CLIENTS=*` stays in the dev compose file; harmless.
+
+4. **Join policy is `approval`, not `invite`.** Writing a membership record for someone who has
+   not asked fails `JoinRequestNotFound` ("a membership admits one who has"). Under `invite` a
+   person cannot ask without an invite record in their inbox space, which needs a `space:` scope
+   at their PDS and a resolvable inbox lexicon. So redeeming a Buttery invite link is two calls:
+   the joiner's personal session calls `org.atgrp.requestJoin` (→ `pending`), then Buttery writes
+   their `org.atgrp.membership` as the group (→ admitted). Buttery's invite token stays the gate;
+   a stray join request from someone without a token just sits pending and is never admitted.
+
+5. **Policy permission strings.** The strings in §5.2 are accepted by `createSpace` but grant
+   nothing: every write fails `403 Forbidden — the member who signed this app in may no longer
+   write recipes.buttery.savedRecipe as the group`. A space permission must name collections.
+   Working policy:
+
+   ```json
+   {
+     "$type": "org.atgrp.policy",
+     "publicRead": false,
+     "grants": [
+       { "role": "member", "read": true, "write": false, "permissions": ["space:recipes.buttery.household?collection=*"] },
+       { "role": "admin", "read": true, "write": false, "permissions": ["space:recipes.buttery.household?collection=*"] }
+     ]
+   }
+   ```
+
+6. **No lexicons published to the dev PDS, no lexicon authority set.** The spec asked for this so
+   the PDS would grant `space:` scopes. No personal session asks for a `space:` scope: people only
+   call host methods (`rpc:` scopes), and every space read and write goes through the group
+   session at the host. The host does not resolve `recipes.buttery.household` either. Milestone 9
+   still has to publish the lexicons for other apps.
+
+7. **No membership confirmation record.** `org.atgrp.confirmation` is written by the member, in
+   their own repo in the group's members space, at their own PDS. That needs the `space:` scope
+   from (6). The host admits and lists members without it; apps that show only confirmed members
+   would not show Buttery's. Not built.
+
+8. **`include:org.atgrp.authParticipate` is not requested** for personal sessions. It only
+   resolves where the PDS can read the lexicon. Direct `rpc:<method>?aud=*` scopes are used.
+
+### Answers to section 9
+
+1. **Which package set works?** The released one, entirely (see above). Alpha builds were not
+   run. Nothing Buttery already does was touched: public publish was re-checked with the widened
+   scope (200).
+
+2. **Can a loopback OAuth client on plain http sign in as a group on a local host?** Yes. The
+   loopback client id (`http://localhost?redirect_uri=…&scope=…`) is accepted by the host's
+   `/oauth/par` and `/oauth/token` on http. The host's console could not be used on http, and is
+   not needed (deviation 2).
+
+3. **The group session.**
+   - _Tied to the admin who authorised it?_ Yes. The token response carries `member`, the
+     approver's DID. The host re-checks that member's roles on every write.
+   - _How long does it live?_ Access token 1 hour. The grant lapses after 14 days without a
+     refresh for a public client, 90 for a confidential one; each refresh restarts it. A refresh
+     token works once.
+   - _Authoriser demoted to `member`:_ the session keeps working for what a member may do. Writes
+     to the household space still succeed (200). Membership writes fail
+     `403 Forbidden — … may no longer write org.atgrp.membership as the group`.
+   - _Authoriser leaves or is removed:_ the grant is deleted. The next call fails
+     `401 invalid_token — an unknown or lapsed token`.
+   - So `needs_reauth` is: a 401 on any group call, or a 403 `Forbidden` on a membership or
+     `about` write. Any current admin re-authorises with the flow in deviation 2.
+   - _Is `provisionGroup` worth using?_ No (deviation 3).
+   - Also available: `org.atgrp.internal.getGroupAuth` gives any member a 15-minute, never
+     refreshed group token by service auth plus a DPoP proof. This is D6's named alternative. Not
+     used.
+
+4. **Permission strings.** See deviation 5. `member` needs nothing else to write as the group.
+   The group session's scope must also hold `manage=create` to create the space. Requested group
+   scope:
+
+   ```
+   atproto
+   space:recipes.buttery.household
+   space:recipes.buttery.household?manage=create&manage=update&manage=delete
+   blob:image/*
+   include:org.atgrp.authManageAdmin
+   ```
+
+   The host narrows it to what the approver's roles hold and expands the set. `authManageAdmin`
+   contains `authManageBasic` (the about record) and `authManageMembers` (memberships), plus the
+   config record (join policy). A plain member approving would get less.
+
+   Personal scope, added to today's: `rpc:<method>?aud=*` for each host method a person calls —
+   `org.atgrp.internal.createGroup`, `org.atgrp.internal.approveAuthorization`,
+   `org.atgrp.requestJoin`, `org.atgrp.leaveGroup` (and `org.atgrp.internal.getGroup` if read).
+   The PDS mints service auth for these from an OAuth session
+   (`com.atproto.server.getServiceAuth?aud=<host did>&lxm=<method>`); proxying with
+   `atproto-proxy: <host did>#atgrp` works too.
+
+5. **Does the host validate our records? Does it accept a strongRef to a public URI?** It does not
+   validate them: `validationStatus: "unknown"`, and `validate: true` is refused (`no lexicon is
+   known for recipes.buttery.savedRecipe`). So Buttery's own validator (M1) is the only check. It
+   validates `org.atgrp.*` records itself, always. A `com.atproto.repo.strongRef` to a public
+   `at://` URI inside a space record is accepted.
+
+6. **Blobs.** There is no space-specific upload. `com.atproto.repo.uploadBlob` with the group
+   session (scope `blob:image/*`), then reference the blob from a space record. A blob no record
+   takes within a day is swept. A blob only a space holds is **not** public:
+   `com.atproto.sync.getBlob` answers `BlobNotFound`. It is read with
+   `com.atproto.space.getBlob?space=&repo=&cid=` and the group session (200, sent as a download).
+   So members' browsers get household-only images **through Buttery**: a server route that runs
+   `assertMember`, then streams the blob with the group session. (`org.atgrp.internal.getSpaceBlob`
+   also serves it to a member by service auth; not needed.) Upload limit on the host: 50 MiB; the
+   dev PDS allows 5 MiB.
+
+7. **Listing and change detection (M8).** `com.atproto.space.listRecords` (group session; pages
+   of 50, up to 1000, optional `collection`). For changes: `com.atproto.space.getLatestCommit`
+   returns the repo `rev` — compare it with the last one seen — and `com.atproto.space.listRepoOps`
+   returns the ops in order with each record's value. The host's notify hook
+   (`authorizeSpaceSync` with `notify` → `notifySpaceUpdate`) reports writer-set changes, lapses
+   and deletion, not each record write, and needs an endpoint the host can reach. Polling `rev`
+   is the answer for M8. Membership and name changes: `listRecords` on the `members` and `meta`
+   spaces the same way.
+
+8. **What the consent screens say.** The group consent screen is never shown (deviation 2). The
+   PDS's page for the personal scope reads: "An application on your device wants to access your
+   account — **Repository**: Publish changes — **Authenticate**: Perform actions on your behalf".
+   The `rpc:` scopes are not itemised on it.
+
+9. **Host operations for M9** (from the host's `docs/deploying.md`):
+   - State is one directory: `host.sqlite` (repos, spaces, members), blobs, `host-secrets.json`
+     (the keys that sign every group's identity — cannot be replaced once lost; keep its backup
+     apart from the rest), `logs.sqlite`, `stats.sqlite`.
+   - Backup: `sqlite3 host.sqlite "VACUUM INTO '…'"` plus the blobs, on a schedule. "Scheduled
+     backups aren't in the repository yet."
+   - Upgrade: pull the new image, stop the old host, start the new one. Never run two hosts over
+     one data directory.
+   - It needs a domain with a wildcard name (each group's handle is an address under it) behind a
+     proxy that terminates TLS.
+
+### Other things later milestones need to know
+
+- **Space reference format:** `at:space/<group did>/<space type>/<skey>`. `createGroup` returns
+  the `meta` and `members` refs; the household space is
+  `at:space/<group did>/recipes.buttery.household/self`.
+- **Record URIs** in a space: `<space ref>/<repo did>/<collection>/<rkey>`.
+- **`putRecord` in a space** takes `{ space, repo, collection, rkey, record }` and creates or
+  replaces. `repo` is the group DID. There is no `swapRecord` on space writes.
+- **Group handle** must be exactly one label under `HANDLE_DOMAIN`. A lowercased ULID is a valid
+  label. The address domain comes from the host's `describeServer.availableUserDomains[0]`.
+- **Host DID** comes from the host's `describeServer.did`; never hardcode it.
+- **`org.atgrp.internal.getActorGroups`** lists the groups a person is in on this host. The spec
+  says the protocol has no such lookup; the host has one. Buttery keeps its own index anyway.
+- **The dev data directories must be deleted together.** `.dev-data/group-host` holds groups whose
+  DIDs live in the PLC snapshot under `.dev-data/atproto`.
+- **Roles on a membership record must include `member`** (`MemberRole` otherwise). An admin is
+  `["admin", "member"]`.
+- **Removing a member** is deleting their membership record as the group.
+- **Errors worth mapping:** `LastConfigurer` (last admin leaving or being demoted),
+  `JoinRequestNotFound`, `HandleTaken`, `NotAMember`, 401 `invalid_token`, 403 `Forbidden`,
+  403 `ScopeMissing`.

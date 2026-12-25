@@ -29,6 +29,11 @@ export interface DevEnvConfig {
   email: string;
   password: string;
   /**
+   * More seed accounts, created after the first. A household needs a second
+   * person to join it, so there is always at least `sous.test`.
+   */
+  extraAccounts: { handle: string; email: string; password: string }[];
+  /**
    * Directory holding the PDS data dir, blobstore, and the PLC snapshot. State
    * persists across restarts so the seed account keeps ONE stable `did:plc` and
    * buttery's Postgres rows stay resolvable. Delete it to start clean.
@@ -60,6 +65,7 @@ export function loadConfig(): DevEnvConfig {
     handle: process.env.ATPROTO_DEV_HANDLE ?? "chef.test",
     email: process.env.ATPROTO_DEV_EMAIL ?? "chef@dev.local",
     password: process.env.ATPROTO_DEV_PASSWORD ?? "devpw-chef-000",
+    extraAccounts: [{ handle: "sous.test", email: "sous@dev.local", password: "devpw-sous-000" }],
     dataDir: process.env.ATPROTO_DEV_DATA_DIR ?? resolve(REPO_ROOT, ".dev-data/atproto"),
   };
 }

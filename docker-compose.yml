@@ -178,6 +178,47 @@ services:
       timeout: 5s
       retries: 20
 
+  # Atmosphere Groups host — every household is a group on it (the group's PDS,
+  # space host and OAuth server in one). Pinned: spec and server are both beta.
+  # `PUBLIC_URL` on http puts it in test-network mode, so it talks to the dev PDS
+  # and PLC over http. State (SQLite + blobs + keys) persists in
+  # .dev-data/group-host; delete that directory to forget every group — and
+  # delete it whenever .dev-data/atproto is deleted, the two must agree.
+  group-host:
+    image: ghcr.io/bluesky-social/group-host:0.16.0
+    # Bind-mounted data dir is root-owned on Linux; the image's uid 1000 cannot
+    # write it. Local dev only.
+    user: "0:0"
+    command: ["node", "/entry.mjs"]
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      PORT: "2600"
+      PUBLIC_URL: http://localhost:2600
+      DATA_DIR: /data
+      PLC_URL: http://localhost:2582
+      DID_WEB_SCHEME: http
+      HANDLE_DOMAIN: .household.test
+      HANDLE_RESOLVERS: http://localhost:2583
+      # No other app's permission set resolves locally: nothing answers there.
+      DNS_SERVERS: 127.0.0.1:1
+      INVITE_REQUIRED: "false"
+      RATE_LIMITS: "off"
+      # Buttery's loopback OAuth client id carries its redirect uri and scope in
+      # the query string, so it cannot be listed verbatim.
+      PROVISIONING_CLIENTS: "*"
+      SERVICE_NAME: Buttery households (local)
+    ports:
+      - "2600:2600"
+    volumes:
+      - ./.dev-data/group-host:/data
+      - ./scripts/dev/group-host-entry.mjs:/entry.mjs:ro
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:2600/xrpc/_health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
 volumes:
   buttery_pgdata:
   buttery_redis:
