@@ -1,14 +1,14 @@
-import { householdSpaceRef } from "@buttery/lexicons/household";
+import { HOUSEHOLD_SPACE_NSID, householdSpaceRef } from "@buttery/lexicons/household";
 import type { Kysely } from "kysely";
 import type { DB } from "#/db/types";
 import { getDb } from "#/lib/db";
-import { type GroupCall, authorizeGroupSession, callAsGroup, describeGroupHost, fetchAsGroup, revokeGroupSession } from "#/lib/atproto/group-host";
+import { type GroupCall, authorizeGroupSession, callAsGroup, callHostAsPerson, describeGroupHost, fetchAsGroup, groupHostUrl, revokeGroupSession } from "#/lib/atproto/group-host";
 import { GroupForbiddenError, GroupHostError, GroupSessionLostError, LastAdminError } from "#/lib/atproto/group-host-errors";
 import { AtprotoScopeError } from "#/lib/atproto/recipe-writes";
 import type { HouseholdAccountView, HouseholdActionResult } from "#/lib/api/types";
 import { assertMember } from "../authz";
 import { HouseholdAccountError, HouseholdNeedsReauthError, LastOwnerError } from "./errors";
-import { MEMBERSHIP_NSID, groupHandle, membersSpaceRef, membershipRecord } from "./group-mapping";
+import { HOUSEHOLD_SPACE_POLICY, MEMBERSHIP_NSID, groupHandle, membersSpaceRef, membershipRecord } from "./group-mapping";
 import type { Role } from "./errors";
 
 /**
@@ -40,6 +40,31 @@ export async function loadHouseholdGroup(householdId: string, db: Kysely<DB> = g
     state: row.state === "active" ? "active" : "needs_reauth",
     authorizedByDid: row.authorized_by_did,
   };
+}
+
+/** Start a household's group on the host, with `founderDid` as its first admin. */
+export async function startGroup(householdId: string, founderDid: string, displayName: string): Promise<string> {
+  const { handleDomain } = await describeGroupHost();
+  const { did } = await callHostAsPerson<{ did: string }>(founderDid, "org.atgrp.internal.createGroup", {
+    handle: groupHandle(householdId, handleDomain),
+    displayName,
+    joinPolicy: "approval",
+    metaPublicRead: false,
+  });
+  return did;
+}
+
+/** Create the household space. Buttery must be signed in as the group. */
+export async function createHouseholdSpace(groupDid: string): Promise<void> {
+  await callAsGroup(groupDid, "com.atproto.space.createSpace", { input: { spaceType: HOUSEHOLD_SPACE_NSID, skey: "self", policy: HOUSEHOLD_SPACE_POLICY } });
+}
+
+/** Record that this group is the household's. From here on its rows owe the space their writes. */
+export async function recordHouseholdGroup(trx: Kysely<DB>, householdId: string, groupDid: string, authorizedByDid: string): Promise<void> {
+  await trx
+    .insertInto("household_group")
+    .values({ household_id: householdId, group_did: groupDid, host: groupHostUrl(), state: "active", authorized_by_did: authorizedByDid })
+    .execute();
 }
 
 /**
