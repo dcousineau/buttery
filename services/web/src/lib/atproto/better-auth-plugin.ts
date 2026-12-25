@@ -1,8 +1,11 @@
 import * as z from "zod";
 import { APIError, createAuthEndpoint, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { setSessionCookie } from "better-auth/cookies";
-import { ATPROTO_SCOPE, getAtprotoOAuthClient } from "./oauth-node";
+import { getDb } from "../db";
 import { didDocumentUrl } from "./endpoints";
+import { getAtprotoOAuthClient } from "./oauth-node";
+import { safeReturnTo } from "./return-to";
+import { PERSONAL_SCOPE } from "./scopes";
 import type { BetterAuthPlugin } from "better-auth";
 
 const APPVIEW = "https://public.api.bsky.app";
@@ -65,14 +68,27 @@ async function fetchAvatarUrl(did: string): Promise<string | null> {
 }
 
 /**
+ * Whether a handle names one of our household groups. A group is an account like
+ * any other to OAuth, and signing in as one would replace the session Buttery
+ * writes that household with.
+ */
+async function isHouseholdGroup(handle: string): Promise<boolean> {
+  const { did } = await getAtprotoOAuthClient().identityResolver.resolve(handle);
+  const row = await getDb().selectFrom("household_group").select("household_id").where("group_did", "=", did).executeTakeFirst();
+  return row !== undefined;
+}
+
+/**
  * Better-auth plugin wrapping the server-side atproto OAuth client.
  *
  * `POST /atproto/sign-in` — resolves the handle's PDS, runs PAR, and returns
- * the authorization URL for the browser to redirect to.
+ * the authorization URL for the browser to redirect to. `returnTo` is a path on
+ * this site to land on afterwards; it travels as the OAuth client's app state.
  *
  * `GET /atproto/callback` — the OAuth redirect URI. Exchanges the code
  * (DPoP-bound), upserts the user keyed by DID, creates a better-auth
- * session, and redirects home.
+ * session (or keeps the one this browser already has for that user), and
+ * redirects to `returnTo`, or home.
  */
 export const atprotoPlugin = () => {
   return {
@@ -82,15 +98,15 @@ export const atprotoPlugin = () => {
         "/atproto/sign-in",
         {
           method: "POST",
-          body: z.object({ handle: z.string().trim().min(1) }),
+          body: z.object({ handle: z.string().trim().min(1), returnTo: z.string().max(2048).optional() }),
         },
         async (ctx) => {
           const client = getAtprotoOAuthClient();
           try {
-            // Same scope string as the client metadata — an authorize request
-            // may only narrow the registered scope, never widen it.
+            if (await isHouseholdGroup(ctx.body.handle)) throw new Error("That handle belongs to a household. Sign in with your own.");
             const url = await client.authorize(ctx.body.handle, {
-              scope: ATPROTO_SCOPE,
+              scope: PERSONAL_SCOPE,
+              state: safeReturnTo(ctx.body.returnTo),
             });
             return ctx.json({ url: url.toString() });
           } catch (err) {
@@ -104,10 +120,12 @@ export const atprotoPlugin = () => {
       atprotoCallback: createAuthEndpoint("/atproto/callback", { method: "GET" }, async (ctx) => {
         const client = getAtprotoOAuthClient();
         let did: string;
+        let returnTo: string;
         try {
           const params = new URLSearchParams(ctx.query as Record<string, string>);
           const result = await client.callback(params);
           did = result.session.did;
+          returnTo = safeReturnTo(result.state);
         } catch (err) {
           ctx.context.logger.error("atproto callback failed", err);
           throw ctx.redirect("/login?auth_error=atproto");
@@ -162,9 +180,12 @@ export const atprotoPlugin = () => {
           }
         }
 
-        const session = await internalAdapter.createSession(user.id);
+        // Someone re-authorizing is already signed in here. Keeping their session
+        // keeps the household it is pointed at, so `returnTo` still makes sense.
+        const current = await getSessionFromCtx(ctx);
+        const session = current?.user.id === user.id ? current.session : await internalAdapter.createSession(user.id);
         await setSessionCookie(ctx, { session, user });
-        throw ctx.redirect("/");
+        throw ctx.redirect(returnTo);
       }),
     },
     hooks: {

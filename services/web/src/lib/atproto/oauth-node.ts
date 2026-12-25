@@ -3,6 +3,7 @@ import { requestLocalLock } from "@atproto/oauth-client";
 import { atprotoLoopbackClientMetadata } from "@atproto/oauth-types";
 import { sql } from "kysely";
 import { getDb } from "../db";
+import { CLIENT_SCOPE } from "./scopes";
 import type { OAuthClientMetadataInput } from "@atproto/oauth-client";
 
 // Prod resolves handles via bsky.social. In local dev, point this (and
@@ -16,7 +17,8 @@ const HANDLE_RESOLVER = process.env.ATPROTO_HANDLE_RESOLVER ?? "https://bsky.soc
 const RAW_URL = process.env.BETTER_AUTH_URL ?? "http://127.0.0.1:3000";
 
 const rawHostname = new URL(RAW_URL).hostname;
-const isLoopback = ["127.0.0.1", "localhost", "[::1]"].includes(rawHostname) || rawHostname.endsWith(".localhost");
+/** True when this app is running on a developer's machine. */
+export const isLoopback = ["127.0.0.1", "localhost", "[::1]"].includes(rawHostname) || rawHostname.endsWith(".localhost");
 
 // atproto forbids local hostnames in web client_ids (`.localhost` TLDs
 // included — e.g. the https://*.railway.localhost URL `railway dev` injects);
@@ -28,40 +30,21 @@ export const APP_URL = isLoopback ? `http://127.0.0.1:${process.env.PORT ?? "300
 const REDIRECT_URI = `${APP_URL}/api/auth/atproto/callback`;
 
 /**
- * The OAuth scopes Buttery asks a PDS for — deliberately the narrowest set that
- * covers what the app actually does:
- *
- * - `atproto`               — base identity scope; required, grants no writes.
- * - `repo:exchange.recipe.recipe` — create/update/delete recipe records only.
- * - `repo:exchange.recipe.collection` — create/update/delete collection records
- *   only. No other collection in the user's repo is reachable with this grant.
- * - `blob:image/*`          — upload image blobs (recipe hero photos). Wildcard
- *   because an imported hero can be jpeg/png/webp/avif and we don't know which
- *   until we fetch it.
- *
- * `atproto` alone authorizes *no* repo write and *no* blob upload: the PDS
- * answers 403 `Missing required scope "…"`. Widening this string invalidates
- * every existing grant — refresh tokens can't upgrade scope, so users must
- * re-authorize. The publish path detects that 403 and prompts for it; see
- * `AtprotoScopeError` in recipe-writes.ts.
- */
-export const ATPROTO_SCOPE = "atproto repo:exchange.recipe.recipe repo:exchange.recipe.collection blob:image/*";
-
-/**
  * In dev the atproto loopback client is used (`http://localhost` client_id
  * with metadata derived from its query string; redirect must target
  * 127.0.0.1, so browse the dev server at http://127.0.0.1:3000). In
  * production the app serves this metadata at /oauth-client-metadata.json and
- * that URL is the client_id.
+ * that URL is the client_id. Both declare every scope either kind of sign-in
+ * asks for; each `authorize()` call then narrows it (see scopes.ts).
  */
 export const clientMetadata: OAuthClientMetadataInput = isLoopback
-  ? atprotoLoopbackClientMetadata(`http://localhost?redirect_uri=${encodeURIComponent(REDIRECT_URI)}&scope=${encodeURIComponent(ATPROTO_SCOPE)}`)
+  ? atprotoLoopbackClientMetadata(`http://localhost?redirect_uri=${encodeURIComponent(REDIRECT_URI)}&scope=${encodeURIComponent(CLIENT_SCOPE)}`)
   : {
       client_id: `${APP_URL}/oauth-client-metadata.json`,
       client_name: "Buttery",
       client_uri: APP_URL,
       redirect_uris: [REDIRECT_URI],
-      scope: ATPROTO_SCOPE,
+      scope: CLIENT_SCOPE,
       grant_types: ["authorization_code", "refresh_token"],
       response_types: ["code"],
       application_type: "web",
