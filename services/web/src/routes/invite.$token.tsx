@@ -4,6 +4,7 @@ import { DoorOpen, UtensilsCrossed } from "lucide-react";
 import { refreshSession, useHydratedSession } from "#/lib/auth-client";
 import { getInvitePreview, acceptInvite, declineBoundInvite } from "#/lib/api";
 import { stashPendingInvite, clearPendingInvite, errorMessage } from "#/lib/api";
+import { useHouseholdRefusals } from "#/components/households/use-household-refusals";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
@@ -65,12 +66,16 @@ function ValidInvite({ token, preview }: { token: string; preview: InvitePreview
   const navigate = useNavigate();
   const [pending, setPending] = useState<"accept" | "decline" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const { accepted, reauthDialog } = useHouseholdRefusals(setError);
 
   async function onAccept() {
     setError(null);
     setPending("accept");
     try {
-      await acceptInvite(token);
+      if (!accepted(await acceptInvite(token))) {
+        setPending(null);
+        return;
+      }
       // Every one of these changes `session.active_household_id` server-side, and
       // better-auth's client store only refetches after its own endpoints — so
       // without this the offline cache partition keeps pointing at the previous
@@ -153,6 +158,7 @@ function ValidInvite({ token, preview }: { token: string; preview: InvitePreview
             {error}
           </p>
         ) : null}
+        {reauthDialog}
       </CardContent>
     </Card>
   );

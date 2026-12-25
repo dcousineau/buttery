@@ -1,7 +1,7 @@
 import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import { redirect } from "@tanstack/react-router";
 import type { Role } from "./errors";
-import type { HouseholdMemberView, OnboardingVerdict, PendingInvite } from "#/lib/api/types";
+import type { HouseholdActionResult, HouseholdMemberView, OnboardingVerdict, PendingInvite } from "#/lib/api/types";
 
 /**
  * Onboarding & active-household session context (Agent C's slice — §5, §8, and
@@ -294,86 +294,20 @@ export const listHouseholdMembers = createServerFn({ method: "GET" })
  *
  * WHY BY-ID (not token): only `token_hash` is stored, so a logged-in invitee's
  * pending bound invite can't be accepted by re-deriving the raw token. This runs
- * the SAME acceptance semantics as B's `acceptInvite` (§6.3) — the ordered,
- * fail-closed validation via B's pure `assessInviteForAcceptance`, parent-
- * household liveness, idempotent already-a-member, insert-or-revive, use
- * consumption, and setting the active household — but selects the invite by `id`
- * and gates on `bound_to_did === sessionDid`. B's files are untouched; the
- * shared validation ordering is reused from `./invite-assess`.
- * → `{ householdId, name }`
+ * the SAME acceptance as `acceptInvite` (`join.ts`), but selects the invite by
+ * `id` and gates on `bound_to_did === sessionDid`.
  */
 export const acceptBoundInviteById = createServerFn({ method: "POST" })
   .validator((data: { inviteId: string }) => ({ inviteId: validateInviteId(data?.inviteId) }))
-  .handler(async ({ data }): Promise<{ householdId: string; name: string }> => {
-    const { getServerSession, setActiveHousehold } = await import("./session");
-    const { getDb } = await import("#/lib/db");
-    const { sql } = await import("kysely");
-    const { assessInviteForAcceptance } = await import("./invite-assess");
-    const { loadLiveMembership } = await import("../authz");
-    const { InvalidInvite, InviteNotForYou, InviteHouseholdGone } = await import("./errors");
+  .handler(async ({ data }): Promise<HouseholdActionResult<{ householdId: string; name: string }>> => {
+    const { getServerSession } = await import("./session");
+    const { resolveRefusals } = await import("./group");
+    const { joinByInvite } = await import("./join");
 
     const session = await getServerSession();
-    if (!session?.user.did) throw redirect({ to: "/login" });
-    const did = session.user.did;
-    const sessionId = session.session.id;
-
-    return getDb()
-      .transaction()
-      .execute(async (trx) => {
-        // Lock the row so a concurrent accept can't over-consume `uses`.
-        const invite = await trx.selectFrom("household_invite").selectAll().where("id", "=", data.inviteId).forUpdate().executeTakeFirst();
-        if (!invite) throw new InvalidInvite();
-
-        // By-id acceptance is ONLY for bound invites the caller owns (open links
-        // are accepted through the token route). Gate before anything else.
-        if (invite.bound_to_did === null || invite.bound_to_did !== did) throw new InviteNotForYou();
-
-        // Ordered §6.3 steps 2–5 (revoked → expired → exhausted → bound-mismatch).
-        const problem = assessInviteForAcceptance(invite, did, new Date());
-        if (problem) throw problem;
-
-        // Step 6: parent household must be live.
-        const household = await trx.selectFrom("household").select(["id", "name", "deleted_at"]).where("id", "=", invite.household_id).executeTakeFirst();
-        if (!household || household.deleted_at !== null) throw new InviteHouseholdGone();
-
-        // Step 7: already a live member → idempotent success, no dup, no use spent.
-        const existing = await loadLiveMembership(did, invite.household_id, trx);
-        if (existing) {
-          await setActiveHousehold(sessionId, invite.household_id, trx);
-          return { householdId: invite.household_id, name: household.name };
-        }
-
-        // Insert, or REVIVE a soft-deleted `(household_id, did)` row (the PK).
-        const prior = await trx.selectFrom("household_member").select(["did"]).where("household_id", "=", invite.household_id).where("did", "=", did).executeTakeFirst();
-        if (prior) {
-          await trx
-            .updateTable("household_member")
-            .set({ deleted_at: null, tombstoned: false, role: invite.role, invited_by_did: invite.created_by_did, joined_at: sql`now()` })
-            .where("household_id", "=", invite.household_id)
-            .where("did", "=", did)
-            .execute();
-        } else {
-          await trx.insertInto("household_member").values({ household_id: invite.household_id, did, role: invite.role, invited_by_did: invite.created_by_did }).execute();
-        }
-
-        // Consume a use; flip to `accepted` once exhausted (bound invites are
-        // single-use, so this flips immediately).
-        const newUses = invite.uses + 1;
-        const newStatus = newUses >= invite.max_uses ? "accepted" : invite.status;
-        await trx.updateTable("household_invite").set({ uses: newUses, status: newStatus }).where("id", "=", invite.id).execute();
-
-        await setActiveHousehold(sessionId, invite.household_id, trx);
-
-        // New member's public recipes become household recipes automatically when
-        // their Autoimport My Recipes preference is on (default).
-        const { importMemberRecipes } = await import("./autoimport");
-        await importMemberRecipes(trx, invite.household_id, did);
-
-        // TODO(email): notify the inviting owner (`invite.created_by_did`) that
-        // the invite was accepted (§6.3 / §11) — mirrors B's acceptInvite seam.
-
-        return { householdId: invite.household_id, name: household.name };
-      });
+    const did = session?.user.did;
+    if (!did) throw redirect({ to: "/login" });
+    return resolveRefusals(() => joinByInvite({ did, sessionId: session.session.id }, { boundInviteId: data.inviteId }));
   });
 
 /**

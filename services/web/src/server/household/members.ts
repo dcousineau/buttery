@@ -1,35 +1,16 @@
 import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import { redirect } from "@tanstack/react-router";
-import type { Kysely } from "kysely";
-import type { DB } from "#/db/types";
+import type { HouseholdActionResult } from "#/lib/api/types";
 import type { Role } from "./errors";
 
 /**
  * Membership-management server functions (§7, §9): remove / setRole / leave, plus
  * the tombstone path (§7.2). Server-only — heavy deps are dynamically imported
- * per handler (see `households.ts`). The owner invariant (§7.1) is enforced
- * INSIDE each mutating transaction via the pure `wouldDropLastOwner`, so a
- * concurrent demotion can't race two "last owners" out.
+ * per handler (see `households.ts`). The bodies, and the owner invariant (§7.1),
+ * are in `membership.ts`.
  *
  * FROZEN §9 contract — names, inputs, RETURN shapes are Agent C's UI surface.
  */
-
-/** Live-owner DIDs for a household, read inside a transaction for the invariant. */
-async function liveOwnerDids(trx: Kysely<DB>, householdId: string): Promise<string[]> {
-  const rows = await trx
-    .selectFrom("household_member")
-    .select(["did"])
-    .where("household_id", "=", householdId)
-    .where("role", "=", "owner")
-    .where("deleted_at", "is", null)
-    .where("tombstoned", "=", false)
-    // Lock the live-owner rows so two concurrent owner exits/demotions serialize
-    // on the shared owner set — otherwise both read `owners=[A,B]`, both pass
-    // `wouldDropLastOwner`, and both commit, leaving a household with 0 owners.
-    .forUpdate()
-    .execute();
-  return rows.map((r) => r.did);
-}
 
 function validateHouseholdId(id: unknown): string {
   if (typeof id !== "string" || id.length === 0) throw new Error("householdId is required.");
@@ -42,150 +23,58 @@ function validateDid(did: unknown): string {
 }
 
 /**
- * Remove a member (owners only). Soft-deletes the target's membership. Blocked by
- * the owner invariant if the target is the last live owner. Removing yourself is
- * "leave" — prefer `leaveHousehold`, but this handles it too.
- * → `{ householdId, did, removed: true }`
+ * Remove a member (owners only): out of the household's group, then soft-delete
+ * their membership. Blocked by the owner invariant if the target is the last live
+ * owner. Removing yourself is "leave" — prefer `leaveHousehold`, but this handles
+ * it too.
  */
 export const removeMember = createServerFn({ method: "POST" })
   .validator((data: { householdId: string; did: string }) => ({ householdId: validateHouseholdId(data?.householdId), did: validateDid(data?.did) }))
-  .handler(async ({ data }): Promise<{ householdId: string; did: string; removed: true }> => {
+  .handler(async ({ data }): Promise<HouseholdActionResult<{ householdId: string; did: string; removed: true }>> => {
     const { requireSessionDid } = await import("./session");
-    const { assertMember, loadLiveMembership } = await import("../authz");
-    const { getDb } = await import("#/lib/db");
-    const { sql } = await import("kysely");
-    const { wouldDropLastOwner } = await import("./owner-invariant");
-    const { LastOwnerError, NotAMemberError } = await import("./errors");
+    const { resolveRefusals } = await import("./group");
+    const { removeMemberAs } = await import("./membership");
 
     const callerDid = await requireSessionDid();
-
-    await getDb()
-      .transaction()
-      .execute(async (trx) => {
-        await assertMember(callerDid, data.householdId, "owner", (d, h) => loadLiveMembership(d, h, trx));
-
-        const target = await loadLiveMembership(data.did, data.householdId, trx);
-        if (!target) throw new NotAMemberError("That person is not a member of this household.");
-
-        // Owner invariant: only matters when the target is an owner.
-        if (target.role === "owner") {
-          const owners = await liveOwnerDids(trx, data.householdId);
-          if (wouldDropLastOwner(owners, data.did)) throw new LastOwnerError("Cannot remove the last owner. Promote another owner or delete the household first.");
-        }
-
-        await trx
-          .updateTable("household_member")
-          .set({ deleted_at: sql`now()` })
-          .where("household_id", "=", data.householdId)
-          .where("did", "=", data.did)
-          .where("deleted_at", "is", null)
-          .where("tombstoned", "=", false)
-          .execute();
-      });
-
-    // TODO(email): notify the removed member (§11).
-
-    return { householdId: data.householdId, did: data.did, removed: true };
+    return resolveRefusals(() => removeMemberAs(callerDid, data.householdId, data.did));
   });
 
 /**
  * Promote/demote a member (owners only). Promotion to `owner` is always allowed;
  * demotion of an `owner` to `member` is blocked by the owner invariant unless
  * another live owner remains.
- * → `{ householdId, did, role }`
  */
 export const setMemberRole = createServerFn({ method: "POST" })
   .validator((data: { householdId: string; did: string; role: Role }) => {
     if (data?.role !== "owner" && data?.role !== "member") throw new Error("role must be 'owner' or 'member'.");
     return { householdId: validateHouseholdId(data?.householdId), did: validateDid(data?.did), role: data.role };
   })
-  .handler(async ({ data }): Promise<{ householdId: string; did: string; role: Role }> => {
+  .handler(async ({ data }): Promise<HouseholdActionResult<{ householdId: string; did: string; role: Role }>> => {
     const { requireSessionDid } = await import("./session");
-    const { assertMember, loadLiveMembership } = await import("../authz");
-    const { getDb } = await import("#/lib/db");
-    const { wouldDropLastOwner } = await import("./owner-invariant");
-    const { LastOwnerError, NotAMemberError } = await import("./errors");
+    const { resolveRefusals } = await import("./group");
+    const { setMemberRoleAs } = await import("./membership");
 
     const callerDid = await requireSessionDid();
-
-    await getDb()
-      .transaction()
-      .execute(async (trx) => {
-        await assertMember(callerDid, data.householdId, "owner", (d, h) => loadLiveMembership(d, h, trx));
-
-        const target = await loadLiveMembership(data.did, data.householdId, trx);
-        if (!target) throw new NotAMemberError("That person is not a member of this household.");
-
-        // Demotion of an owner is the only role transition the invariant guards.
-        if (target.role === "owner" && data.role === "member") {
-          const owners = await liveOwnerDids(trx, data.householdId);
-          if (wouldDropLastOwner(owners, data.did)) throw new LastOwnerError("Cannot demote the last owner. Promote another owner first.");
-        }
-
-        await trx
-          .updateTable("household_member")
-          .set({ role: data.role })
-          .where("household_id", "=", data.householdId)
-          .where("did", "=", data.did)
-          .where("deleted_at", "is", null)
-          .where("tombstoned", "=", false)
-          .execute();
-      });
-
-    // TODO(email): notify the member when promoted to owner (§11).
-
-    return { householdId: data.householdId, did: data.did, role: data.role };
+    return resolveRefusals(() => setMemberRoleAs(callerDid, data.householdId, data.did, data.role));
   });
 
 /**
- * Leave a household (self). Soft-deletes the caller's own membership and, if this
+ * Leave a household (self): its group, then the caller's own membership. If this
  * was their active household, clears `active_household_id`. Blocked if the caller
  * is the last live owner (`LastOwnerError`).
- * → `{ householdId, left: true }`
  */
 export const leaveHousehold = createServerFn({ method: "POST" })
   .validator((data: { householdId: string }) => ({ householdId: validateHouseholdId(data?.householdId) }))
-  .handler(async ({ data }): Promise<{ householdId: string; left: true }> => {
-    const { getServerSession, setActiveHousehold } = await import("./session");
-    const { loadLiveMembership } = await import("../authz");
-    const { getDb } = await import("#/lib/db");
-    const { sql } = await import("kysely");
-    const { wouldDropLastOwner } = await import("./owner-invariant");
-    const { LastOwnerError, NotAMemberError } = await import("./errors");
+  .handler(async ({ data }): Promise<HouseholdActionResult<{ householdId: string; left: true }>> => {
+    const { getServerSession } = await import("./session");
+    const { resolveRefusals } = await import("./group");
+    const { leaveHouseholdAs } = await import("./membership");
 
     const session = await getServerSession();
-    if (!session?.user.did) throw redirect({ to: "/login" });
-    const did = session.user.did;
-    const sessionId = session.session.id;
-    const activeHouseholdId = session.session.active_household_id;
-
-    await getDb()
-      .transaction()
-      .execute(async (trx) => {
-        const membership = await loadLiveMembership(did, data.householdId, trx);
-        if (!membership) throw new NotAMemberError();
-
-        if (membership.role === "owner") {
-          const owners = await liveOwnerDids(trx, data.householdId);
-          if (wouldDropLastOwner(owners, did)) throw new LastOwnerError();
-        }
-
-        await trx
-          .updateTable("household_member")
-          .set({ deleted_at: sql`now()` })
-          .where("household_id", "=", data.householdId)
-          .where("did", "=", did)
-          .where("deleted_at", "is", null)
-          .where("tombstoned", "=", false)
-          .execute();
-
-        // If they just left their active household, drop the stale context now.
-        if (activeHouseholdId === data.householdId) {
-          await setActiveHousehold(sessionId, null, trx);
-        }
-      });
-
-    return { householdId: data.householdId, left: true };
+    const did = session?.user.did;
+    if (!did) throw redirect({ to: "/login" });
+    const caller = { did, sessionId: session.session.id, activeHouseholdId: session.session.active_household_id ?? null };
+    return resolveRefusals(() => leaveHouseholdAs(caller, data.householdId));
   });
 
 /**
@@ -203,6 +92,7 @@ export const leaveHousehold = createServerFn({ method: "POST" })
 export const tombstoneMemberForDeletedAccount = createServerOnlyFn(async (householdId: string, did: string): Promise<void> => {
   const { getDb } = await import("#/lib/db");
   const { sql } = await import("kysely");
+  const { liveOwnerDids } = await import("./membership");
 
   await getDb()
     .transaction()

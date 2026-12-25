@@ -82,6 +82,7 @@ import {
   resolveOnboarding as resolveOnboardingFn,
   switchActiveHousehold as switchActiveHouseholdFn,
 } from "#/server/household/onboarding";
+import { getHouseholdAccount as getHouseholdAccountFn, reconnectHouseholdAccount as reconnectHouseholdAccountFn } from "#/server/household/account";
 import {
   createHousehold as createHouseholdFn,
   deleteHousehold as deleteHouseholdFn,
@@ -140,6 +141,7 @@ import type {
   GroceryItemPatch,
   GroceryPreview,
   GroceryPreviewInput,
+  HouseholdAccountView,
   HouseholdMemberView,
   HouseholdNudges,
   HouseholdPreferences,
@@ -423,6 +425,14 @@ export function renameHousehold(input: { householdId: string; name: string }) {
 
 export function deleteHousehold(householdId: string) {
   return deleteHouseholdFn({ data: { householdId } });
+}
+
+export function getHouseholdAccount(householdId: string): Promise<HouseholdAccountView> {
+  return getHouseholdAccountFn({ data: { householdId } });
+}
+
+export function reconnectHouseholdAccount(householdId: string) {
+  return reconnectHouseholdAccountFn({ data: { householdId } });
 }
 
 export function leaveHousehold(householdId: string) {

@@ -1,7 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { redirect } from "@tanstack/react-router";
 import type { Role } from "./errors";
-import type { HouseholdSummary } from "#/lib/api/types";
+import type { HouseholdActionResult, HouseholdSummary } from "#/lib/api/types";
+import { HOUSEHOLD_NAME_MAX } from "#/lib/household-name";
 
 /**
  * Household lifecycle server functions (§7, §9). Every function is server-only:
@@ -29,80 +30,48 @@ function asRole(role: string): Role {
   return role === "owner" ? "owner" : "member";
 }
 
-const NAME_MAX = 100;
-
 /** Validate + normalize a household name (shared by create/rename). */
 function validateName(name: unknown): string {
   if (typeof name !== "string") throw new Error("Household name is required.");
   const trimmed = name.trim();
   if (trimmed.length === 0) throw new Error("Household name is required.");
-  if (trimmed.length > NAME_MAX) throw new Error(`Household name must be at most ${NAME_MAX} characters.`);
+  if (trimmed.length > HOUSEHOLD_NAME_MAX) throw new Error(`Household name must be at most ${HOUSEHOLD_NAME_MAX} characters.`);
   return trimmed;
 }
 
 /**
- * Create a household and make the caller its first `owner`, atomically, then set
- * it as the caller's active household. Any authed user may call this; whether to
- * warn "you're already in a household" is a UI concern (Agent C's confirm
- * dialog) — the server just creates.
- *
- * → `{ id, name, role: "owner" }`
+ * Create a household and make the caller its first `owner`, then set it as the
+ * caller's active household. The household is a group on the group host, so this
+ * can be refused; nothing is left behind when it is (`lifecycle.ts`). Any authed
+ * user may call this; whether to warn "you're already in a household" is a UI
+ * concern — the server just creates.
  */
 export const createHousehold = createServerFn({ method: "POST" })
   .validator((data: { name: string }) => ({ name: validateName(data?.name) }))
-  .handler(async ({ data }): Promise<{ id: string; name: string; role: "owner" }> => {
-    const { getServerSession, setActiveHousehold } = await import("./session");
-    const { getDb } = await import("#/lib/db");
-    const { ulid } = await import("./ids");
+  .handler(async ({ data }): Promise<HouseholdActionResult<{ id: string; name: string; role: "owner" }>> => {
+    const { getServerSession } = await import("./session");
+    const { resolveRefusals } = await import("./group");
+    const { createHouseholdWithGroup } = await import("./lifecycle");
 
     const session = await getServerSession();
-    if (!session?.user.did) throw redirect({ to: "/login" });
-    const did = session.user.did;
-    const sessionId = session.session.id;
-
-    const id = ulid();
-    await getDb()
-      .transaction()
-      .execute(async (trx) => {
-        await trx.insertInto("household").values({ id, name: data.name, created_by_did: did }).execute();
-        await trx.insertInto("household_member").values({ household_id: id, did, role: "owner", invited_by_did: null }).execute();
-        // Put the creator straight into their new household's context.
-        await setActiveHousehold(sessionId, id, trx);
-        // A founder's public recipes become household recipes automatically when
-        // their Autoimport My Recipes preference is on (default).
-        const { importMemberRecipes } = await import("./autoimport");
-        await importMemberRecipes(trx, id, did);
-      });
-
-    return { id, name: data.name, role: "owner" };
+    const did = session?.user.did;
+    if (!did) throw redirect({ to: "/login" });
+    return resolveRefusals(() => createHouseholdWithGroup({ did, sessionId: session.session.id, name: data.name }));
   });
 
-/**
- * Rename a household (owners only), bumping `updated_at`.
- * → `{ id, name }`
- */
+/** Rename a household and its group (owners only), bumping `updated_at`. */
 export const renameHousehold = createServerFn({ method: "POST" })
   .validator((data: { householdId: string; name: string }) => {
     if (typeof data?.householdId !== "string" || data.householdId.length === 0) throw new Error("householdId is required.");
     return { householdId: data.householdId, name: validateName(data.name) };
   })
-  .handler(async ({ data }): Promise<{ id: string; name: string }> => {
+  .handler(async ({ data }): Promise<HouseholdActionResult<{ id: string; name: string }>> => {
     const { requireSessionDid } = await import("./session");
-    const { assertMember } = await import("../authz");
-    const { getDb } = await import("#/lib/db");
-    const { sql } = await import("kysely");
+    const { resolveRefusals } = await import("./group");
+    const { renameHouseholdAs } = await import("./lifecycle");
 
     const did = await requireSessionDid();
-    await assertMember(did, data.householdId, "owner");
-
-    await getDb()
-      .updateTable("household")
-      .set({ name: data.name, updated_at: sql`now()` })
-      .where("id", "=", data.householdId)
-      .where("deleted_at", "is", null)
-      .execute();
-
-    return { id: data.householdId, name: data.name };
+    return resolveRefusals(() => renameHouseholdAs(did, data.householdId, data.name));
   });
 
 /**
@@ -165,39 +134,7 @@ export const deleteHousehold = createServerFn({ method: "POST" })
   })
   .handler(async ({ data }): Promise<{ id: string; deleted: true }> => {
     const { requireSessionDid } = await import("./session");
-    const { assertMember } = await import("../authz");
-    const { getDb } = await import("#/lib/db");
-    const { sql } = await import("kysely");
+    const { deleteHouseholdAs } = await import("./lifecycle");
 
-    const did = await requireSessionDid();
-    await assertMember(did, data.householdId, "owner");
-
-    await getDb()
-      .transaction()
-      .execute(async (trx) => {
-        await trx
-          .updateTable("household")
-          .set({ deleted_at: sql`now()` })
-          .where("id", "=", data.householdId)
-          .where("deleted_at", "is", null)
-          .execute();
-
-        await trx
-          .updateTable("household_member")
-          .set({ deleted_at: sql`now()` })
-          .where("household_id", "=", data.householdId)
-          .where("deleted_at", "is", null)
-          .execute();
-
-        await trx
-          .updateTable("household_invite")
-          .set({ status: "revoked", revoked_at: sql`now()` })
-          .where("household_id", "=", data.householdId)
-          .where("status", "=", "pending")
-          .execute();
-      });
-
-    // TODO(email): notify remaining members that the household was deleted (§11).
-
-    return { id: data.householdId, deleted: true };
+    return deleteHouseholdAs(await requireSessionDid(), data.householdId);
   });

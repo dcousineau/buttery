@@ -434,6 +434,26 @@ export interface HouseholdMemberView {
   autoimportMyRecipes: boolean;
 }
 
+/**
+ * The result of a change to a household that has an account on the group host.
+ * Two refusals are results rather than errors, because each has its own remedy:
+ * - `reauth_required` — the CALLER's atproto grant is too old. They reconnect.
+ * - `needs_reauth` — the HOUSEHOLD's account must be reconnected by an owner.
+ */
+export type HouseholdActionResult<T extends object = object> = ({ status: "ok" } & T) | { status: "reauth_required"; missingScope: string | null } | { status: "needs_reauth" };
+
+/** A household's account on the group host. `none` = created before accounts existed. */
+export type HouseholdAccountView =
+  | { state: "none" }
+  | {
+      state: "active" | "needs_reauth";
+      did: string;
+      /** Null when the group host can't be asked right now. */
+      handle: string | null;
+      /** Handle of the owner Buttery was connected by, when known. */
+      connectedByHandle: string | null;
+    };
+
 /** A pending BOUND invite for the caller, surfaced on the onboarding screen. */
 export interface PendingInvite {
   /**

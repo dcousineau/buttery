@@ -3,6 +3,9 @@ import { reconnectAtproto } from "#/lib/atproto-reauth";
 import { useHydratedSession } from "#/lib/auth-client";
 import { ConfirmDialog } from "#/components/ConfirmDialog";
 
+const PUBLISHING =
+  "Publishing writes to your own atproto account, and that permission was added after you last signed in. Reconnect to grant it — you'll come back here and can try again. Nothing is published until then.";
+
 /**
  * "Buttery needs new permissions" — the one prompt every `scope_error` routes to.
  *
@@ -16,7 +19,8 @@ import { ConfirmDialog } from "#/components/ConfirmDialog";
  * the "Publish recipe & add" combo in each of the two filing surfaces — and four
  * copies of this copy would drift the first time one of them was edited. The
  * wording deliberately says "publishing" rather than naming a recipe or a shelf,
- * so the one dialog is honest wherever it is opened from.
+ * so the one dialog is honest wherever it is opened from. Household changes hit
+ * the same refusal for another reason and pass their own `description`.
  *
  * (`DetailPane` and `RecipeForm` still carry their own recipe-specific wording
  * from before this existed; folding them in is a tidy-up for whoever owns those
@@ -26,7 +30,18 @@ import { ConfirmDialog } from "#/components/ConfirmDialog";
  * no "it worked" state to render — only the failure, which stays in the dialog
  * rather than vanishing with it.
  */
-export function AtprotoReauthDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+export function AtprotoReauthDialog({
+  open,
+  onOpenChange,
+  description = PUBLISHING,
+  returnTo,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  description?: string;
+  /** Path to come back to. Defaults to the current page. */
+  returnTo?: string;
+}) {
   // `handle` is an atproto-plugin column, absent from better-auth's base user type.
   const { data: session } = useHydratedSession() as { data: { user?: { handle?: string | null } } | null };
   const [pending, setPending] = useState(false);
@@ -35,7 +50,7 @@ export function AtprotoReauthDialog({ open, onOpenChange }: { open: boolean; onO
   async function onConfirm() {
     setPending(true);
     setFailure("");
-    const message = await reconnectAtproto(session?.user?.handle);
+    const message = await reconnectAtproto(session?.user?.handle, returnTo);
     // Only reached when the redirect did not happen.
     if (message) {
       setPending(false);
@@ -51,7 +66,7 @@ export function AtprotoReauthDialog({ open, onOpenChange }: { open: boolean; onO
         onOpenChange(next);
       }}
       title="Buttery needs new permissions"
-      description="Publishing writes to your own atproto account, and that permission was added after you last signed in. Reconnect to grant it — you'll come back here and can try again. Nothing is published until then."
+      description={description}
       confirmLabel="Reconnect account"
       cancelLabel="Not now"
       pending={pending}

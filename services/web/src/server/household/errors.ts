@@ -46,7 +46,9 @@ export type HouseholdErrorCode =
   | "invite_revoked"
   | "invite_household_gone"
   | "last_owner"
-  | "autoimport_protected";
+  | "autoimport_protected"
+  | "household_needs_reauth"
+  | "household_account_failed";
 
 /** Base class for every typed household error. `instanceof`-discriminable. */
 export abstract class HouseholdError extends Error {
@@ -55,8 +57,8 @@ export abstract class HouseholdError extends Error {
   /** Suggested HTTP status for a server function translating this to a Response. */
   abstract readonly httpStatus: number;
 
-  constructor(message?: string) {
-    super(message);
+  constructor(message?: string, options?: ErrorOptions) {
+    super(message, options);
     // Set the runtime name to the concrete subclass (e.g. "NotAMemberError").
     this.name = new.target.name;
     // Preserve prototype chain across the ES5 `extends Error` transpile so
@@ -147,8 +149,8 @@ export class InviteHouseholdGone extends HouseholdError {
 export class LastOwnerError extends HouseholdError {
   readonly code = "last_owner" as const;
   readonly httpStatus = 409;
-  constructor(message = "Promote another owner or delete the household first.") {
-    super(message);
+  constructor(message = "Promote another owner or delete the household first.", options?: ErrorOptions) {
+    super(message, options);
   }
 }
 
@@ -158,5 +160,25 @@ export class AutoimportProtectedError extends HouseholdError {
   readonly httpStatus = 409;
   constructor(message = "This recipe is kept in the box because the publisher has Autoimport My Recipes turned on.") {
     super(message);
+  }
+}
+
+// --- Household account (its Atmosphere Group) ---------------------------
+
+/** Buttery is no longer signed in as this household's group, or not as an owner. */
+export class HouseholdNeedsReauthError extends HouseholdError {
+  readonly code = "household_needs_reauth" as const;
+  readonly httpStatus = 409;
+  constructor(message = "An owner needs to reconnect this household’s account first.", options?: ErrorOptions) {
+    super(message, options);
+  }
+}
+
+/** The group host could not be reached, or refused. The message says why. */
+export class HouseholdAccountError extends HouseholdError {
+  readonly code = "household_account_failed" as const;
+  readonly httpStatus = 502;
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, options);
   }
 }
