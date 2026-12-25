@@ -26,9 +26,9 @@ import { DEDUPE_NS, type AttributionChoice, type RecipeImageInput, type RecipeRe
  * This module does not import `publishLocalRecipe`, does not import
  * `publishOrScopeError`, and never reads `isAtprotoPublishEnabled`. It reaches
  * persistence through `persistRecipeDraft`, which by contract has NO publish
- * step (see its doc comment), and it always passes `visibility: "private"` —
- * never `"draft"`, and never a user-scoped visibility, because the household is
- * the minimum privacy scope (§2.2). The result is that a 341-recipe batch has
+ * step (see its doc comment) and always writes a draft into the household's
+ * box — never a user-scoped row, because the household is the minimum privacy
+ * scope (§2.2). The result is that a 341-recipe batch has
  * no code path to a PDS at all: there is nothing to disable and no flag to get
  * wrong. A user who wants an imported recipe public opens it and publishes it
  * individually through the existing reviewed flow. Do not add an import-time
@@ -1355,9 +1355,6 @@ async function commitImport(
         // open across a bucket write and, in the fallback case, a third-party
         // HTTP request.
         image: null,
-        // §2.1/§2.2. Private, household-scoped, and there is no publish step to
-        // reach from here even if this said otherwise.
-        visibility: "private",
       },
     );
     if (persisted.status === "invalid") {

@@ -260,3 +260,83 @@ process-compose up --detached             # whole stack; group-host Ready, web R
 - **Errors worth mapping:** `LastConfigurer` (last admin leaving or being demoted),
   `JoinRequestNotFound`, `HandleTaken`, `NotAMember`, 401 `invalid_token`, 403 `Forbidden`,
   403 `ScopeMissing`.
+
+---
+
+## M1 — Lexicons
+
+### What was built
+
+- `packages/lexicons/lexicons/recipes.buttery.{household,savedRecipe,collection}.json`, as in
+  spec 5.2–5.4. The released `@atproto/lex` 0.8.3 builds a `"type": "space"` lexicon as is.
+- `packages/lexicons/lexicons/org/atgrp/{about,config,membership,policy,role}.json`, byte-identical
+  to group-host 0.16.0 (commit `df9a0ee`). No patches.
+- `packages/lexicons/src/household.ts`: `HOUSEHOLD_SPACE_NSID`, `SAVED_RECIPE_NSID`,
+  `HOUSEHOLD_COLLECTION_NSID`, `householdSpaceRef(groupDid)`.
+- `packages/lexicons/src/validate.ts`: `validateSavedRecipe` (lexicon check, then the two rules of
+  spec 5.3) and `validateHouseholdCollection` (lexicon check). The host validates neither record,
+  so these are the only check before a write.
+- Tests: validators, constants, and the drift test (`saved-recipe-drift.test.ts`).
+
+### Deviations
+
+- `org.atgrp.defs`, `invite` and `confirmation` are not vendored: nothing Buttery writes uses them.
+- `org.atgrp.policy` is an object (the `createSpace` policy value), not a record.
+- `validateHouseholdCollection` is extra to the spec.
+
+### Tests
+
+`pnpm --filter @buttery/lexicons build | typecheck | test` — pass, 52 tests in 3 files.
+CI (`.github/workflows/pr.yml`) runs only web's tests; the new package tests run under root
+`pnpm test`. CI was left alone.
+
+### Notes for later
+
+- Records read back as JSON need `jsonToLex(...)` before validating, or image blobs are refused.
+- Unknown property names are not refused at runtime; type records as the generated types.
+- "Must have name, ingredients, instructions" means present; an empty list passes.
+- A household collection may be longer than a public `exchange.recipe.collection` allows.
+
+---
+
+## M2 — Schema and draft relabel
+
+### What was built
+
+- Migration `1798171760035_recipe_visibility_draft_public`: `private` → `draft`, and a check
+  constraint `draft | public`. `down` drops the check only; it cannot know which rows were private.
+- Migration `1798171760564_household_space_index` (additive): `household_group`; `rkey`,
+  `record_cid`, `publish_state`, `overrides` on `household_recipe`; `space_cid`, `publish_state`
+  on `recipe_collection`; `household_space_pending_delete`.
+- `lib/recipes/visibility.ts`: `displayedRecipeState(...)`, the one place displayed state is
+  computed.
+- DTOs: `unpublished` is gone; `visibility`, `edited`, `pending` replace it. The offline cache
+  schema version went 1 → 2 (one cold refetch per user).
+- `components/ui/visibility-badge.tsx`: `VisibilityBadge`, `VisibilityGlyph`. Replaces the three
+  hand-rolled pills. Ledger glyph, smart scopes (`drafts | household | public`), copy.
+- `docs/BRAND.md` and the design-system skill updated.
+
+### Deviations
+
+- **The relabel rewrites one column of existing rows.** The spec calls for it ("additive plus one
+  relabel"). Nothing else in any row changes; the preservation test asserts that.
+- **`household_space_pending_delete` is not in the spec.** Deleting an index row would lose the
+  fact that a delete is owed to the space. It follows from D5 (outbox) and section 4 (real delete).
+- `household_member.role` keeps the values `owner | member`. `owner` is the mirror of the group's
+  `admin`; `member` of `member`. The column is free text and no row was renamed.
+- `saveRecipe` no longer takes a `visibility` input; both old values meant draft.
+- The detail pane and create form were only relabelled here; their new behaviour is M5.
+- `/design-sync` was **not run**: it pushes to a service outside this session.
+
+### Tests
+
+- `db/household-space-migrations.db.test.ts`: in a transaction that always rolls back, runs both
+  `down`s, seeds old-shape rows (a `private` recipe included), hashes 13 tables, runs both `up`s,
+  hashes again. Counts and hashes match on every old column except `recipe.visibility`. It does not
+  cover lock time on a large table. **A later migration that depends on these columns will make
+  these `down`s fail and the test must then change.**
+- `pnpm typecheck`, `pnpm lint`, `pnpm format:check` — pass. `pnpm test` — pass (web: 1033 tests,
+  59 files). `pnpm --filter @buttery/web test:db` — 356 passed, 14 files.
+- Browser: ledger, detail pane, scope tree, planner popover and create form show the right state
+  for seeded draft, household, pending and public-edited rows. Not opened: preview dialog,
+  import-done screen, collection dialogs, mobile, dark mode.

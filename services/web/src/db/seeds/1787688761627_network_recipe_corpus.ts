@@ -107,7 +107,7 @@ import type { DB } from "../types.ts";
  * rows — which have no inbound foreign keys — are replaced wholesale so ordinals
  * stay dense. Re-running is safe; running it twice is safe.
  *
- * Rows are written `origin='local'`, `visibility='private'`, with no `did`,
+ * Rows are written `origin='local'`, `visibility='draft'`, with no `did`,
  * `rkey` or `uri`. They came from a sweep but must not claim to be `sync` rows:
  * the reconciler owns those and would eventually notice these have no record
  * behind them. It also means no identifier reaches the database.
@@ -3557,7 +3557,7 @@ export async function seed(db: Kysely<DB>): Promise<void> {
           // reconciler owns 'sync' rows and would notice these have no record.
           id,
           origin: "local",
-          visibility: "private",
+          visibility: "draft",
           name: recipe.name,
           recipe_yield: recipe.recipeYield,
           total_time: recipe.totalTime,

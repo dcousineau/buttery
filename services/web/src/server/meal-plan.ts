@@ -5,6 +5,7 @@ import type { DB } from "#/db/types";
 import { blobImageUrl } from "#/lib/atproto/images";
 import { MEAL_SLOTS, type MealSlot, type PlanDate, daysBetween, isPlanDate, shiftDays, todayIn, weekDates, weekStartFor } from "#/lib/plan/week";
 import { deriveSource } from "#/lib/recipe-provenance";
+import { displayedRecipeState } from "#/lib/recipes/visibility";
 import type { CopiedWeek, CreatedPlanEntry, PlanDay, PlanEntry, PlanNoteEntry, PlanRecipeEntry, PlanWeek, PlannedUsage } from "#/lib/api/types";
 
 /**
@@ -323,6 +324,8 @@ export async function readMealPlanWeek(db: Kysely<DB>, did: string, householdId:
       "r.uri as uri",
       "r.total_time_seconds as total_time_seconds",
       "hr.recipe_id as boxed_recipe_id",
+      "hr.publish_state as publish_state",
+      "hr.overrides as overrides",
       "img.blob_cid as blob_cid",
       "img.blob_mime as blob_mime",
       "attr.display_name as attr_display_name",
@@ -389,7 +392,7 @@ export async function readMealPlanWeek(db: Kysely<DB>, did: string, householdId:
       source,
       inBox: row.boxed_recipe_id !== null,
       unavailable,
-      unpublished: row.visibility !== "public" || row.uri == null,
+      ...displayedRecipeState({ recipeVisibility: row.visibility, uri: row.uri, publishState: row.publish_state, overrides: row.overrides }),
       cookedAt: row.cooked_at ? new Date(row.cooked_at).toISOString() : null,
       cookedByHandle: row.cooked_by_did ? (handles.get(row.cooked_by_did) ?? null) : null,
       addedByHandle,

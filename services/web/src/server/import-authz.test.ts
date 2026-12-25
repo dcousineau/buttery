@@ -131,7 +131,7 @@ const GATED: readonly [name: string, call: () => Promise<unknown>][] = [
       }),
   ],
   ["failImportSession", () => imports.failImportSession({ data: { sessionId: "s1", stage: "parse", message: "boom" } })],
-  ["saveRecipe", () => writes.saveRecipe({ data: { record: { name: "X", text: "", ingredients: ["a"], instructions: ["b"] }, visibility: "private", publish: false } })],
+  ["saveRecipe", () => writes.saveRecipe({ data: { record: { name: "X", text: "", ingredients: ["a"], instructions: ["b"] }, publish: false } })],
   ["publishRecipe", () => writes.publishRecipe({ data: { recipeId: "r1" } })],
 ];
 

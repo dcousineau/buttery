@@ -79,7 +79,7 @@ function resolveCopy(variant: NotInBoxVariant, copy: Partial<NotInBoxCopy> | und
  * the remove and says so like any failed save; a remove that fails after the
  * add says the old copy is still there. Removing the copy is the same unbox the
  * detail pane's Remove does — it leaves the household, while its recipe row
- * (a private draft) stays where it is.
+ * (a draft) stays where it is.
  *
  * The toasts and the param clearing ride on the mutation's own options, not on
  * `mutate`'s per-call callbacks: a successful save removes both placements (the

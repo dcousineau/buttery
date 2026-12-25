@@ -378,6 +378,22 @@ describe.skipIf(!db)(db ? "meal planner DB integration (§13)" : `meal planner D
     });
   });
 
+  it("carries the shared displayed state, for a boxed entry and one outside the box", async () => {
+    await addRecipe(HH_A, DID_A, MON, "dinner", R3);
+    await addRecipe(HH_A, DID_A, MON, "lunch", R2);
+    await db!.deleteFrom("household_recipe").where("household_id", "=", HH_A).where("recipe_id", "=", R2).execute();
+    await db!.updateTable("household_recipe").set({ publish_state: "stale" }).where("household_id", "=", HH_A).where("recipe_id", "=", R3).execute();
+    await db!
+      .updateTable("recipe")
+      .set({ uri: `at://${DID_A}/exchange.recipe.recipe/${R2}` })
+      .where("id", "=", R2)
+      .execute();
+
+    const { slots } = (await plan.readMealPlanWeek(db!, DID_A, HH_A, MON)).days[0];
+    expect(slots.dinner[0]).toMatchObject({ recipeId: R3, inBox: true, visibility: "household", edited: false, pending: true });
+    expect(slots.lunch[0]).toMatchObject({ recipeId: R2, inBox: false, visibility: "public", edited: false, pending: false });
+  });
+
   // --- §6.10 household scoping -------------------------------------------
 
   describe("household scoping — the membership join is the authorization (§6.10, acceptance 14)", () => {

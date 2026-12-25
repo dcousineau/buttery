@@ -41,7 +41,7 @@ export function useFileRecipe(householdId: string, recipeId: string, recipeTitle
         collectionId: collection.id,
         recipeIds: [recipeId],
         // Consent is explicit and per-id: without this the server refuses the
-        // private recipe rather than quietly making it public.
+        // recipe that is not public, rather than quietly making it public.
         publishRecipeIds: publishFirst ? [recipeId] : undefined,
       });
       if (result.ok) {

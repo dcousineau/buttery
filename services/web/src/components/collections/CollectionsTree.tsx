@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { BookOpenText, Clock, EyeOff, Star } from "lucide-react";
+import { BookOpenText, Clock, CloudOff, Globe, House, Star } from "lucide-react";
 import {
   addRecipesToCollectionMutation,
   type CollectionSummary,
@@ -40,8 +40,9 @@ import { DEFAULT_SCOPE, resolveScope, SMART_SCOPE_LABELS, SMART_SCOPES, type Sma
  * refetch-on-reconnect and prefix invalidation for free (offline plan §4.1).
  *
  * The **smart rows replace the ledger's sort dropdown and its old "My recipes"
- * lock-chip** (§2.2). That chip was an unpublished-only filter wearing the wrong
- * name; "Unpublished" here is the same filter, honestly labelled.
+ * lock-chip** (§2.2). That chip was a filter on publish state wearing the wrong
+ * name; "Drafts", "Household only" and "Public" here are that filter, one row per
+ * state.
  *
  * ## Two drags land here, and they are not the same drag (§7)
  *
@@ -70,7 +71,9 @@ const SMART_ICONS: Record<SmartScope, typeof BookOpenText> = {
   mine: BookOpenText,
   recent: Clock,
   favorites: Star,
-  unpublished: EyeOff,
+  drafts: CloudOff,
+  household: House,
+  public: Globe,
 };
 
 export function CollectionsTree({ householdId, onNavigate, className }: { householdId: string; onNavigate?: () => void; className?: string }) {
@@ -176,7 +179,7 @@ export function CollectionsTree({ householdId, onNavigate, className }: { househ
         // take it with — the picker and the sheets ask properly.
         if (result.stale) notifyStale(collection);
       } else if (result.reason === "recipes_unpublished") {
-        pushToast(`${collection.name} is published, so it can only hold published recipes.`);
+        pushToast(`${collection.name} is published, so it can only hold public recipes.`);
       } else {
         pushToast("That didn't file. Try again.");
       }

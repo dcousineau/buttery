@@ -67,7 +67,7 @@ export type AddRecipesToCollectionResult =
   // caller shows as "Saved — couldn't update @handle's published copy yet".
   | { ok: true; added: string[]; stale: boolean }
   // The collection is published and at least one of these recipes is not. A
-  // published collection may not reference a private recipe (§2.4). The ids are
+  // published collection may only reference public recipes (§2.4). The ids are
   // the ones still blocking — anything the caller listed in `publishRecipeIds`
   // has already been published and is absent from here.
   | { ok: false; reason: "recipes_unpublished"; recipeIds: string[] }
@@ -807,7 +807,7 @@ export const fileRecipesIntoCollection = createServerOnlyFn(
     const inBox = new Set(boxed.map((row) => row.recipe_id));
     if (wanted.some((id) => !inBox.has(id))) throw new Error("That recipe is not in this household's box.");
 
-    // §2.4 preflight: a published collection may not point at a private recipe.
+    // §2.4 preflight: a published collection may only point at public recipes.
     if (collection.published_by_did) {
       const unpublished = await unpublishedRecipeIds(db, wanted);
       const consented = new Set(input.publishRecipeIds ?? []);
