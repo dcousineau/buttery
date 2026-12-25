@@ -7,7 +7,7 @@
 //
 // Re-runnable: every run makes its own household and recipes, and deletes them at
 // the end. As with e2e-households.mjs, its group stays behind on the local host.
-import { APP, CHEF, PDS, SOUS, act, askHost, check, db, householdNamed, one, run, shot, signIn, spaceOf, xrpc } from "./e2e-household-lib.mjs";
+import { APP, CHEF, PDS, SOUS, act, check, db, householdNamed, invite, makeHousehold, one, recordsIn, run, shot, signIn, title, until, xrpc } from "./e2e-household-lib.mjs";
 
 const SAVED_RECIPE = "recipes.buttery.savedRecipe";
 const RECIPE = "exchange.recipe.recipe";
@@ -26,12 +26,7 @@ let home;
 const asKept = (recipeId) => one("select publish_state, rkey, record_cid, favorite from household_recipe where household_id = $1 and recipe_id = $2", [home.id, recipeId]);
 const recipeNamed = (name) => one("select id, uri, cid, visibility from recipe where name = $1", [name]);
 
-/** The savedRecipe records in the household space, by key, read as `person`. */
-async function inSpace(person) {
-  const { status, body } = await askHost(person, "org.atgrp.internal.listSpaceRecords", { ...spaceOf(home), collection: SAVED_RECIPE });
-  if (status !== 200) throw new Error(`the host refused to list the space: ${JSON.stringify(body)}`);
-  return new Map(body.records.filter((r) => r.collection === SAVED_RECIPE || r.uri?.includes(SAVED_RECIPE)).map((r) => [r.rkey ?? r.uri.split("/").at(-1), r.value ?? r.record]));
-}
+const inSpace = (person) => recordsIn(home, SAVED_RECIPE, person);
 
 /** Check a box row is written, and that both people read the same record from the host. */
 async function checkRecord(label, recipeId, holds) {
@@ -43,37 +38,13 @@ async function checkRecord(label, recipeId, holds) {
   return { row, record, sousReadsIt: souss?.has(row?.rkey) ?? false };
 }
 
-async function until(label, holds) {
-  for (let i = 0; i < 60; i++) {
-    const found = await holds();
-    if (found) return found;
-    await new Promise((resolve) => setTimeout(resolve, 500));
-  }
-  throw new Error(`gave up waiting for ${label}`);
-}
-
 const openRecipe = (page, id) => page.goto(`${APP}/household/recipes/${id}`, { waitUntil: "networkidle" });
-const title = (page, name) => page.getByRole("heading", { level: 1, name });
 const favourite = (page) => page.getByRole("button", { name: /^Favorite/ });
 
 await run(async () => {
   console.log(`\n== chef makes "${NAME}" ==`);
   const chef = await signIn(CHEF);
-  if (chef.url().endsWith("/onboarding")) {
-    await chef.getByRole("button", { name: "Create a household" }).first().click();
-    await chef.getByLabel("Household name").fill(NAME);
-    await chef.locator("form").getByRole("button", { name: "Create a household" }).click();
-    await chef.waitForURL(`${APP}/household`);
-  } else {
-    if (chef.url().endsWith("/households/switch")) {
-      await chef.locator("main button").first().click();
-      await chef.waitForURL(`${APP}/household`);
-    }
-    await chef.goto(`${APP}/households`, { waitUntil: "networkidle" });
-    await chef.getByRole("button", { name: "create another" }).click();
-    await chef.getByLabel("New household name").fill(NAME);
-    await act(chef.getByRole("button", { name: "Create another" }), title(chef, NAME));
-  }
+  await makeHousehold(chef, NAME);
   home = await householdNamed(NAME);
   check("it has a group", home?.state === "active", home);
 
@@ -137,15 +108,8 @@ await run(async () => {
   await checkRecord("noted and favourited", toast.id, (r) => r.note === NOTE && r.favorite === true && r.recipe?.name === BETTER_TOAST);
 
   console.log("\n== sous joins, and sees them ==");
-  await chef.goto(`${APP}/households`, { waitUntil: "networkidle" });
-  await chef.getByRole("radio", { name: /Shareable link/ }).check({ force: true });
-  await chef.getByRole("button", { name: "Create invite" }).click();
-  await chef.getByText("Invite link", { exact: true }).waitFor();
-  const link = await chef.locator("input[readonly]").inputValue();
   const sous = await signIn(SOUS);
-  await sous.goto(link, { waitUntil: "networkidle" });
-  await sous.getByRole("button", { name: "Accept invite" }).click();
-  await sous.waitForURL(`${APP}/household`);
+  await invite(chef, sous);
   await sous.goto(`${APP}/household/recipes`, { waitUntil: "networkidle" });
   check("sous finds both in the box", (await sous.getByText(PIE).count()) > 0 && (await sous.getByText(BETTER_TOAST).count()) > 0);
   await openRecipe(sous, toast.id);

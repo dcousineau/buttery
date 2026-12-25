@@ -2,7 +2,8 @@ import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import type { Kysely } from "kysely";
 import * as z from "zod";
 import type { DB } from "#/db/types";
-import type { CollectionSummary } from "#/lib/api/types";
+import type { CollectionSummary, CollectionSync, HouseholdSync } from "#/lib/api/types";
+import { displayedCollectionState } from "#/lib/recipes/visibility";
 import type { SaveRecipeResult } from "./recipes-write";
 
 /**
@@ -16,11 +17,11 @@ import type { SaveRecipeResult } from "./recipes-write";
  * `household_id` in its `WHERE`, so a leaked or guessed `collectionId` from
  * another household is inert.
  *
- * Role is consulted in exactly three places (§2.8): `publishCollection`,
- * `unpublishCollection` and `deleteCollection` are owner-only, because each one
- * creates or destroys a record on someone's PDS. Creating, editing, reordering,
- * filing, unfiling and retrying a failed sync are open to every live member. A
- * household organizes together.
+ * Role is consulted in exactly three places (§2.8): `publishCollection` and
+ * `unpublishCollection` are owner-only, and so is `deleteCollection` when the
+ * collection is published, because each one creates or destroys a record on
+ * someone's PDS. Everything else is open to every live member. A household
+ * organizes together (spaces plan §4).
  *
  * Server-only imports (`getDb`, kysely `sql`, authz/session) are pulled in with
  * dynamic `import()` inside each handler so this module stays safe to reference
@@ -32,11 +33,20 @@ import type { SaveRecipeResult } from "./recipes-write";
  * without faking a session, and the wrappers stay the only place
  * `active_household_id` is read.
  *
- * **Milestone 5 (§10.5)** added the PDS half: `publishCollection`,
- * `unpublishCollection`, the PDS-first ordering inside `deleteCollection`, the
- * `reputOrMarkStale` re-put plumbing every membership/name/order write now ends
- * with, and `retryCollectionSync`. The rule that shapes all of it: **the local
- * database is the source of truth and the record is a projection of it**, so a
+ * A collection can stand for two records, and they are kept apart:
+ *
+ * - The household's own, `recipes.buttery.collection`, in the household space.
+ *   Every collection has one if its household has a group. `space_cid`,
+ *   `space_revision` and `publish_state` are about it, and
+ *   `household/collection-sync.ts` says what it holds.
+ * - A public copy, `exchange.recipe.collection`, on one member's PDS, if an owner
+ *   chose to publish it. The other publish columns are about that one.
+ *
+ * Every edit runs in one transaction that locks the collection's row
+ * ({@link openCollection}) and marks it changed ({@link touchCollections}), then,
+ * after the commit, writes both records ({@link syncCollection}).
+ *
+ * The rule for the public copy: the database is ahead of it, so a
  * PDS failure after a local write is an annotation (`record_stale`), never a
  * rollback and never an exception — while a PDS failure *before* a destructive
  * local write (unpublish, delete) aborts, so a live record can never be
@@ -62,10 +72,8 @@ export type { CollectionSummary };
  * add" against exactly those rows (§5, §7).
  */
 export type AddRecipesToCollectionResult =
-  // `stale` is the re-put's verdict, not the filing's: the entries ARE saved.
-  // True means the published copy on the publisher's PDS is behind, which the
-  // caller shows as "Saved — couldn't update @handle's published copy yet".
-  | { ok: true; added: string[]; stale: boolean }
+  // The sync is about the two records, not the filing: the entries ARE saved.
+  | ({ ok: true; added: string[] } & CollectionSync)
   // The collection is published and at least one of these recipes is not. A
   // published collection may only reference public recipes (§2.4). The ids are
   // the ones still blocking — anything the caller listed in `publishRecipeIds`
@@ -122,7 +130,7 @@ export type UnpublishCollectionResult = { ok: true; unpublished: boolean } | Col
  * and the local rows go only if it succeeded (§5) — so a failure here means
  * nothing was deleted at all, anywhere.
  */
-export type DeleteCollectionResult = { ok: true; deleted: boolean } | CollectionPdsFailure;
+export type DeleteCollectionResult = { ok: true; deleted: boolean; household: HouseholdSync } | CollectionPdsFailure;
 
 /**
  * Publish one already-saved recipe, as `addRecipesToCollection`'s "Publish
@@ -211,7 +219,7 @@ const RECIPE_LIMIT = 200;
 // --- helpers -------------------------------------------------------------
 
 /** The columns every `CollectionSummary` is built from. */
-const COLLECTION_COLUMNS = ["id", "name", "description", "position", "created_by_did", "published_by_did", "published_at", "record_stale", "uri"] as const;
+const COLLECTION_COLUMNS = ["id", "name", "description", "position", "created_by_did", "published_by_did", "published_at", "record_stale", "uri", "publish_state"] as const;
 
 interface CollectionRow {
   id: string;
@@ -223,6 +231,7 @@ interface CollectionRow {
   published_at: Date | string | null;
   record_stale: boolean;
   uri: string | null;
+  publish_state: string;
 }
 
 /** One row plus its ordered membership and the publisher's handle, as the wire sees it. */
@@ -239,6 +248,7 @@ function toSummary(row: CollectionRow, recipeIds: string[], publishedByHandle: s
     publishedAt: row.published_at ? new Date(row.published_at).toISOString() : null,
     recordStale: row.record_stale,
     uri: row.uri,
+    ...displayedCollectionState({ uri: row.uri, publishState: row.publish_state }),
   };
 }
 
@@ -348,10 +358,82 @@ async function pdsFailure(db: Kysely<DB>, err: unknown, publisherDid: string): P
 // the same moment; the dense rewrite is what repairs any gap an interrupted
 // earlier write left behind.
 
-/** Lock every collection in a household, returning ids in canonical read order. */
+/**
+ * Lock every collection in a household, returning ids in canonical read order.
+ *
+ * Locked by id and sorted afterwards. Everything that locks several collections
+ * does it in that order, so two of them queue up instead of deadlocking.
+ */
 async function lockCollections(trx: Kysely<DB>, householdId: string): Promise<string[]> {
-  const rows = await trx.selectFrom("recipe_collection").select("id").where("household_id", "=", householdId).orderBy("position").orderBy("created_at").forUpdate().execute();
-  return rows.map((row) => row.id);
+  const rows = await trx.selectFrom("recipe_collection").select(["id", "position", "created_at"]).where("household_id", "=", householdId).orderBy("id").forUpdate().execute();
+  return rows.sort((a, b) => a.position - b.position || a.created_at.getTime() - b.created_at.getTime()).map((row) => row.id);
+}
+
+/**
+ * Begin an edit to one collection: lock its row, so that edits by two members take
+ * turns and the second builds on the first. Undefined when it is not this
+ * household's, or gone.
+ *
+ * The collection's record refers to recipes by their own records' keys, so any
+ * recipe without a key (a draft from before the household had an account) is
+ * saved to the household first. `joining` names recipes about to be filed.
+ *
+ * Box rows are locked before the collection, here and in `unboxRecipe`.
+ */
+async function openCollection(trx: Kysely<DB>, householdId: string, id: string, joining: string[] = []): Promise<CollectionRow | undefined> {
+  const { markBoxStale } = await import("./household/box-sync");
+  const boxed = await trx
+    .selectFrom("household_recipe as hr")
+    .select(["hr.recipe_id", "hr.rkey"])
+    .where("hr.household_id", "=", householdId)
+    .where((eb) =>
+      eb.or([
+        ...(joining.length > 0 ? [eb("hr.recipe_id", "in", joining)] : []),
+        eb.and([
+          eb("hr.rkey", "is", null),
+          eb("hr.recipe_id", "in", eb.selectFrom("recipe_collection_entry as e").select("e.recipe_id").where("e.collection_id", "=", id).where("e.household_id", "=", householdId)),
+        ]),
+      ]),
+    )
+    .orderBy("hr.recipe_id")
+    .forUpdate()
+    .execute();
+  const row = await trx.selectFrom("recipe_collection").select(COLLECTION_COLUMNS).where("id", "=", id).where("household_id", "=", householdId).forUpdate().executeTakeFirst();
+  if (!row) return undefined;
+  await markBoxStale(
+    trx,
+    boxed.filter((recipe) => recipe.rkey === null).map((recipe) => recipe.recipe_id),
+    householdId,
+  );
+  return row;
+}
+
+/** Note, in the transaction that makes it, a change to what these collections' records say. */
+async function touchCollections(trx: Kysely<DB>, ids: string[]): Promise<void> {
+  if (ids.length === 0) return;
+  const { sql } = await import("kysely");
+  const { markCollectionsStale } = await import("./household/collection-sync");
+  // The clock, not `now()`, which is when the transaction began: one that waited
+  // for the row would otherwise date its change before the one it waited for.
+  await trx
+    .updateTable("recipe_collection")
+    .set({ updated_at: sql`clock_timestamp()` })
+    .where("id", "in", ids)
+    .execute();
+  await markCollectionsStale(trx, ids);
+}
+
+/** What an edit that turned out to change nothing answers. */
+const NOTHING_OWED: CollectionSync = { stale: false, household: "none" };
+
+/**
+ * Bring both of a collection's records up to date. **Called AFTER COMMIT.** Never
+ * throws: the change is saved, and each half reports how far it got.
+ */
+async function syncCollection(db: Kysely<DB>, householdId: string, id: string, recipeIds: string[] = []): Promise<CollectionSync> {
+  const { pushChanges } = await import("./household/box-sync");
+  const [{ stale }, household] = await Promise.all([reputOrMarkStale(db, id), pushChanges(householdId, { recipeIds, collectionIds: [id] })]);
+  return { stale, household };
 }
 
 /**
@@ -540,6 +622,7 @@ export async function readCollections(db: Kysely<DB>, did: string, householdId: 
       "rc.published_at as published_at",
       "rc.record_stale as record_stale",
       "rc.uri as uri",
+      "rc.publish_state as publish_state",
     ])
     // `created_at` breaks the tie the way every other dense-position read does:
     // `position` carries no unique constraint, so two rows can briefly share one
@@ -583,7 +666,7 @@ export async function readCollections(db: Kysely<DB>, did: string, householdId: 
  */
 export const createCollection = createServerFn({ method: "POST" })
   .validator((data: unknown) => z.object({ name: collectionName, description: collectionDescription.optional() }).parse(data))
-  .handler(async ({ data }): Promise<CollectionSummary> => {
+  .handler(async ({ data }): Promise<{ collection: CollectionSummary; household: HouseholdSync }> => {
     const { getDb } = await import("#/lib/db");
     const { assertMember } = await import("./authz");
     const { activeContext } = await import("./recipe-context");
@@ -594,15 +677,21 @@ export const createCollection = createServerFn({ method: "POST" })
 
 /** The body of `createCollection`. See `readCollections` for the contract. */
 export const insertCollection = createServerOnlyFn(
-  async (db: Kysely<DB>, did: string, householdId: string, input: { name: string; description?: string | null }): Promise<CollectionSummary> => {
+  async (
+    db: Kysely<DB>,
+    did: string,
+    householdId: string,
+    input: { name: string; description?: string | null },
+  ): Promise<{ collection: CollectionSummary; household: HouseholdSync }> => {
     const { ulid } = await import("./household/ids");
+    const { pushChanges } = await import("./household/box-sync");
     const id = ulid();
 
-    return db.transaction().execute(async (trx) => {
+    await db.transaction().execute(async (trx) => {
       // The lock is what stops two members creating a collection at the same
       // moment from claiming the same tail position.
       const existing = await lockCollections(trx, householdId);
-      const row = await trx
+      await trx
         .insertInto("recipe_collection")
         .values({
           id,
@@ -612,13 +701,17 @@ export const insertCollection = createServerOnlyFn(
           position: existing.length,
           created_by_did: did,
         })
-        .returning(COLLECTION_COLUMNS)
-        .executeTakeFirstOrThrow();
+        .execute();
       // The append is already dense; the rewrite also repairs any gap an
       // interrupted earlier write left behind in this household.
       await renumberCollections(trx, householdId, existing.concat([id]));
-      return toSummary(row, [], null);
+      await touchCollections(trx, [id]);
     });
+    const household = await pushChanges(householdId, { collectionIds: [id] });
+    // Read back for the state the write left it in.
+    const row = await db.selectFrom("recipe_collection").select(COLLECTION_COLUMNS).where("id", "=", id).executeTakeFirst();
+    if (!row) throw new Error("That collection no longer exists.");
+    return { collection: toSummary(row, [], null), household };
   },
 );
 
@@ -630,7 +723,7 @@ export const insertCollection = createServerOnlyFn(
  */
 export const updateCollection = createServerFn({ method: "POST" })
   .validator((data: unknown) => z.object({ collectionId, name: collectionName.optional(), description: collectionDescription.nullable().optional() }).parse(data))
-  .handler(async ({ data }): Promise<{ updated: boolean; stale: boolean }> => {
+  .handler(async ({ data }): Promise<{ updated: boolean } & CollectionSync> => {
     const { getDb } = await import("#/lib/db");
     const { assertMember } = await import("./authz");
     const { activeContext } = await import("./recipe-context");
@@ -644,28 +737,21 @@ export async function patchCollection(
   db: Kysely<DB>,
   householdId: string,
   input: { collectionId: string; name?: string; description?: string | null },
-): Promise<{ updated: boolean; stale: boolean }> {
-  const { sql } = await import("kysely");
-
+): Promise<{ updated: boolean } & CollectionSync> {
   const patch: { name?: string; description?: string | null } = {};
   if (input.name !== undefined) patch.name = input.name;
   if (input.description !== undefined) patch.description = input.description;
   // "Change nothing" is a successful no-op, not an empty UPDATE statement.
-  if (Object.keys(patch).length === 0) return { updated: false, stale: false };
+  if (Object.keys(patch).length === 0) return { updated: false, ...NOTHING_OWED };
 
-  const updated = await db
-    .updateTable("recipe_collection")
-    .set({ ...patch, updated_at: sql`now()` })
-    .where("id", "=", input.collectionId)
-    .where("household_id", "=", householdId)
-    .returning("id")
-    .executeTakeFirst();
-
-  // Name and description are both published fields, so the record follows the
-  // row — after the UPDATE has committed, and never at the cost of failing it.
-  if (!updated) return { updated: false, stale: false };
-  const { stale } = await reputOrMarkStale(db, input.collectionId);
-  return { updated: true, stale };
+  const updated = await db.transaction().execute(async (trx) => {
+    if (!(await openCollection(trx, householdId, input.collectionId))) return false;
+    await trx.updateTable("recipe_collection").set(patch).where("id", "=", input.collectionId).execute();
+    await touchCollections(trx, [input.collectionId]);
+    return true;
+  });
+  if (!updated) return { updated: false, ...NOTHING_OWED };
+  return { updated: true, ...(await syncCollection(db, householdId, input.collectionId)) };
 }
 
 // --- §5 reorderCollections -----------------------------------------------
@@ -704,7 +790,7 @@ export async function orderCollections(db: Kysely<DB>, householdId: string, inpu
  */
 export const reorderCollectionRecipes = createServerFn({ method: "POST" })
   .validator((data: unknown) => z.object({ collectionId, orderedRecipeIds: z.array(recipeId).max(RECIPE_LIMIT) }).parse(data))
-  .handler(async ({ data }): Promise<{ reordered: boolean; stale: boolean }> => {
+  .handler(async ({ data }): Promise<{ reordered: boolean } & CollectionSync> => {
     const { getDb } = await import("#/lib/db");
     const { assertMember } = await import("./authz");
     const { activeContext } = await import("./recipe-context");
@@ -718,32 +804,21 @@ export async function orderCollectionRecipes(
   db: Kysely<DB>,
   householdId: string,
   input: { collectionId: string; orderedRecipeIds: string[] },
-): Promise<{ reordered: boolean; stale: boolean }> {
-  const { sql } = await import("kysely");
-
+): Promise<{ reordered: boolean } & CollectionSync> {
   const reordered = await db.transaction().execute(async (trx) => {
-    // The household scope is re-asserted before anything is locked, so an id
-    // from another household never even takes a lock.
-    const collection = await readCollectionRow(trx, householdId, input.collectionId);
-    if (!collection) return false;
+    if (!(await openCollection(trx, householdId, input.collectionId))) return false;
 
     const present = await lockEntries(trx, input.collectionId);
     if (present.length === 0) return false;
     await renumberEntries(trx, input.collectionId, reconcileOrder(present, input.orderedRecipeIds));
-    await trx
-      .updateTable("recipe_collection")
-      .set({ updated_at: sql`now()` })
-      .where("id", "=", input.collectionId)
-      .where("household_id", "=", householdId)
-      .execute();
+    await touchCollections(trx, [input.collectionId]);
     return true;
   });
 
   // The entry order IS the published array order (§2.10), so a reorder is a
   // record change like any other.
-  if (!reordered) return { reordered: false, stale: false };
-  const { stale } = await reputOrMarkStale(db, input.collectionId);
-  return { reordered: true, stale };
+  if (!reordered) return { reordered: false, ...NOTHING_OWED };
+  return { reordered: true, ...(await syncCollection(db, householdId, input.collectionId)) };
 }
 
 // --- §5 addRecipesToCollection -------------------------------------------
@@ -794,8 +869,6 @@ export const fileRecipesIntoCollection = createServerOnlyFn(
     input: { collectionId: string; recipeIds: string[]; publishRecipeIds?: string[] },
     publishRecipe: RecipePublisher = publishRecipeThroughApp,
   ): Promise<AddRecipesToCollectionResult> => {
-    const { sql } = await import("kysely");
-
     const collection = await readCollectionRow(db, householdId, input.collectionId);
     if (!collection) throw new Error("That collection no longer exists.");
 
@@ -833,6 +906,7 @@ export const fileRecipesIntoCollection = createServerOnlyFn(
     }
 
     const added = await db.transaction().execute(async (trx) => {
+      if (!(await openCollection(trx, householdId, input.collectionId, wanted))) throw new Error("That collection no longer exists.");
       const existing = await lockEntries(trx, input.collectionId);
       const filed = new Set(existing);
       const fresh = wanted.filter((id) => !filed.has(id));
@@ -853,19 +927,12 @@ export const fileRecipesIntoCollection = createServerOnlyFn(
       // The appends are already dense; the rewrite also repairs any gap an
       // interrupted earlier write left behind in this collection.
       await renumberEntries(trx, input.collectionId, existing.concat(fresh));
-      await trx
-        .updateTable("recipe_collection")
-        .set({ updated_at: sql`now()` })
-        .where("id", "=", input.collectionId)
-        .where("household_id", "=", householdId)
-        .execute();
+      await touchCollections(trx, [input.collectionId]);
       return fresh;
     });
 
-    // Membership changed ⇒ the record's `recipes` array has to be rebuilt.
-    if (added.length === 0) return { ok: true, added, stale: false };
-    const { stale } = await reputOrMarkStale(db, input.collectionId);
-    return { ok: true, added, stale };
+    if (added.length === 0) return { ok: true, added, ...NOTHING_OWED };
+    return { ok: true, added, ...(await syncCollection(db, householdId, input.collectionId, added)) };
   },
 );
 
@@ -878,7 +945,7 @@ export const fileRecipesIntoCollection = createServerOnlyFn(
  */
 export const removeRecipeFromCollection = createServerFn({ method: "POST" })
   .validator((data: unknown) => z.object({ collectionId, recipeId }).parse(data))
-  .handler(async ({ data }): Promise<{ removed: boolean; stale: boolean }> => {
+  .handler(async ({ data }): Promise<{ removed: boolean } & CollectionSync> => {
     const { getDb } = await import("#/lib/db");
     const { assertMember } = await import("./authz");
     const { activeContext } = await import("./recipe-context");
@@ -892,12 +959,9 @@ export async function unfileRecipeFromCollection(
   db: Kysely<DB>,
   householdId: string,
   input: { collectionId: string; recipeId: string },
-): Promise<{ removed: boolean; stale: boolean }> {
-  const { sql } = await import("kysely");
-
+): Promise<{ removed: boolean } & CollectionSync> {
   const removed = await db.transaction().execute(async (trx) => {
-    const collection = await readCollectionRow(trx, householdId, input.collectionId);
-    if (!collection) return false;
+    if (!(await openCollection(trx, householdId, input.collectionId))) return false;
 
     const present = await lockEntries(trx, input.collectionId);
     if (!present.includes(input.recipeId)) return false;
@@ -908,26 +972,21 @@ export async function unfileRecipeFromCollection(
       input.collectionId,
       present.filter((id) => id !== input.recipeId),
     );
-    await trx
-      .updateTable("recipe_collection")
-      .set({ updated_at: sql`now()` })
-      .where("id", "=", input.collectionId)
-      .where("household_id", "=", householdId)
-      .execute();
+    await touchCollections(trx, [input.collectionId]);
     return true;
   });
 
-  if (!removed) return { removed: false, stale: false };
-  const { stale } = await reputOrMarkStale(db, input.collectionId);
-  return { removed: true, stale };
+  if (!removed) return { removed: false, ...NOTHING_OWED };
+  return { removed: true, ...(await syncCollection(db, householdId, input.collectionId)) };
 }
 
-// --- §5 deleteCollection (owner) -----------------------------------------
+// --- §5 deleteCollection -------------------------------------------------
 
 /**
- * Delete a collection outright — local rows AND the published record (§2.7).
- * **Owner-only** (§2.8): it destroys shared state for everyone and a record on
- * someone's PDS.
+ * Delete a collection outright — its rows, its record in the household space, and
+ * its published record (§2.7). Any member may, as with everything in the space
+ * (spaces plan §4), unless it is published: then it is **owner-only** (§2.8),
+ * because a record on someone's PDS goes too.
  *
  * Hard delete; the entries cascade. The remaining collections are renumbered so
  * the list stays dense.
@@ -942,14 +1001,20 @@ export const deleteCollection = createServerFn({ method: "POST" })
     const { assertMember } = await import("./authz");
     const { activeContext } = await import("./recipe-context");
     const { did, householdId } = await activeContext();
-    await assertMember(did, householdId, "owner");
-    return removeCollection(getDb(), householdId, data);
+    await assertMember(did, householdId);
+    return removeCollection(getDb(), did, householdId, data);
   });
 
 /** The body of `deleteCollection`. See `readCollections` for the contract. */
-export async function removeCollection(db: Kysely<DB>, householdId: string, input: { collectionId: string }): Promise<DeleteCollectionResult> {
+export async function removeCollection(db: Kysely<DB>, did: string, householdId: string, input: { collectionId: string }): Promise<DeleteCollectionResult> {
+  const { HOUSEHOLD_COLLECTION_NSID } = await import("@buttery/lexicons/household");
+  const { assertMember } = await import("./authz");
+  const { pushChanges } = await import("./household/box-sync");
+  const { oweDelete } = await import("./household/space");
+
   const collection = await readPublishRow(db, householdId, input.collectionId);
-  if (!collection) return { ok: true, deleted: false };
+  if (!collection) return { ok: true, deleted: false, household: "none" };
+  if (collection.published_by_did) await assertMember(did, householdId, "owner");
 
   // A PUBLISHED collection leaves the PDS FIRST, and the local rows go only if
   // that succeeded (§5). The other order would orphan a live record: the rkey
@@ -966,17 +1031,26 @@ export async function removeCollection(db: Kysely<DB>, householdId: string, inpu
     }
   }
 
-  return db.transaction().execute(async (trx): Promise<DeleteCollectionResult> => {
+  const { deleted, owed } = await db.transaction().execute(async (trx) => {
     const present = await lockCollections(trx, householdId);
-    const deleted = await trx.deleteFrom("recipe_collection").where("id", "=", input.collectionId).where("household_id", "=", householdId).returning("id").executeTakeFirst();
-    if (!deleted) return { ok: true, deleted: false };
+    if (!present.includes(input.collectionId)) return { deleted: false, owed: null };
+    const gone = await trx
+      .deleteFrom("recipe_collection")
+      .where("id", "=", input.collectionId)
+      .where("household_id", "=", householdId)
+      // Published since it was read: deleting it now would orphan that record.
+      .where("rkey", "is not distinct from", collection.rkey)
+      .returning("publish_state")
+      .executeTakeFirst();
+    if (!gone) throw new Error("That collection was published just now.");
     await renumberCollections(
       trx,
       householdId,
       present.filter((id) => id !== input.collectionId),
     );
-    return { ok: true, deleted: true };
+    return { deleted: true, owed: gone.publish_state === "draft" ? null : await oweDelete(trx, householdId, HOUSEHOLD_COLLECTION_NSID, input.collectionId) };
   });
+  return { ok: true, deleted, household: await pushChanges(householdId, { gone: owed }) };
 }
 
 // --- §5 publishCollection (owner) ----------------------------------------
@@ -1158,32 +1232,32 @@ export async function retrySync(db: Kysely<DB>, householdId: string, input: { co
  * The composite FK does the unfiling itself — deleting the `household_recipe`
  * row cascades the entries away — but a cascade leaves holes in `position`, and
  * a hole is what makes the published array order disagree with the local one.
- * So `removeRecipeFromHousehold` (`server/household-recipes.ts`) collects the
- * affected collection ids, deletes the box row, and calls this inside the same
- * transaction.
- *
- * `collectionIds` must be sorted by the caller and the entry locks are taken in
- * that order, so two members removing two recipes that share collections queue
- * up instead of deadlocking each other.
+ * So `removeRecipeFromHousehold` (`server/household-recipes.ts`) collects and
+ * locks the affected collections, deletes the box row, and calls this inside the
+ * same transaction. It also notes that each collection's records have changed.
  */
 export async function renumberAfterUnfile(trx: Kysely<DB>, collectionIds: string[]): Promise<void> {
   for (const id of collectionIds) {
     await renumberEntries(trx, id, await lockEntries(trx, id));
   }
+  await touchCollections(trx, collectionIds);
 }
 
 /**
- * The collections a recipe is filed in, sorted — the lock order
- * {@link renumberAfterUnfile} relies on, and the list of records
- * {@link reputEach} re-puts once the box removal commits.
+ * Lock the collections a recipe is filed in, and return their ids in the order
+ * they were locked — the one {@link lockCollections} uses. The caller has already
+ * locked the recipe's box row, so the answer stays true until it commits.
  */
-export async function collectionsHoldingRecipe(db: Kysely<DB>, householdId: string, id: string): Promise<string[]> {
-  const rows = await db
-    .selectFrom("recipe_collection_entry")
-    .select("collection_id")
+export async function lockCollectionsHoldingRecipe(trx: Kysely<DB>, householdId: string, recipeId: string): Promise<string[]> {
+  const rows = await trx
+    .selectFrom("recipe_collection")
+    .select("id")
     .where("household_id", "=", householdId)
-    .where("recipe_id", "=", id)
-    .orderBy("collection_id")
+    .where("id", "in", (eb) =>
+      eb.selectFrom("recipe_collection_entry as e").select("e.collection_id").where("e.household_id", "=", householdId).where("e.recipe_id", "=", recipeId),
+    )
+    .orderBy("id")
+    .forUpdate()
     .execute();
-  return rows.map((row) => row.collection_id);
+  return rows.map((row) => row.id);
 }

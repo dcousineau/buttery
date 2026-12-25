@@ -407,7 +407,7 @@ icon font, no PNG icons, and no SVG sprite sheet in the repo.
 | Source no longer reachable | `unlink` |
 | Pending | `loader-2` (as `Spinner`) |
 
-A recipe is a **draft** ("Draft — only in Buttery"), **household only**
+A recipe or a collection is a **draft** ("Draft — only in Buttery"), **household only**
 ("Household only") or **public** ("Public"). Each state has its own glyph and its
 own words, so colour never carries it alone. The app draws all three with one
 component, `VisibilityBadge` (or `VisibilityGlyph` in a list row); see

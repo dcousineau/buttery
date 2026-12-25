@@ -238,7 +238,8 @@ Established glyph vocabulary — reuse rather than picking new ones: `house`,
 
 ### Draft, household only, public
 
-A recipe is in exactly one of three states, and each has one glyph and one label:
+A recipe or a collection is in exactly one of three states, and each has one glyph
+and one label:
 
 | State     | Glyph       | Label                   | Who can read it                                    |
 | --------- | ----------- | ----------------------- | -------------------------------------------------- |
@@ -255,6 +256,8 @@ household" and `cloud-upload` "Not yet saved to household".
 - `eye-off` is retired as a state glyph. `lock` never carried the meaning, and
   `folder-lock` is the Collections nav icon. `house` is still Home in the nav; in
   a badge or a row it means household only.
+- A collection shows its glyph in the tree and its pill in the edit dialog. Being
+  public is a second copy on one member's PDS: the household keeps its own.
 - `globe-off` is an action, "Unpublish", not a state.
 - The pill is also the way to the next state: a draft offers "Save to household",
   household only offers "Make public". A draft in a household with no account of

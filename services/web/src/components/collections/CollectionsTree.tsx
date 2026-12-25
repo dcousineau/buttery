@@ -86,7 +86,7 @@ export function CollectionsTree({ householdId, onNavigate, className }: { househ
   const { pushToast } = useRecipesView();
   const reorder = useMutation(reorderCollectionsMutation(queryClient, householdId));
   const file = useMutation(addRecipesToCollectionMutation(queryClient, householdId));
-  const { notifyStale } = useStaleToast(householdId);
+  const { notifySync, notifyHousehold } = useStaleToast(householdId);
 
   /**
    * Which collection the edit dialog is on — an **id**, resolved back to the
@@ -129,9 +129,10 @@ export function CollectionsTree({ householdId, onNavigate, className }: { househ
   async function onCreate(name: string) {
     setCreating(true);
     try {
-      const created = await createCollection({ name });
+      const { collection, household } = await createCollection({ name });
       await queryClient.invalidateQueries({ queryKey: keys.household.collections(householdId) });
-      await navigate({ to: "/household/recipes", search: { c: created.id } });
+      await navigate({ to: "/household/recipes", search: { c: collection.id } });
+      notifyHousehold(household);
       onNavigate?.();
     } catch {
       pushToast("That collection didn't save. Try again.");
@@ -173,11 +174,10 @@ export function CollectionsTree({ householdId, onNavigate, className }: { househ
       const result = await file.mutateAsync({ collectionId: collection.id, recipeIds: [recipeId] });
       if (result.ok) {
         pushToast(`Filed in ${collection.name}`);
-        // Filed here, but the publisher's copy of the collection is behind (§5). The
-        // "Publish recipe & add" combo is deliberately not offered on a drop:
+        notifySync(collection, result);
+        // The "Publish recipe & add" combo is deliberately not offered on a drop:
         // making a recipe public is a decision, and a drag is not the gesture to
         // take it with — the picker and the sheets ask properly.
-        if (result.stale) notifyStale(collection);
       } else if (result.reason === "recipes_unpublished") {
         pushToast(`${collection.name} is published, so it can only hold public recipes.`);
       } else {

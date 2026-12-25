@@ -107,7 +107,7 @@ export function RecipeLedger({
   const { householdId } = useRouteContext({ from: "/household/recipes" });
   const queryClient = useQueryClient();
   const online = useIsOnline();
-  const { notifyStale } = useStaleToast(householdId);
+  const { notifySync } = useStaleToast(householdId);
   const reorder = useMutation({
     ...reorderCollectionRecipesMutation(queryClient, householdId),
     // The order IS the published array order (§2.6), so a reorder re-puts — and
@@ -116,7 +116,7 @@ export function RecipeLedger({
     // navigation away from the scope that made it (query-core drops per-call
     // callbacks once the observer has no listeners).
     onSuccess: (result) => {
-      if (result.stale && collection) notifyStale(collection);
+      if (collection) notifySync(collection, result);
     },
   });
 

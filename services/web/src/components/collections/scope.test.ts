@@ -46,6 +46,8 @@ function collection(id: string, recipeIds: string[]): CollectionSummary {
     publishedByHandle: null,
     publishedAt: null,
     recordStale: false,
+    visibility: "household",
+    pending: false,
     uri: null,
   };
 }

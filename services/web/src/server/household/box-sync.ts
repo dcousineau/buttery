@@ -6,18 +6,20 @@ import { getDb } from "#/lib/db";
 import type { HouseholdSync } from "#/lib/api/types";
 import { getBlob, headBlob } from "#/lib/blob-storage";
 import { readRecipeContent } from "../recipe-content";
+import { collectionRecords } from "./collection-sync";
 import { HouseholdNeedsReauthError } from "./errors";
 import { type GroupRef, loadHouseholdGroup } from "./group";
 import { MAX_RECORD_IMAGE_BYTES, buildSavedRecipe } from "./saved-recipe";
-import { type BlobJson, type OwedDelete, listOwedDeletes, oweDelete, putHouseholdRecord, settleDelete, stopsTheRest, uploadHouseholdImage } from "./space";
+import { type BlobJson, type OwedDelete, type OwedRecords, listOwedDeletes, oweDelete, putHouseholdRecord, settleDelete, stopsTheRest, uploadHouseholdImage } from "./space";
 
 /**
- * Keeping the household space in step with the recipe box. Every change to the box
- * has the same three steps (spaces plan §6.2):
+ * Keeping the household space in step with the recipe box and its collections.
+ * Every change to either has the same three steps (spaces plan §6.2):
  *
- * 1. Change Postgres and, in the same transaction, call {@link markBoxStale}. The
- *    `stale` row is the durable note that a write is owed.
- * 2. Once that has committed, {@link pushRecipes}: build each record from its row
+ * 1. Change Postgres and, in the same transaction, call {@link markBoxStale} or
+ *    `markCollectionsStale` (`collection-sync.ts`). The `stale` row is the durable
+ *    note that a write is owed.
+ * 2. Once that has committed, {@link pushChanges}: build each record from its row
  *    and write it as the household's group.
  * 3. Mark the row `synced`, unless it changed again in the meantime.
  *
@@ -28,8 +30,8 @@ import { type BlobJson, type OwedDelete, listOwedDeletes, oweDelete, putHousehol
  * `space_revision`: each change bumps it, and a write whose revision has moved on
  * did not carry the latest content, so it is made again.
  *
- * A household with no group owes nothing: `markBoxStale` leaves its rows as drafts
- * and the rest does nothing. AUTHORIZATION IS THE CALLER'S.
+ * A household with no group owes nothing: step 1 leaves its rows as drafts and the
+ * rest does nothing. AUTHORIZATION IS THE CALLER'S.
  */
 
 /** How long a request waits for the host before answering "pending". */
@@ -60,21 +62,32 @@ export async function markBoxStale(db: Kysely<DB>, recipeIds: readonly string[],
     .execute();
 }
 
-/**
- * Write these recipes' records now, waiting only so long for the host. Never
- * throws: whatever the outcome, the change is saved. Also starts catching up on
- * anything else the household owes.
- */
-export async function pushRecipes(householdId: string, recipeIds: readonly string[]): Promise<HouseholdSync> {
-  return push(householdId, (group) => writeEach(recipeIds, (recipeId) => writeRecipe(group, recipeId)));
+/** What one change owes the space. */
+interface Changes {
+  recipeIds?: readonly string[];
+  collectionIds?: readonly string[];
+  /** A record that has to go. Null when there was none. */
+  gone?: OwedDelete | null;
 }
 
-/** {@link pushRecipes} for one record that has to go. Null when there was none. */
-export async function pushDelete(householdId: string, owed: OwedDelete | null): Promise<HouseholdSync> {
+/**
+ * Write what a change owes now, waiting only so long for the host. Never throws:
+ * whatever the outcome, the change is saved. Also starts catching up on anything
+ * else the household owes.
+ */
+export async function pushChanges(householdId: string, { recipeIds = [], collectionIds = [], gone }: Changes): Promise<HouseholdSync> {
+  // In this order, so that no collection refers to a recipe that is not there.
   return push(householdId, async (group) => {
-    if (owed) await settleDelete(group, owed);
-    return true;
+    const recipesLanded = await writeEach(recipeIds, (id) => writeRecord(group, recipeRecords, id));
+    const collectionsLanded = await writeEach(collectionIds, (id) => writeRecord(group, collectionRecords, id));
+    if (gone) await settleDelete(group, gone);
+    return recipesLanded && collectionsLanded;
   });
+}
+
+/** {@link pushChanges} for a change to recipes alone. */
+export async function pushRecipes(householdId: string, recipeIds: readonly string[]): Promise<HouseholdSync> {
+  return pushChanges(householdId, { recipeIds });
 }
 
 async function push(householdId: string, write: (group: GroupRef) => Promise<boolean>): Promise<HouseholdSync> {
@@ -131,18 +144,11 @@ async function catchUp(householdId: string): Promise<void> {
   const group = await loadHouseholdGroup(householdId);
   if (!group) return;
 
-  const rows = await getDb()
-    .selectFrom("household_recipe")
-    .select(["recipe_id", "space_revision"])
-    .where("household_id", "=", householdId)
-    .where("publish_state", "=", "stale")
-    .orderBy("added_at")
-    .execute();
-  const owed = rows.filter((row) => refused.get(rowKey(householdId, row.recipe_id)) !== row.space_revision).slice(0, FLUSH_LIMIT);
-  await writeEach(
-    owed.map((row) => row.recipe_id),
-    (recipeId) => writeRecipe(group, recipeId),
-  );
+  // The same order as `pushChanges`, for the same reason.
+  for (const kind of [recipeRecords, collectionRecords]) {
+    const owed = (await kind.list(householdId)).filter((row) => refused.get(recordKey(householdId, kind, row.id)) !== row.revision);
+    await writeEach(owed.slice(0, FLUSH_LIMIT), (row) => writeRecord(group, kind, row.id));
+  }
   await writeEach(await listOwedDeletes(householdId, FLUSH_LIMIT), async (gone) => {
     await settleDelete(group, gone);
     return true;
@@ -174,19 +180,19 @@ async function writeEach<T>(items: readonly T[], write: (item: T) => Promise<boo
   return allWritten;
 }
 
-const rowKey = (householdId: string, recipeId: string) => `${householdId} ${recipeId}`;
+const recordKey = (householdId: string, kind: OwedRecords, id: string) => `${householdId} ${kind.nsid} ${id}`;
 const writing = new Map<string, Promise<boolean>>();
 
 /**
- * Bring one recipe's record up to date. False when it still owes a write. Two calls
- * for the same recipe take turns, so the second usually finds nothing left to do.
+ * Bring one row's record up to date. False when it still owes a write. Two calls
+ * for the same record take turns, so the second usually finds nothing left to do.
  */
-async function writeRecipe(group: GroupRef, recipeId: string): Promise<boolean> {
-  const key = rowKey(group.householdId, recipeId);
+async function writeRecord(group: GroupRef, kind: OwedRecords, id: string): Promise<boolean> {
+  const key = recordKey(group.householdId, kind, id);
   const before = writing.get(key);
   const mine = (async () => {
     await before?.catch(() => {});
-    return writeUntilCurrent(group, recipeId);
+    return writeUntilCurrent(group, kind, id);
   })();
   writing.set(key, mine);
   try {
@@ -196,71 +202,97 @@ async function writeRecipe(group: GroupRef, recipeId: string): Promise<boolean> 
   }
 }
 
-async function writeUntilCurrent(group: GroupRef, recipeId: string): Promise<boolean> {
+async function writeUntilCurrent(group: GroupRef, kind: OwedRecords, id: string): Promise<boolean> {
   const { householdId } = group;
+  const key = recordKey(householdId, kind, id);
   for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
-    const row = await readOwed(householdId, recipeId);
-    if (!row) return true;
-
-    // Read after the row: content newer than its revision is only written twice.
-    const content = await readRecipeContent(getDb(), recipeId);
-    if (!content) return true;
-    const source = content.uri && content.cid ? { uri: content.uri, cid: content.cid } : null;
-    const photo = source ? null : await spacePhoto(group, recipeId, row.space_image as SpaceImage | null);
-    const built = buildSavedRecipe(
-      {
-        source,
-        recipe: content.record,
-        image: photo && { blob: photo.stored.blob, alt: photo.alt },
-        overrides: row.overrides,
-        note: row.note,
-        favorite: row.favorite,
-        addedBy: row.added_by_did,
-        addedAt: row.added_at,
-      },
-      new Date(),
-    );
-    if (built.status === "invalid") {
-      refused.set(rowKey(householdId, recipeId), row.space_revision);
-      console.error(`[household] recipe ${recipeId} cannot be written to the space of ${householdId}:`, built.issues);
+    const owed = await kind.prepare(group, id);
+    if (!owed) return true;
+    if (owed.built.status === "invalid") {
+      refused.set(key, owed.revision);
+      console.error(`[household] ${kind.nsid} ${id} cannot be written to the space of ${householdId}:`, owed.built.issues);
       return false;
     }
 
     let cid: string;
     try {
-      ({ cid } = await putHouseholdRecord(group, SAVED_RECIPE_NSID, row.rkey, built.record));
+      ({ cid } = await putHouseholdRecord(group, kind.nsid, owed.rkey, owed.built.record));
     } catch (err) {
-      if (!stopsTheRest(err)) refused.set(rowKey(householdId, recipeId), row.space_revision);
+      if (!stopsTheRest(err)) refused.set(key, owed.revision);
       throw err;
     }
-
-    const settled = await getDb()
-      .updateTable("household_recipe")
-      .set({ publish_state: "synced", record_cid: cid, space_image: photo && JSON.stringify(photo.stored) })
-      .where("household_id", "=", householdId)
-      .where("rkey", "=", row.rkey)
-      .where("space_revision", "=", row.space_revision)
-      .executeTakeFirst();
-    if (settled.numUpdatedRows > 0n) {
-      refused.delete(rowKey(householdId, recipeId));
+    if (await owed.settle(cid)) {
+      refused.delete(key);
       return true;
     }
 
     // The row moved on during the call, and this write may have landed on top of
     // the newer one. Owe the write again; or, if the row went, owe the delete.
-    const reowed = await getDb()
-      .updateTable("household_recipe")
-      .set({ publish_state: "stale", space_revision: sql`space_revision + 1` })
-      .where("household_id", "=", householdId)
-      .where("rkey", "=", row.rkey)
-      .executeTakeFirst();
-    if (reowed.numUpdatedRows === 0n) {
-      await settleDelete(group, await oweDelete(getDb(), householdId, SAVED_RECIPE_NSID, row.rkey));
+    if (!(await owed.oweAgain())) {
+      await settleDelete(group, await oweDelete(getDb(), householdId, kind.nsid, owed.rkey));
       return true;
     }
   }
   return false;
 }
+
+const recipeRecords: OwedRecords = {
+  nsid: SAVED_RECIPE_NSID,
+
+  async list(householdId) {
+    return getDb()
+      .selectFrom("household_recipe")
+      .select(["recipe_id as id", "space_revision as revision"])
+      .where("household_id", "=", householdId)
+      .where("publish_state", "=", "stale")
+      .orderBy("added_at")
+      .execute();
+  },
+
+  async prepare(group, recipeId) {
+    const { householdId } = group;
+    const row = await readOwed(householdId, recipeId);
+    if (!row) return null;
+
+    // Read after the row: content newer than its revision is only written twice.
+    const content = await readRecipeContent(getDb(), recipeId);
+    if (!content) return null;
+    const source = content.uri && content.cid ? { uri: content.uri, cid: content.cid } : null;
+    const photo = source ? null : await spacePhoto(group, recipeId, row.space_image as SpaceImage | null);
+
+    const thisRow = () => getDb().updateTable("household_recipe").where("household_id", "=", householdId).where("rkey", "=", row.rkey);
+    return {
+      rkey: row.rkey,
+      revision: row.space_revision,
+      built: buildSavedRecipe(
+        {
+          source,
+          recipe: content.record,
+          image: photo && { blob: photo.stored.blob, alt: photo.alt },
+          overrides: row.overrides,
+          note: row.note,
+          favorite: row.favorite,
+          addedBy: row.added_by_did,
+          addedAt: row.added_at,
+        },
+        new Date(),
+      ),
+      settle: async (cid) => {
+        const settled = await thisRow()
+          .set({ publish_state: "synced", record_cid: cid, space_image: photo && JSON.stringify(photo.stored) })
+          .where("space_revision", "=", row.space_revision)
+          .executeTakeFirst();
+        return settled.numUpdatedRows > 0n;
+      },
+      oweAgain: async () => {
+        const reowed = await thisRow()
+          .set({ publish_state: "stale", space_revision: sql`space_revision + 1` })
+          .executeTakeFirst();
+        return reowed.numUpdatedRows > 0n;
+      },
+    };
+  },
+};
 
 /** The box row and its note, if it owes a write. */
 async function readOwed(householdId: string, recipeId: string) {

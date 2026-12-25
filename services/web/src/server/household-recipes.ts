@@ -516,9 +516,9 @@ export async function unboxRecipe(
   recipeId: string,
 ): Promise<{ unfiledFrom: string[]; staleCollectionIds: string[]; household: HouseholdSync }> {
   const { SAVED_RECIPE_NSID } = await import("@buttery/lexicons/household");
-  const { pushDelete } = await import("./household/box-sync");
+  const { pushChanges } = await import("./household/box-sync");
   const { oweDelete } = await import("./household/space");
-  const { collectionsHoldingRecipe, renumberAfterUnfile, reputEach } = await import("./collections");
+  const { lockCollectionsHoldingRecipe, renumberAfterUnfile, reputEach } = await import("./collections");
   const { autoimportPinnedBy } = await import("./household/autoimport");
   const { AutoimportProtectedError } = await import("./household/errors");
 
@@ -531,18 +531,21 @@ export async function unboxRecipe(
       throw new AutoimportProtectedError();
     }
 
-    // Read (and therefore lock the read set of) the affected collections BEFORE
-    // the delete, because the cascade is about to take those rows away.
-    const affected = await collectionsHoldingRecipe(trx, householdId, recipeId);
+    // The box row is locked first, as in every edit to a collection
+    // (`openCollection`), so nobody can file this recipe from here on. Then the
+    // affected collections are found BEFORE the delete, because the cascade is
+    // about to take their entries away.
+    await trx.selectFrom("household_recipe").select("recipe_id").where("household_id", "=", householdId).where("recipe_id", "=", recipeId).forUpdate().execute();
+    const affected = await lockCollectionsHoldingRecipe(trx, householdId, recipeId);
     const gone = await trx.deleteFrom("household_recipe").where("household_id", "=", householdId).where("recipe_id", "=", recipeId).returning("rkey").executeTakeFirst();
     await renumberAfterUnfile(trx, affected);
     return { unfiledFrom: affected, owed: gone?.rkey ? await oweDelete(trx, householdId, SAVED_RECIPE_NSID, gone.rkey) : null };
   });
 
-  // AFTER COMMIT (§2.11, §5): every published collection that just lost a ref
-  // gets its record rebuilt. `reputEach` never throws — leaving the box must not
+  // AFTER COMMIT (§2.11, §5): every collection that just lost a recipe gets its
+  // record in the space rebuilt, and its public one too if it has one. `reputEach` never throws — leaving the box must not
   // fail because someone's PDS is unreachable — so a failure only annotates.
-  const [staleCollectionIds, household] = await Promise.all([reputEach(db, unfiledFrom), pushDelete(householdId, owed)]);
+  const [staleCollectionIds, household] = await Promise.all([reputEach(db, unfiledFrom), pushChanges(householdId, { collectionIds: unfiledFrom, gone: owed })]);
   return { unfiledFrom, staleCollectionIds, household };
 }
 

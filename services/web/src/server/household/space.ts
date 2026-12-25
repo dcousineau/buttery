@@ -1,4 +1,5 @@
 import type { Kysely } from "kysely";
+import type { RecordIssue } from "@buttery/lexicons/validate";
 import type { DB } from "#/db/types";
 import { getDb } from "#/lib/db";
 import { GroupHostError } from "#/lib/atproto/group-host-errors";
@@ -11,9 +12,32 @@ import { ulid } from "./ids";
  * Records in a household's space: writing them, and the deletes owed to it.
  *
  * Knows nothing about recipes or collections. What a record says, and which rows
- * owe one, belongs to the module that owns those rows (`box-sync.ts` for the
- * recipe box). AUTHORIZATION IS THE CALLER'S, as in `group.ts`.
+ * owe one, belongs to the module that owns those rows, which describes them as
+ * {@link OwedRecords}; `box-sync.ts` writes what they owe. AUTHORIZATION IS THE CALLER'S, as in `group.ts`.
  */
+
+/** A record as JSON, ready to send, or why the lexicon refuses it. */
+export type RecordBuild = { status: "ok"; record: Record<string, unknown> } | { status: "invalid"; issues: RecordIssue[] };
+
+/** One record a row owes the space, as built from that row at `revision`. */
+export interface OwedRecord {
+  rkey: string;
+  revision: number;
+  built: RecordBuild;
+  /** Mark the row `synced`. False, changing nothing, if it is no longer at `revision`. */
+  settle: (cid: string) => Promise<boolean>;
+  /** Mark the row `stale` at a new revision. False if the row has gone. */
+  oweAgain: () => Promise<boolean>;
+}
+
+/** A kind of row that stands for a record in the household space. */
+export interface OwedRecords {
+  nsid: string;
+  /** The rows owing a write, longest-waiting first. */
+  list: (householdId: string) => Promise<{ id: string; revision: number }[]>;
+  /** What this row owes now, or null for nothing. */
+  prepare: (group: GroupRef, id: string) => Promise<OwedRecord | null>;
+}
 
 /** Create or replace a record. The host has no compare-and-swap: the last write wins. */
 export async function putHouseholdRecord(group: GroupRef, collection: string, rkey: string, record: Record<string, unknown>): Promise<{ cid: string }> {

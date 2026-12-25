@@ -75,7 +75,7 @@ export function AddRecipesSheet({
   const queryClient = useQueryClient();
   const online = useIsOnline();
   const file = useMutation(addRecipesToCollectionMutation(queryClient, householdId));
-  const { notifyStale } = useStaleToast(householdId);
+  const { notifySync } = useStaleToast(householdId);
   /** Prefix for the per-row checkbox ids the row labels point at. */
   const rowIdPrefix = useId();
 
@@ -136,9 +136,8 @@ export function AddRecipesSheet({
         else setFailed("Publishing is switched off right now. Nothing was filed.");
         return;
       }
-      // The entries saved; `stale` is the publisher's copy of the collection
-      // being behind, which is a notice with a retry rather than a failed add.
-      if (result.stale) notifyStale(collection);
+      // The entries saved. A record left behind is a notice, not a failed add.
+      notifySync(collection, result);
       close();
     } catch {
       // A thrown error IS rolled back by the mutation's `onError`, so the

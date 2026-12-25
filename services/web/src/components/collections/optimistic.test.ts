@@ -24,6 +24,8 @@ function collection(id: string, overrides: Partial<CollectionSummary> = {}): Col
     publishedByHandle: null,
     publishedAt: null,
     recordStale: false,
+    visibility: "household",
+    pending: false,
     uri: null,
     ...overrides,
   };

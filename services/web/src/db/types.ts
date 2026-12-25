@@ -305,6 +305,7 @@ export interface RecipeCollection {
   rev: string | null;
   rkey: string | null;
   space_cid: string | null;
+  space_revision: Generated<number>;
   updated_at: Generated<Timestamp>;
   uri: string | null;
 }

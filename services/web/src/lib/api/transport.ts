@@ -136,6 +136,7 @@ import {
 
 import type {
   CollectionSummary,
+  CollectionSync,
   CopiedWeek,
   CreatedPlanEntry,
   GlobalRecipeResult,
@@ -234,17 +235,16 @@ export function listCollections(): Promise<CollectionSummary[]> {
   return listCollectionsFn();
 }
 
-export function createCollection(input: { name: string; description?: string }): Promise<CollectionSummary> {
+export function createCollection(input: { name: string; description?: string }): Promise<{ collection: CollectionSummary; household: HouseholdSync }> {
   return createCollectionFn({ data: input });
 }
 
 /**
- * `stale` rides along on every write that can change a published record: the
- * local save succeeded, the copy on the publisher's PDS did not get updated.
- * Surface it as "Saved — couldn't update @handle's published copy yet" with a
- * retry (`retryCollectionSync`); never as a failed save.
+ * A `CollectionSync` rides along on every edit. The save succeeded; the sync says
+ * whether the collection's records have caught up. Surface it with
+ * `useStaleToast`, never as a failed save.
  */
-export function updateCollection(input: { collectionId: string; name?: string; description?: string | null }): Promise<{ updated: boolean; stale: boolean }> {
+export function updateCollection(input: { collectionId: string; name?: string; description?: string | null }): Promise<{ updated: boolean } & CollectionSync> {
   return updateCollectionFn({ data: input });
 }
 
@@ -252,7 +252,7 @@ export function reorderCollections(orderedIds: string[]): Promise<{ reordered: b
   return reorderCollectionsFn({ data: { orderedIds } });
 }
 
-export function reorderCollectionRecipes(input: { collectionId: string; orderedRecipeIds: string[] }): Promise<{ reordered: boolean; stale: boolean }> {
+export function reorderCollectionRecipes(input: { collectionId: string; orderedRecipeIds: string[] }): Promise<{ reordered: boolean } & CollectionSync> {
   return reorderCollectionRecipesFn({ data: input });
 }
 
@@ -266,11 +266,11 @@ export function addRecipesToCollection(input: { collectionId: string; recipeIds:
   return addRecipesToCollectionFn({ data: input });
 }
 
-export function removeRecipeFromCollection(input: { collectionId: string; recipeId: string }): Promise<{ removed: boolean; stale: boolean }> {
+export function removeRecipeFromCollection(input: { collectionId: string; recipeId: string }): Promise<{ removed: boolean } & CollectionSync> {
   return removeRecipeFromCollectionFn({ data: input });
 }
 
-/** Owner-only. Deletes the PDS record first; a refusal means nothing was deleted. */
+/** Owner-only once published. Deletes the PDS record first; a refusal means nothing was deleted. */
 export function deleteCollection(collectionId: string): Promise<DeleteCollectionResult> {
   return deleteCollectionFn({ data: { collectionId } });
 }

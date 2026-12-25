@@ -371,10 +371,14 @@ export function addRecipesToCollectionMutation(queryClient: QueryClient, househo
      * hold: the recipes it published became public. `keys.household.recipes`
      * is the prefix of `keys.household.recipe(hid, id)`, so one invalidation
      * covers both the box list (the state glyph, the Drafts / Household only / Public smart rows) and
-     * every recipe detail under it — and it only runs when a recipe was actually
-     * published, so an ordinary filing still touches exactly one cache entry.
+     * every recipe detail under it. Filing a draft does the same: it saves the
+     * recipe to the household. An ordinary filing still touches one cache entry.
      */
-    onSuccess: (_data: unknown, vars: Vars) => (vars.publishRecipeIds?.length ? queryClient.invalidateQueries({ queryKey: keys.household.recipes(householdId) }) : undefined),
+    onSuccess: (_data: unknown, vars: Vars) => {
+      const box = queryClient.getQueryData<HouseholdRecipeRow[]>(keys.household.recipes(householdId));
+      const filedDraft = box?.some((row) => row.visibility === "draft" && vars.recipeIds.includes(row.recipeId));
+      return vars.publishRecipeIds?.length || filedDraft ? queryClient.invalidateQueries({ queryKey: keys.household.recipes(householdId) }) : undefined;
+    },
   });
 }
 

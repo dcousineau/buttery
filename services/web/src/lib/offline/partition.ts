@@ -30,7 +30,7 @@ import { clearOfflineFallbacks } from "./session-cache";
  * meaning, type, or units is. When unsure, bump — the cost is one cold refetch
  * per user, and the alternative is a phone rendering last month's shape.
  */
-export const CACHE_SCHEMA_VERSION = 2;
+export const CACHE_SCHEMA_VERSION = 3;
 
 /**
  * Why the partition was thrown away. Reported as `cache_partition_wiped {reason}`.

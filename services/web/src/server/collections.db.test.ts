@@ -235,7 +235,7 @@ async function expectRejects(run: () => Promise<unknown>): Promise<PgError> {
 
 /** Create a collection in HH_A and return its id. */
 async function makeCollection(name: string, did: string = DID_A): Promise<string> {
-  const created = await collections.insertCollection(db!, did, HH_A, { name });
+  const { collection: created } = await collections.insertCollection(db!, did, HH_A, { name });
   return created.id;
 }
 
@@ -415,7 +415,7 @@ describe.skipIf(!db)(db ? "collections DB integration (§9)" : `collections DB i
     });
 
     it("returns a summary with empty membership and no publish state", async () => {
-      const created = await collections.insertCollection(db!, DID_A, HH_A, { name: "Weeknights", description: "quick ones" });
+      const { collection: created } = await collections.insertCollection(db!, DID_A, HH_A, { name: "Weeknights", description: "quick ones" });
       expect(created).toMatchObject({
         name: "Weeknights",
         description: "quick ones",
@@ -426,6 +426,8 @@ describe.skipIf(!db)(db ? "collections DB integration (§9)" : `collections DB i
         publishedByHandle: null,
         publishedAt: null,
         recordStale: false,
+        visibility: "draft",
+        pending: false,
         uri: null,
       });
     });
@@ -470,7 +472,7 @@ describe.skipIf(!db)(db ? "collections DB integration (§9)" : `collections DB i
 
     it("is a no-op when nothing was asked for", async () => {
       const id = await makeCollection("Weeknights");
-      expect(await collections.patchCollection(db!, HH_A, { collectionId: id })).toEqual({ updated: false, stale: false });
+      expect(await collections.patchCollection(db!, HH_A, { collectionId: id })).toEqual({ updated: false, stale: false, household: "none" });
     });
   });
 
@@ -524,7 +526,7 @@ describe.skipIf(!db)(db ? "collections DB integration (§9)" : `collections DB i
     it("is inert for a collection in another household", async () => {
       const id = await makeCollection("Weeknights");
       await collections.fileRecipesIntoCollection(db!, DID_A, HH_A, { collectionId: id, recipeIds: [R1, R2] });
-      expect(await collections.orderCollectionRecipes(db!, HH_B, { collectionId: id, orderedRecipeIds: [R2, R1] })).toEqual({ reordered: false, stale: false });
+      expect(await collections.orderCollectionRecipes(db!, HH_B, { collectionId: id, orderedRecipeIds: [R2, R1] })).toEqual({ reordered: false, stale: false, household: "none" });
       expect((await entryRows(id)).map((row) => row.recipe_id)).toEqual([R1, R2]);
     });
 
@@ -548,7 +550,7 @@ describe.skipIf(!db)(db ? "collections DB integration (§9)" : `collections DB i
       const id = await makeCollection("Weeknights");
       await collections.fileRecipesIntoCollection(db!, DID_A, HH_A, { collectionId: id, recipeIds: [R2] });
       const result = await collections.fileRecipesIntoCollection(db!, DID_M, HH_A, { collectionId: id, recipeIds: [R3, R1] });
-      expect(result).toEqual({ ok: true, added: [R3, R1], stale: false });
+      expect(result).toEqual({ ok: true, added: [R3, R1], stale: false, household: "none" });
       const rows = await entryRows(id);
       expect(rows.map((row) => row.recipe_id)).toEqual([R2, R3, R1]);
       expect(rows.map((row) => row.added_by_did)).toEqual([DID_A, DID_M, DID_M]);
@@ -559,7 +561,7 @@ describe.skipIf(!db)(db ? "collections DB integration (§9)" : `collections DB i
       const id = await makeCollection("Weeknights");
       await collections.fileRecipesIntoCollection(db!, DID_A, HH_A, { collectionId: id, recipeIds: [R1, R2] });
       const result = await collections.fileRecipesIntoCollection(db!, DID_A, HH_A, { collectionId: id, recipeIds: [R1, R3] });
-      expect(result).toEqual({ ok: true, added: [R3], stale: false });
+      expect(result).toEqual({ ok: true, added: [R3], stale: false, household: "none" });
       expect((await entryRows(id)).map((row) => row.recipe_id)).toEqual([R1, R2, R3]);
     });
 
@@ -582,7 +584,7 @@ describe.skipIf(!db)(db ? "collections DB integration (§9)" : `collections DB i
     it("files an unpublished recipe freely into an unpublished collection", async () => {
       const id = await makeCollection("Private");
       const result = await collections.fileRecipesIntoCollection(db!, DID_A, HH_A, { collectionId: id, recipeIds: [R_DRAFT] });
-      expect(result).toEqual({ ok: true, added: [R_DRAFT], stale: false });
+      expect(result).toEqual({ ok: true, added: [R_DRAFT], stale: false, household: "none" });
     });
 
     it("refuses a collection in another household", async () => {
@@ -595,7 +597,7 @@ describe.skipIf(!db)(db ? "collections DB integration (§9)" : `collections DB i
     it("closes the hole the entry left", async () => {
       const id = await makeCollection("Weeknights");
       await collections.fileRecipesIntoCollection(db!, DID_A, HH_A, { collectionId: id, recipeIds: [R1, R2, R3] });
-      expect(await collections.unfileRecipeFromCollection(db!, HH_A, { collectionId: id, recipeId: R2 })).toEqual({ removed: true, stale: false });
+      expect(await collections.unfileRecipeFromCollection(db!, HH_A, { collectionId: id, recipeId: R2 })).toEqual({ removed: true, stale: false, household: "none" });
       const rows = await entryRows(id);
       expect(rows.map((row) => row.recipe_id)).toEqual([R1, R3]);
       expectDense(rows);
@@ -605,13 +607,13 @@ describe.skipIf(!db)(db ? "collections DB integration (§9)" : `collections DB i
       const id = await makeCollection("Weeknights");
       await collections.fileRecipesIntoCollection(db!, DID_A, HH_A, { collectionId: id, recipeIds: [R1] });
       await collections.unfileRecipeFromCollection(db!, HH_A, { collectionId: id, recipeId: R1 });
-      expect(await collections.unfileRecipeFromCollection(db!, HH_A, { collectionId: id, recipeId: R1 })).toEqual({ removed: false, stale: false });
+      expect(await collections.unfileRecipeFromCollection(db!, HH_A, { collectionId: id, recipeId: R1 })).toEqual({ removed: false, stale: false, household: "none" });
     });
 
     it("is inert for a collection in another household", async () => {
       const id = await makeCollection("Weeknights");
       await collections.fileRecipesIntoCollection(db!, DID_A, HH_A, { collectionId: id, recipeIds: [R1] });
-      expect(await collections.unfileRecipeFromCollection(db!, HH_B, { collectionId: id, recipeId: R1 })).toEqual({ removed: false, stale: false });
+      expect(await collections.unfileRecipeFromCollection(db!, HH_B, { collectionId: id, recipeId: R1 })).toEqual({ removed: false, stale: false, household: "none" });
       expect(await entryRows(id)).toHaveLength(1);
     });
   });
@@ -625,7 +627,7 @@ describe.skipIf(!db)(db ? "collections DB integration (§9)" : `collections DB i
       const c = await makeCollection("C");
       await collections.fileRecipesIntoCollection(db!, DID_A, HH_A, { collectionId: b, recipeIds: [R1, R2] });
 
-      expect(await collections.removeCollection(db!, HH_A, { collectionId: b })).toEqual({ ok: true, deleted: true });
+      expect(await collections.removeCollection(db!, DID_A, HH_A, { collectionId: b })).toEqual({ ok: true, deleted: true, household: "none" });
       const rows = await collectionRows(HH_A);
       expect(rows.map((row) => row.id)).toEqual([a, c]);
       expectDense(rows);
@@ -634,9 +636,9 @@ describe.skipIf(!db)(db ? "collections DB integration (§9)" : `collections DB i
 
     it("is idempotent, and inert for another household's collection", async () => {
       const id = await makeCollection("A");
-      expect(await collections.removeCollection(db!, HH_B, { collectionId: id })).toEqual({ ok: true, deleted: false });
-      expect(await collections.removeCollection(db!, HH_A, { collectionId: id })).toEqual({ ok: true, deleted: true });
-      expect(await collections.removeCollection(db!, HH_A, { collectionId: id })).toEqual({ ok: true, deleted: false });
+      expect(await collections.removeCollection(db!, DID_B, HH_B, { collectionId: id })).toEqual({ ok: true, deleted: false, household: "none" });
+      expect(await collections.removeCollection(db!, DID_A, HH_A, { collectionId: id })).toEqual({ ok: true, deleted: true, household: "none" });
+      expect(await collections.removeCollection(db!, DID_A, HH_A, { collectionId: id })).toEqual({ ok: true, deleted: false, household: "none" });
     });
   });
 
@@ -675,7 +677,7 @@ describe.skipIf(!db)(db ? "collections DB integration (§9)" : `collections DB i
     it("leaves another household's filing of the same recipe alone", async () => {
       const mine = await makeCollection("Mine");
       await collections.fileRecipesIntoCollection(db!, DID_A, HH_A, { collectionId: mine, recipeIds: [R1] });
-      const theirs = await collections.insertCollection(db!, DID_B, HH_B, { name: "Theirs" });
+      const { collection: theirs } = await collections.insertCollection(db!, DID_B, HH_B, { name: "Theirs" });
       await collections.fileRecipesIntoCollection(db!, DID_B, HH_B, { collectionId: theirs.id, recipeIds: [R1] });
 
       await box.unboxRecipe(db!, HH_A, R1);
@@ -799,7 +801,11 @@ describe.skipIf(!db)(db ? "collections DB integration (§9)" : `collections DB i
       await markPublished(id);
       const published = await publishState(id);
 
-      expect(await collections.patchCollection(db!, HH_A, { collectionId: id, name: "Weekdays", description: "quick ones" })).toEqual({ updated: true, stale: false });
+      expect(await collections.patchCollection(db!, HH_A, { collectionId: id, name: "Weekdays", description: "quick ones" })).toEqual({
+        updated: true,
+        stale: false,
+        household: "none",
+      });
 
       expect(pds.put).toHaveBeenCalledTimes(1);
       // As the publisher, at the PDS-minted rkey, guarded by the cid we hold.
@@ -821,16 +827,21 @@ describe.skipIf(!db)(db ? "collections DB integration (§9)" : `collections DB i
       const id = await makeCollection("Weeknights");
       await markPublished(id);
 
-      expect(await collections.fileRecipesIntoCollection(db!, DID_A, HH_A, { collectionId: id, recipeIds: [R1, R2] })).toEqual({ ok: true, added: [R1, R2], stale: false });
+      expect(await collections.fileRecipesIntoCollection(db!, DID_A, HH_A, { collectionId: id, recipeIds: [R1, R2] })).toEqual({
+        ok: true,
+        added: [R1, R2],
+        stale: false,
+        household: "none",
+      });
       expect(lastPutRecord().recipes).toHaveLength(2);
 
-      expect(await collections.orderCollectionRecipes(db!, HH_A, { collectionId: id, orderedRecipeIds: [R2, R1] })).toEqual({ reordered: true, stale: false });
+      expect(await collections.orderCollectionRecipes(db!, HH_A, { collectionId: id, orderedRecipeIds: [R2, R1] })).toEqual({ reordered: true, stale: false, household: "none" });
       expect(lastPutRecord().recipes).toEqual([
         { uri: `at://${DID_A}/exchange.recipe.recipe/${R2}`, cid: `bafy-${R2}` },
         { uri: `at://${DID_A}/exchange.recipe.recipe/${R1}`, cid: `bafy-${R1}` },
       ]);
 
-      expect(await collections.unfileRecipeFromCollection(db!, HH_A, { collectionId: id, recipeId: R2 })).toEqual({ removed: true, stale: false });
+      expect(await collections.unfileRecipeFromCollection(db!, HH_A, { collectionId: id, recipeId: R2 })).toEqual({ removed: true, stale: false, household: "none" });
       expect(lastPutRecord().recipes).toEqual([{ uri: `at://${DID_A}/exchange.recipe.recipe/${R1}`, cid: `bafy-${R1}` }]);
 
       expect(pds.put).toHaveBeenCalledTimes(3);
@@ -851,7 +862,7 @@ describe.skipIf(!db)(db ? "collections DB integration (§9)" : `collections DB i
       pds.put.mockRejectedValue(new Error("publisher's PDS is unreachable"));
 
       // The rename is saved. `stale` is an annotation, not a failure (§8).
-      expect(await collections.patchCollection(db!, HH_A, { collectionId: id, name: "Weekdays" })).toEqual({ updated: true, stale: true });
+      expect(await collections.patchCollection(db!, HH_A, { collectionId: id, name: "Weekdays" })).toEqual({ updated: true, stale: true, household: "none" });
       expect((await collectionRows(HH_A))[0].name).toBe("Weekdays");
       const state = await publishState(id);
       expect(state.record_stale).toBe(true);
@@ -865,7 +876,12 @@ describe.skipIf(!db)(db ? "collections DB integration (§9)" : `collections DB i
       await markPublished(id);
       pds.put.mockRejectedValue(new AtprotoScopeError("repo:exchange.recipe.collection"));
 
-      expect(await collections.fileRecipesIntoCollection(db!, DID_M, HH_A, { collectionId: id, recipeIds: [R1] })).toEqual({ ok: true, added: [R1], stale: true });
+      expect(await collections.fileRecipesIntoCollection(db!, DID_M, HH_A, { collectionId: id, recipeIds: [R1] })).toEqual({
+        ok: true,
+        added: [R1],
+        stale: true,
+        household: "none",
+      });
       expect((await entryRows(id)).map((row) => row.recipe_id)).toEqual([R1]);
       expect((await publishState(id)).record_stale).toBe(true);
     });
@@ -875,8 +891,8 @@ describe.skipIf(!db)(db ? "collections DB integration (§9)" : `collections DB i
       await markPublished(id);
       pds.put.mockRejectedValueOnce(new Error("transient"));
 
-      expect(await collections.patchCollection(db!, HH_A, { collectionId: id, name: "Weekdays" })).toEqual({ updated: true, stale: true });
-      expect(await collections.patchCollection(db!, HH_A, { collectionId: id, name: "Weeknights" })).toEqual({ updated: true, stale: false });
+      expect(await collections.patchCollection(db!, HH_A, { collectionId: id, name: "Weekdays" })).toEqual({ updated: true, stale: true, household: "none" });
+      expect(await collections.patchCollection(db!, HH_A, { collectionId: id, name: "Weeknights" })).toEqual({ updated: true, stale: false, household: "none" });
       expect((await publishState(id)).record_stale).toBe(false);
     });
 
@@ -912,7 +928,7 @@ describe.skipIf(!db)(db ? "collections DB integration (§9)" : `collections DB i
       const id = await makeCollection("Weeknights");
       await markPublished(id);
       pds.put.mockRejectedValueOnce(new Error("transient"));
-      expect(await collections.patchCollection(db!, HH_A, { collectionId: id, name: "Weekdays" })).toEqual({ updated: true, stale: true });
+      expect(await collections.patchCollection(db!, HH_A, { collectionId: id, name: "Weekdays" })).toEqual({ updated: true, stale: true, household: "none" });
 
       expect(await collections.retrySync(db!, HH_A, { collectionId: id })).toEqual({ stale: false });
       expect((await publishState(id)).record_stale).toBe(false);
@@ -989,7 +1005,7 @@ describe.skipIf(!db)(db ? "collections DB integration (§9)" : `collections DB i
       await markPublished(doomed);
       pds.remove.mockRejectedValue(new Error("publisher's PDS is unreachable"));
 
-      expect(await collections.removeCollection(db!, HH_A, { collectionId: doomed })).toEqual({ ok: false, reason: "publisher_unavailable", handle: `@a-${RUN}.test` });
+      expect(await collections.removeCollection(db!, DID_A, HH_A, { collectionId: doomed })).toEqual({ ok: false, reason: "publisher_unavailable", handle: `@a-${RUN}.test` });
 
       // Nothing was deleted anywhere: the row, its entries and its publish
       // state are all exactly as they were. Deleting locally first would have
@@ -1007,7 +1023,11 @@ describe.skipIf(!db)(db ? "collections DB integration (§9)" : `collections DB i
       await markPublished(id);
       pds.remove.mockRejectedValue(new AtprotoScopeError("repo:exchange.recipe.collection"));
 
-      expect(await collections.removeCollection(db!, HH_A, { collectionId: id })).toEqual({ ok: false, reason: "scope_error", missingScope: "repo:exchange.recipe.collection" });
+      expect(await collections.removeCollection(db!, DID_A, HH_A, { collectionId: id })).toEqual({
+        ok: false,
+        reason: "scope_error",
+        missingScope: "repo:exchange.recipe.collection",
+      });
       expect(await collectionRows(HH_A)).toHaveLength(1);
     });
 
@@ -1017,7 +1037,7 @@ describe.skipIf(!db)(db ? "collections DB integration (§9)" : `collections DB i
       const c = await makeCollection("C");
       await markPublished(doomed);
 
-      expect(await collections.removeCollection(db!, HH_A, { collectionId: doomed })).toEqual({ ok: true, deleted: true });
+      expect(await collections.removeCollection(db!, DID_A, HH_A, { collectionId: doomed })).toEqual({ ok: true, deleted: true, household: "none" });
       expect(pds.remove).toHaveBeenCalledWith(DID_A, MINTED_RKEY);
       const rows = await collectionRows(HH_A);
       expect(rows.map((row) => row.id)).toEqual([a, c]);
@@ -1026,7 +1046,7 @@ describe.skipIf(!db)(db ? "collections DB integration (§9)" : `collections DB i
 
     it("touches no PDS at all for an unpublished collection", async () => {
       const id = await makeCollection("Private");
-      expect(await collections.removeCollection(db!, HH_A, { collectionId: id })).toEqual({ ok: true, deleted: true });
+      expect(await collections.removeCollection(db!, DID_A, HH_A, { collectionId: id })).toEqual({ ok: true, deleted: true, household: "none" });
       expect(pds.remove).not.toHaveBeenCalled();
     });
   });
@@ -1054,7 +1074,7 @@ describe.skipIf(!db)(db ? "collections DB integration (§9)" : `collections DB i
 
       const result = await collections.fileRecipesIntoCollection(db!, DID_A, HH_A, { collectionId: id, recipeIds: [R1, R_DRAFT], publishRecipeIds: [R_DRAFT] }, publish);
 
-      expect(result).toEqual({ ok: true, added: [R1, R_DRAFT], stale: false });
+      expect(result).toEqual({ ok: true, added: [R1, R_DRAFT], stale: false, household: "none" });
       // Only the unpublished one was published — R1 already was.
       expect(publish).toHaveBeenCalledTimes(1);
       expect(publish).toHaveBeenCalledWith(R_DRAFT);
@@ -1110,7 +1130,7 @@ describe.skipIf(!db)(db ? "collections DB integration (§9)" : `collections DB i
       const id = await makeCollection("Private");
       const publish = publisher();
       const result = await collections.fileRecipesIntoCollection(db!, DID_A, HH_A, { collectionId: id, recipeIds: [R_DRAFT], publishRecipeIds: [R_DRAFT] }, publish);
-      expect(result).toEqual({ ok: true, added: [R_DRAFT], stale: false });
+      expect(result).toEqual({ ok: true, added: [R_DRAFT], stale: false, household: "none" });
       // A private collection has no reason to publish anything (§2.4).
       expect(publish).not.toHaveBeenCalled();
     });
@@ -1131,10 +1151,10 @@ describe.skipIf(!db)(db ? "collections DB integration (§9)" : `collections DB i
       const id = await makeCollection("Weeknights");
       await collections.fileRecipesIntoCollection(db!, DID_A, HH_A, { collectionId: id, recipeIds: [R1] });
 
-      expect(await collections.patchCollection(db!, HH_B, { collectionId: id, name: "Stolen" })).toEqual({ updated: false, stale: false });
-      expect(await collections.orderCollectionRecipes(db!, HH_B, { collectionId: id, orderedRecipeIds: [R1] })).toEqual({ reordered: false, stale: false });
-      expect(await collections.unfileRecipeFromCollection(db!, HH_B, { collectionId: id, recipeId: R1 })).toEqual({ removed: false, stale: false });
-      expect(await collections.removeCollection(db!, HH_B, { collectionId: id })).toEqual({ ok: true, deleted: false });
+      expect(await collections.patchCollection(db!, HH_B, { collectionId: id, name: "Stolen" })).toEqual({ updated: false, stale: false, household: "none" });
+      expect(await collections.orderCollectionRecipes(db!, HH_B, { collectionId: id, orderedRecipeIds: [R1] })).toEqual({ reordered: false, stale: false, household: "none" });
+      expect(await collections.unfileRecipeFromCollection(db!, HH_B, { collectionId: id, recipeId: R1 })).toEqual({ removed: false, stale: false, household: "none" });
+      expect(await collections.removeCollection(db!, DID_B, HH_B, { collectionId: id })).toEqual({ ok: true, deleted: false, household: "none" });
       await expect(collections.fileRecipesIntoCollection(db!, DID_B, HH_B, { collectionId: id, recipeIds: [R1] })).rejects.toThrow(/no longer exists/);
 
       const rows = await collectionRows(HH_A);
@@ -1143,24 +1163,36 @@ describe.skipIf(!db)(db ? "collections DB integration (§9)" : `collections DB i
     });
 
     /**
-     * The role gate lives in the four handlers' one shared line — `assertMember(
-     * did, householdId, "owner")` — and the handlers resolve their own session,
-     * which a db test has none of. So the gate is asserted where it decides:
-     * against this fixture's real membership rows. If one of the four ever drops
+     * Publishing and unpublishing are gated by one line in their handlers —
+     * `assertMember(did, householdId, "owner")` — and the handlers resolve their own
+     * session, which a db test has none of. So the gate is asserted where it
+     * decides: against this fixture's real membership rows. If either ever drops
      * the argument, this test still passes and `import-authz.test.ts`'s entry
      * point list is the net; the pairing is deliberate and predates milestone 5.
      */
-    it("lets a plain member write, but not publish, unpublish or delete", async () => {
+    it("lets a plain member write, but not publish or unpublish", async () => {
       const { assertMember } = await import("./authz");
       const { InsufficientRoleError, NotAMemberError } = await import("./household/errors");
 
       // Members create, file, reorder — and retry a failed sync.
       await expect(assertMember(DID_M, HH_A)).resolves.toMatchObject({ role: "member" });
-      // `publishCollection`, `unpublishCollection` and `deleteCollection` (§2.8).
+      // `publishCollection` and `unpublishCollection` (§2.8).
       await expect(assertMember(DID_M, HH_A, "owner")).rejects.toBeInstanceOf(InsufficientRoleError);
       await expect(assertMember(DID_A, HH_A, "owner")).resolves.toMatchObject({ role: "owner" });
       // And a non-member is nothing at all.
       await expect(assertMember(DID_B, HH_A)).rejects.toBeInstanceOf(NotAMemberError);
+    });
+
+    it("lets a plain member delete a collection, unless it is published", async () => {
+      const { InsufficientRoleError } = await import("./household/errors");
+      const mine = await makeCollection("Household's");
+      const published = await makeCollection("Published");
+      await markPublished(published);
+
+      expect(await collections.removeCollection(db!, DID_M, HH_A, { collectionId: mine })).toMatchObject({ ok: true, deleted: true });
+      await expect(collections.removeCollection(db!, DID_M, HH_A, { collectionId: published })).rejects.toBeInstanceOf(InsufficientRoleError);
+      expect(pds.remove).not.toHaveBeenCalled();
+      expect((await collectionRows(HH_A)).map((row) => row.id)).toEqual([published]);
     });
 
     it("keeps the owner writes inert against another household's collection", async () => {
@@ -1171,7 +1203,7 @@ describe.skipIf(!db)(db ? "collections DB integration (§9)" : `collections DB i
 
       await expect(collections.runPublishCollection(db!, DID_B, HH_B, { collectionId: id })).rejects.toThrow(/no longer exists/);
       expect(await collections.runUnpublishCollection(db!, HH_B, { collectionId: id })).toEqual({ ok: true, unpublished: false });
-      expect(await collections.removeCollection(db!, HH_B, { collectionId: id })).toEqual({ ok: true, deleted: false });
+      expect(await collections.removeCollection(db!, DID_B, HH_B, { collectionId: id })).toEqual({ ok: true, deleted: false, household: "none" });
       expect(await collections.retrySync(db!, HH_B, { collectionId: id })).toEqual({ stale: false });
 
       // Not one PDS call was made on another household's behalf.

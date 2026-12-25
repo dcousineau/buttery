@@ -1,16 +1,17 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { keys, retryCollectionSync } from "#/lib/api";
+import { type CollectionSync, type HouseholdSync, keys, retryCollectionSync } from "#/lib/api";
+import { householdSyncNotice } from "#/lib/household-sync";
 import { useRecipesView } from "#/components/recipes/context";
 
 /**
- * The one place the "published copy is behind" message is written (§5).
+ * The one place the "saved, but a record is behind" messages are written (§5).
  *
- * **Every write that can re-put now answers with `stale`** — `updateCollection`,
- * `reorderCollectionRecipes`, `addRecipesToCollection`, `removeRecipeFromCollection`
- * — and `stale: true` never means the write failed. The local rows are saved; what
- * did not happen is the re-put onto the publisher's PDS. So this is a *notice*
- * with a retry, not an error: nothing is rolled back, nothing is blocked, and any
- * later successful write on the same collection clears the flag on its own.
+ * **Every edit to a collection answers with a `CollectionSync`**, and neither half
+ * of it ever means the write failed. The rows are saved. `stale` says the re-put
+ * onto the publisher's PDS did not happen, which is a *notice* with a retry;
+ * `household` says how far the household's own record got, which needs saying only
+ * when an owner has to do something about it. Nothing is rolled back or blocked,
+ * and a later successful write clears either on its own.
  *
  * Seven call sites push it (the edit dialog's save, its member removal and its
  * move controls, the ledger's reorder, the tree's drag-to-file, the picker and
@@ -57,6 +58,18 @@ export function useStaleToast(householdId: string) {
     });
   }
 
+  /** Say what an edit left behind, if anything. */
+  function notifySync(collection: StaleCollection, { stale, household }: CollectionSync) {
+    if (stale) notify(collection);
+    notifyHousehold(household);
+  }
+
+  /** The household half alone, for a collection that was just made or deleted. */
+  function notifyHousehold(household: HouseholdSync) {
+    const notice = householdSyncNotice(household);
+    if (notice) pushToast(notice, { variant: "default", sticky: true });
+  }
+
   async function retry(collection: StaleCollection) {
     try {
       const { stale } = await retryCollectionSync(collection.id);
@@ -70,5 +83,5 @@ export function useStaleToast(householdId: string) {
     }
   }
 
-  return { notifyStale: notify, retrySync: retry };
+  return { notifySync, notifyHousehold, retrySync: retry };
 }
