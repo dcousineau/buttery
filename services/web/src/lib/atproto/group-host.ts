@@ -127,6 +127,16 @@ export async function authorizeGroupSession(groupDid: string, approverDid: strin
   }
 }
 
+/** The account on the host with this handle, or null when there is none. */
+export async function findGroupByHandle(handle: string): Promise<string | null> {
+  const res = await hostFetch(xrpcPath("com.atproto.identity.resolveHandle", { handle }));
+  const text = await res.text();
+  if (res.ok) return (JSON.parse(text) as { did: string }).did;
+  const failure = personHostError(res.status, text);
+  if (failure.error === "HandleNotFound") return null;
+  throw failure;
+}
+
 /** The group's stored session, refreshed if it is about to expire. */
 export async function restoreGroupSession(groupDid: string) {
   try {

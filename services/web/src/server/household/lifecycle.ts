@@ -1,15 +1,24 @@
-import { HOUSEHOLD_SPACE_NSID } from "@buttery/lexicons/household";
 import { sql } from "kysely";
 import { getDb } from "#/lib/db";
-import { assertPersonMayCall, authorizeGroupSession, callAsGroup, callHostAsPerson, describeGroupHost, groupHostUrl } from "#/lib/atproto/group-host";
+import { assertPersonMayCall, authorizeGroupSession, callHostAsPerson } from "#/lib/atproto/group-host";
 import { GroupHostError } from "#/lib/atproto/group-host-errors";
 import { AtprotoScopeError } from "#/lib/atproto/recipe-writes";
 import { assertMember } from "../authz";
 import { importMemberRecipes } from "./autoimport";
 import { flushHousehold } from "./box-sync";
 import { HouseholdAccountError } from "./errors";
-import { type GroupRef, callAsHousehold, forgetGroupSession, loadHouseholdGroup, requireActive, withHouseholdGroup } from "./group";
-import { ABOUT_NSID, groupHandle, HOUSEHOLD_SPACE_POLICY, metaSpaceRef } from "./group-mapping";
+import {
+  type GroupRef,
+  callAsHousehold,
+  createHouseholdSpace,
+  forgetGroupSession,
+  loadHouseholdGroup,
+  recordHouseholdGroup,
+  requireActive,
+  startGroup,
+  withHouseholdGroup,
+} from "./group";
+import { ABOUT_NSID, metaSpaceRef } from "./group-mapping";
 import { ulid } from "./ids";
 import { setActiveHousehold } from "./session";
 
@@ -38,23 +47,17 @@ export async function createHouseholdWithGroup(founder: { did: string; sessionId
 async function setUpHousehold(id: string, { did, sessionId, name }: { did: string; sessionId: string; name: string }): Promise<void> {
   // Every permission this needs, clean-up included, before the group exists.
   await assertPersonMayCall(did, ["org.atgrp.internal.createGroup", "org.atgrp.internal.approveAuthorization", "org.atgrp.internal.deleteGroup"]);
-  const { handleDomain } = await describeGroupHost();
-  const { did: groupDid } = await callHostAsPerson<{ did: string }>(did, "org.atgrp.internal.createGroup", {
-    handle: groupHandle(id, handleDomain),
-    displayName: name,
-    joinPolicy: "approval",
-    metaPublicRead: false,
-  });
+  const groupDid = await startGroup(id, did, name);
 
   try {
     await authorizeGroupSession(groupDid, did);
-    await callAsGroup(groupDid, "com.atproto.space.createSpace", { input: { spaceType: HOUSEHOLD_SPACE_NSID, skey: "self", policy: HOUSEHOLD_SPACE_POLICY } });
+    await createHouseholdSpace(groupDid);
     await getDb()
       .transaction()
       .execute(async (trx) => {
         await trx.insertInto("household").values({ id, name, created_by_did: did }).execute();
         await trx.insertInto("household_member").values({ household_id: id, did, role: "owner", invited_by_did: null }).execute();
-        await trx.insertInto("household_group").values({ household_id: id, group_did: groupDid, host: groupHostUrl(), state: "active", authorized_by_did: did }).execute();
+        await recordHouseholdGroup(trx, id, groupDid, did);
         // Put the creator straight into their new household's context.
         await setActiveHousehold(sessionId, id, trx);
         // A founder's public recipes become household recipes automatically when

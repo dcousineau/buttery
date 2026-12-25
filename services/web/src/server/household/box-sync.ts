@@ -140,7 +140,8 @@ export function flushAfterReconnect(householdId: string): Promise<void> {
   return flushHousehold(householdId);
 }
 
-async function catchUp(householdId: string): Promise<void> {
+/** One round of {@link flushHousehold}, for a caller that wants to know when the host stopped it. */
+export async function catchUp(householdId: string): Promise<void> {
   const group = await loadHouseholdGroup(householdId);
   if (!group) return;
 

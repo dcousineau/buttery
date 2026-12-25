@@ -14,7 +14,7 @@ This file records what was built and where reality differs from the spec. The sp
 | M4 — setup and membership     | Done                      |
 | M5 — recipe box               | Done                      |
 | M6 — collections              | Done                      |
-| Stretch — migration script    | not started               |
+| Stretch — migration script    | Done on the local stack   |
 | M7–M9                         | out of scope for this run |
 
 ## Packages moved to an alpha build
@@ -488,7 +488,7 @@ CI (`.github/workflows/pr.yml`) runs only web's tests; the new package tests run
   52, recipe-schemas 49. The grocery calibration tests ran on an empty corpus and asserted nothing.
 - `pnpm --filter @buttery/web test:db` — 407 passed. `pnpm --filter @buttery/pipeline test:db` —
   43 passed.
-- `node services/web/scripts/e2e-recipe-box.mjs` — all 41 checks pass: save a public recipe, make a
+- `node services/web/scripts/e2e-recipe-box.mjs` — all 40 checks pass: save a public recipe, make a
   household recipe with a photo, edit, note, favourite, second member reads and changes them,
   autoimport via the sweep, publish, save an old draft, a change while the account needs
   reconnecting, unsave. Each step is checked in Postgres and by reading the record from the host.
@@ -543,3 +543,107 @@ CI (`.github/workflows/pr.yml`) runs only web's tests; the new package tests run
 - Not tested: two web processes writing one record; a collection over the lexicon's 2000 items;
   the collections drawer and edit sheet at phone width; screen readers.
 - Catch-up starts when someone opens the recipe box, so an owed write waits until then.
+
+---
+
+## Stretch — migration script for households made before this change
+
+**How far it got: working on the local stack, with one part of 6.5 narrower than the plan.**
+
+### What was built
+
+- `pnpm --filter @buttery/web migrate:households` (`scripts/migrate-households.ts`, logic in
+  `server/household/migrate.ts`). Flags: `--dry-run`, `--household <id>`, `--allow-remote`.
+- For each live household, oldest first: start a group through the first owner whose stored
+  session can make the calls; record it in one transaction that also marks every draft `stale`;
+  join the members; write the records with the M5/M6 write engine until nothing is owed.
+- Resumable: the group's handle comes from the household id, so a run that died before recording
+  the group finds it again by handle. A second run does nothing for finished households. A
+  Postgres lock stops two runs at once.
+- No schema migration. No existing row's content changes (the e2e hashes old columns).
+- Exit 1 if any household failed or the run could not start. Skips and waiting members exit 0 and
+  have their own summary lines.
+
+### Deviations
+
+- **A member with no usable stored session is not put in the group.** The plan says to write a
+  membership record for every member; the host only admits someone whose own session asked to
+  join (M0 deviation 4). The household still migrates; that person stays a member in Buttery only,
+  is reported as WAITING, and a later run joins them after they sign in again.
+- **"Finished the next time an owner signs in" is not automatic.** Someone must run the script
+  again. Doing it in the app would change app behaviour, which the stretch may not do.
+- A household where no owner has a usable session is skipped and stays Postgres-only.
+- A household in `needs_reauth` is skipped with a message to press Reconnect.
+- It also finishes households that already have a group and still hold unwritten rows; those
+  cannot be told apart from half-done migrations.
+- Names over 64 graphemes are shortened for the group only.
+- Added, not asked for: it refuses a non-local database, group host or app URL without
+  `--allow-remote`.
+- Records go one at a time, not in batches.
+
+### Changes to M0–6 code (no app behaviour change)
+
+- `household/group.ts` gained `startGroup`, `createHouseholdSpace`, `recordHouseholdGroup`, moved
+  out of `lifecycle.ts`, which now calls them. `box-sync.ts` exports `catchUp`.
+  `lib/atproto/group-host.ts` gained `findGroupByHandle`.
+
+### Tests
+
+- `server/household/migrate.db.test.ts` (13, host mocked): dry run writes nothing, full run,
+  re-run is a no-op, resume after a failure, owner without a session, a second owner, a refused
+  record, a long name, `needs_reauth`, concurrent runs, a deleted household, unchanged row hashes.
+- `node services/web/scripts/e2e-migrate-households.mjs` — 25 of 25 on the real local host: seeds
+  an old household, dry run, real run with one member's session set aside (WAITING), second run
+  (joins), third run (nothing to do); records read back from the host; both accounts open the
+  household in a browser.
+- Not tested: a real rate limit or mid-content failure on the real host; more than 200 records or
+  1000 members; a session with the scopes that has lapsed; edits in the app during a migration;
+  `--allow-remote`.
+- The app and the script are separate processes; both refreshing one person's session at the same
+  moment could lose it (the per-process lock noted under M3). Run it at a quiet time.
+
+---
+
+## Final verification (run by the orchestrating session after the stretch)
+
+| Command                                                | Result                                                                                                  |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| `pnpm typecheck`                                       | exit 0                                                                                                  |
+| `pnpm lint`                                            | exit 0; 3 warnings, in `PlanDaysAgenda.tsx`, `CookPhase.tsx`, `useWindowedRows.ts` (untouched)          |
+| `pnpm test`                                            | exit 0: web 1168, pipeline 169, food 156, recipe-extract 75 (7 skipped), lexicons 52, recipe-schemas 49 |
+| `pnpm --filter @buttery/web test:db`                   | 437 passed, 18 files                                                                                    |
+| `node services/web/scripts/e2e-households.mjs`         | 39 of 39                                                                                                |
+| `node services/web/scripts/e2e-recipe-box.mjs`         | 40 of 40                                                                                                |
+| `node services/web/scripts/e2e-collections.mjs`        | 53 of 53                                                                                                |
+| `node services/web/scripts/e2e-migrate-households.mjs` | 25 of 25                                                                                                |
+
+The four e2e scripts drive a browser at `http://127.0.0.1:3000` against the running stack.
+
+### Section 11 acceptance
+
+| Item                                                                                             | State                                                                                                                                                                                |
+| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Results doc exists, covers every milestone, answers section 9                                    | Verified                                                                                                                                                                             |
+| `process-compose up --detached` brings up the group host                                         | Verified in M0; not repeated from a cold start after M6                                                                                                                              |
+| Test, typecheck, lint, test:db pass; no flag or env var                                          | Verified                                                                                                                                                                             |
+| Pre-existing rows present, unchanged, draft or public                                            | Verified by the migration preservation test (hashes) on seeded rows; not on a copy of real data                                                                                      |
+| Create makes group and space; second account joins by link; both write                           | Verified in a browser                                                                                                                                                                |
+| A household from before the change still opens, content shows as draft                           | Partly: db tests for a group-less household, and a browser check of old rows inside a household with a group. A group-less household was not opened in a browser before migrating it |
+| savedRecipe with `source` / with `recipe` and no `source`; both read back                        | Verified                                                                                                                                                                             |
+| A note or favourite by one member is visible to another, stored on the savedRecipe               | Verified                                                                                                                                                                             |
+| Publishing: no note in the public record, `source` set on the same record, collections unchanged | Verified (recipe-box and collections e2e)                                                                                                                                            |
+| Two members editing one collection both see both edits; one record                               | Verified, within one web process                                                                                                                                                     |
+| A member leaving removes no content                                                              | Verified                                                                                                                                                                             |
+| States distinguishable without colour; no copy claims encryption                                 | Icon plus text label seen in tree, dialog, ledger; no "encrypt" in UI copy (grep). No full copy audit, no screen reader                                                              |
+
+### Open decisions for the owner
+
+1. The `private` → `draft` relabel rewrites one column of existing rows. The plan asks for it; the
+   brief says migrations never rewrite rows.
+2. Buttery approves its own group sign-in with no consent screen (`approveAuthorization`).
+3. The work leans on host-specific `org.atgrp.internal.*` methods.
+4. Any member can delete an unpublished collection (plan section 4); it was owner-only.
+5. Household names are capped at 64 characters.
+6. Photos over 1 MB are left out of the household record.
+7. Should a waiting member be joined by the app when they next sign in, not by a re-run?
+8. `/design-sync` is owed for the `BRAND.md` and skill edits.
