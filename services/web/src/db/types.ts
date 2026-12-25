@@ -195,6 +195,11 @@ export interface HouseholdRecipe {
   recipe_id: string;
   record_cid: string | null;
   rkey: string | null;
+  /**
+   * { objectKey: string, blob: { $type: 'blob', ref: { $link: string }, mimeType: string, size: number } }
+   */
+  space_image: Json | null;
+  space_revision: Generated<number>;
 }
 
 export interface HouseholdRecipeMeta {

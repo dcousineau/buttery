@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useRouter } from "@tanstack/react-router";
 import type { HouseholdActionResult } from "#/lib/api";
+import { HOUSEHOLD_NEEDS_RECONNECTING } from "#/lib/household-sync";
 import { AtprotoReauthDialog } from "#/components/AtprotoReauthDialog";
 
 /**
@@ -20,7 +21,7 @@ export function useHouseholdRefusals(onError: (message: string) => void, returnT
     if (result.status === "reauth_required") {
       setReauthOpen(true);
     } else {
-      onError("An owner needs to reconnect this household’s account first. They can do that on the Household page.");
+      onError(HOUSEHOLD_NEEDS_RECONNECTING);
       // The account section may still be showing it as connected.
       void router.invalidate();
     }

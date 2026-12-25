@@ -74,8 +74,8 @@ function Reconnect({ householdId, isOwner }: { householdId: string; isOwner: boo
   return (
     <>
       <p className="m-0 text-pretty text-muted-foreground">
-        The owner Buttery was connected through left or changed role, or the connection lapsed. Joining, renaming and changing roles are paused until{" "}
-        {isOwner ? "you reconnect it." : "an owner reconnects it."}
+        The owner Buttery was connected through left or changed role, or the connection lapsed. Joining, renaming and changing roles are paused, and recipe changes are kept in
+        Buttery alone, until {isOwner ? "you reconnect it." : "an owner reconnects it."}
       </p>
       {isOwner ? (
         <Button size="sm" className="self-start" disabled={pending} onClick={() => void onReconnect()}>

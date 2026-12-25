@@ -2,6 +2,8 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Info, PackagePlus } from "lucide-react";
 import { addRecipeToHousehold, getRecipe, keys, type RandomizerCard } from "#/lib/api";
+import { householdSyncNotice } from "#/lib/household-sync";
+import { useRecipesView } from "#/components/recipes/context";
 import { Button } from "#/components/ui/button";
 import { Spinner } from "#/components/ui/spinner";
 import { RecipeView, recipeViewDataFromDetail } from "#/components/recipes/RecipeView";
@@ -22,6 +24,7 @@ import { RecipeView, recipeViewDataFromDetail } from "#/components/recipes/Recip
  */
 export function RandomizerCorpusResult({ householdId, card, onKept }: { householdId: string; card: RandomizerCard; onKept: () => void }) {
   const queryClient = useQueryClient();
+  const { pushToast } = useRecipesView();
   const [keeping, setKeeping] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -34,7 +37,7 @@ export function RandomizerCorpusResult({ householdId, card, onKept }: { househol
     setKeeping(true);
     setError(null);
     try {
-      await addRecipeToHousehold(card.recipeId);
+      const { household } = await addRecipeToHousehold(card.recipeId);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: keys.household.recipes(householdId) }),
         // The whole randomizer-pool prefix (every filter combination for this
@@ -43,6 +46,8 @@ export function RandomizerCorpusResult({ householdId, card, onKept }: { househol
         // the corpus scope and entered the box scope for ALL of them.
         queryClient.invalidateQueries({ queryKey: ["household", householdId, "randomizer"] as const }),
       ]);
+      const notice = householdSyncNotice(household);
+      if (notice) pushToast(notice, { sticky: true });
       onKept();
     } catch {
       setError("Couldn't add that to your box. Try again.");

@@ -37,6 +37,7 @@ import { Route as HouseholdRecipesNewRouteImport } from './routes/household.reci
 import { Route as HouseholdRecipesImportRouteImport } from './routes/household.recipes_.import'
 import { Route as HouseholdRecipesImportBridgeRouteImport } from './routes/household.recipes_.import-bridge'
 import { Route as RecipesIdOgDotpngRouteImport } from './routes/recipes.$id_.og[.]png'
+import { Route as HouseholdRecipesIdEditRouteImport } from './routes/household.recipes.$id_.edit'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -180,6 +181,11 @@ const RecipesIdOgDotpngRoute = RecipesIdOgDotpngRouteImport.update({
   path: '/recipes/$id/og.png',
   getParentRoute: () => rootRouteImport,
 } as any)
+const HouseholdRecipesIdEditRoute = HouseholdRecipesIdEditRouteImport.update({
+  id: '/$id_/edit',
+  path: '/$id/edit',
+  getParentRoute: () => HouseholdRecipesRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -210,6 +216,7 @@ export interface FileRoutesByFullPath {
   '/household/recipes/import-bridge': typeof HouseholdRecipesImportBridgeRoute
   '/recipes/$id/og.png': typeof RecipesIdOgDotpngRoute
   '/household/recipes/': typeof HouseholdRecipesIndexRoute
+  '/household/recipes/$id/edit': typeof HouseholdRecipesIdEditRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -239,6 +246,7 @@ export interface FileRoutesByTo {
   '/household/recipes/import-bridge': typeof HouseholdRecipesImportBridgeRoute
   '/recipes/$id/og.png': typeof RecipesIdOgDotpngRoute
   '/household/recipes': typeof HouseholdRecipesIndexRoute
+  '/household/recipes/$id/edit': typeof HouseholdRecipesIdEditRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -270,6 +278,7 @@ export interface FileRoutesById {
   '/household/recipes_/import-bridge': typeof HouseholdRecipesImportBridgeRoute
   '/recipes/$id_/og.png': typeof RecipesIdOgDotpngRoute
   '/household/recipes/': typeof HouseholdRecipesIndexRoute
+  '/household/recipes/$id_/edit': typeof HouseholdRecipesIdEditRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -302,6 +311,7 @@ export interface FileRouteTypes {
     | '/household/recipes/import-bridge'
     | '/recipes/$id/og.png'
     | '/household/recipes/'
+    | '/household/recipes/$id/edit'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -331,6 +341,7 @@ export interface FileRouteTypes {
     | '/household/recipes/import-bridge'
     | '/recipes/$id/og.png'
     | '/household/recipes'
+    | '/household/recipes/$id/edit'
   id:
     | '__root__'
     | '/'
@@ -361,6 +372,7 @@ export interface FileRouteTypes {
     | '/household/recipes_/import-bridge'
     | '/recipes/$id_/og.png'
     | '/household/recipes/'
+    | '/household/recipes/$id_/edit'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -589,6 +601,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RecipesIdOgDotpngRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/household/recipes/$id_/edit': {
+      id: '/household/recipes/$id_/edit'
+      path: '/$id/edit'
+      fullPath: '/household/recipes/$id/edit'
+      preLoaderRoute: typeof HouseholdRecipesIdEditRouteImport
+      parentRoute: typeof HouseholdRecipesRoute
+    }
   }
 }
 
@@ -596,12 +615,14 @@ interface HouseholdRecipesRouteChildren {
   HouseholdRecipesIdRoute: typeof HouseholdRecipesIdRoute
   HouseholdRecipesNewRoute: typeof HouseholdRecipesNewRoute
   HouseholdRecipesIndexRoute: typeof HouseholdRecipesIndexRoute
+  HouseholdRecipesIdEditRoute: typeof HouseholdRecipesIdEditRoute
 }
 
 const HouseholdRecipesRouteChildren: HouseholdRecipesRouteChildren = {
   HouseholdRecipesIdRoute: HouseholdRecipesIdRoute,
   HouseholdRecipesNewRoute: HouseholdRecipesNewRoute,
   HouseholdRecipesIndexRoute: HouseholdRecipesIndexRoute,
+  HouseholdRecipesIdEditRoute: HouseholdRecipesIdEditRoute,
 }
 
 const HouseholdRecipesRouteWithChildren =

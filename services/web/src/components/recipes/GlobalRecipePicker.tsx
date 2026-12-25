@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Search, UtensilsCrossed } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "#/components/ui/dialog";
 import { Spinner } from "#/components/ui/spinner";
-import { addRecipeToHousehold, type GlobalRecipeResult, searchGlobalRecipes } from "#/lib/api";
+import { addRecipeToHousehold, type GlobalRecipeResult, type HouseholdSync, searchGlobalRecipes } from "#/lib/api";
 import { cn } from "#/lib/utils";
 import { SourceIcon } from "./SourceIcon";
 
@@ -13,7 +13,15 @@ import { SourceIcon } from "./SourceIcon";
  * `addRecipeToHousehold`. This only LINKS existing public recipes; it is not
  * recipe creation.
  */
-export function GlobalRecipePicker({ open, onOpenChange, onAdded }: { open: boolean; onOpenChange: (o: boolean) => void; onAdded: (recipeId: string) => void }) {
+export function GlobalRecipePicker({
+  open,
+  onOpenChange,
+  onAdded,
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  onAdded: (recipeId: string, household: HouseholdSync) => void;
+}) {
   const [q, setQ] = useState("");
   const [results, setResults] = useState<GlobalRecipeResult[]>([]);
   const [loading, setLoading] = useState(false);
@@ -51,8 +59,8 @@ export function GlobalRecipePicker({ open, onOpenChange, onAdded }: { open: bool
   async function add(recipeId: string) {
     setAdding(recipeId);
     try {
-      await addRecipeToHousehold(recipeId);
-      onAdded(recipeId);
+      const { household } = await addRecipeToHousehold(recipeId);
+      onAdded(recipeId, household);
       handleOpenChange(false);
     } finally {
       setAdding(null);

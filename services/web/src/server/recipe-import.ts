@@ -26,9 +26,9 @@ import { DEDUPE_NS, type AttributionChoice, type RecipeImageInput, type RecipeRe
  * This module does not import `publishLocalRecipe`, does not import
  * `publishOrScopeError`, and never reads `isAtprotoPublishEnabled`. It reaches
  * persistence through `persistRecipeDraft`, which by contract has NO publish
- * step (see its doc comment) and always writes a draft into the household's
- * box — never a user-scoped row, because the household is the minimum privacy
- * scope (§2.2). The result is that a 341-recipe batch has
+ * step (see its doc comment) and always writes a recipe with no public record
+ * into the household's box — never a user-scoped row, because the household is
+ * the minimum privacy scope (§2.2). The result is that a 341-recipe batch has
  * no code path to a PDS at all: there is nothing to disable and no flag to get
  * wrong. A user who wants an imported recipe public opens it and publishes it
  * individually through the existing reviewed flow. Do not add an import-time
@@ -1057,6 +1057,11 @@ export async function runCommitImportChunk(db: Kysely<DB>, did: string, househol
   // prior id is harmless.
   await enqueueChunkEnrichment(results.filter((r): r is Extract<CommitItemResult, { status: "imported" }> => r.status === "imported").map((r) => r.recipeId));
 
+  // The household's records, last so that each carries its photo. Not awaited:
+  // the rows are saved and say what they owe, and a chunk is up to 50 host calls.
+  const { flushHousehold } = await import("./household/box-sync");
+  void flushHousehold(householdId);
+
   return results;
 }
 
@@ -1221,6 +1226,7 @@ async function commitLink(
   }
 
   const { setManyHouseholdRecipeMeta } = await import("./recipe-meta");
+  const { markBoxStale } = await import("./household/box-sync");
   return await db.transaction().execute(async (trx): Promise<ItemOutcome> => {
     await lockImportItem(trx, householdId, sessionId, item.clientId);
 
@@ -1268,6 +1274,7 @@ async function commitLink(
       .onConflict((oc) => oc.columns(["household_id", "recipe_id"]).doNothing())
       .execute();
     await writeNote(trx, householdId, recipeId, did, item.notes);
+    await markBoxStale(trx, [recipeId], householdId);
     await setManyHouseholdRecipeMeta(trx, householdId, [{ recipeId, ns: IMPORT_NS, entries: provenance }]);
 
     return { result: { clientId: item.clientId, status: "linked", recipeId } };

@@ -21,6 +21,7 @@
 import type { Aisle } from "@buttery/food/aisles";
 import type { UnitDim } from "@buttery/food/units";
 import type { MealSlot, PlanDate } from "#/lib/plan/week";
+import type { RecipeRecordInput } from "#/lib/recipe-record";
 import type { RecipeDisplayState } from "#/lib/recipes/visibility";
 import type { RecipeTagLabel } from "#/lib/recipe-tags";
 
@@ -121,6 +122,11 @@ export interface HouseholdRecipeDetail extends RecipeDisplayState {
    * before this shipped and still sitting in IndexedDB has no such key.
    */
   autoimportLock?: { handle: string | null; isSelf: boolean } | null;
+  /**
+   * A draft whose household has a space to put it in. Optional like
+   * `autoimportLock`: an older cached payload has no such key.
+   */
+  canSaveToHousehold?: boolean;
   /**
    * Diets the AUTHOR declared on the recipe itself (`recipe.suitable_for_diet`),
    * prettified. Distinct from anything the enrichment pipeline derived — see
@@ -441,6 +447,24 @@ export interface HouseholdMemberView {
  * - `needs_reauth` — the HOUSEHOLD's account must be reconnected by an owner.
  */
 export type HouseholdActionResult<T extends object = object> = ({ status: "ok" } & T) | { status: "reauth_required"; missingScope: string | null } | { status: "needs_reauth" };
+
+/**
+ * How far a change to the recipe box has got. In every case it is saved in Buttery.
+ * - `none` — the household has no account, so there is nowhere further to go.
+ * - `synced` — it is in the household space.
+ * - `pending` — it is owed to the space, and a later request will make the write.
+ * - `needs_reauth` — as `pending`, but an owner has to reconnect the account first.
+ */
+export type HouseholdSync = "none" | "synced" | "pending" | "needs_reauth";
+
+/** What the edit form starts from. */
+export interface RecipeForEdit {
+  recipeId: string;
+  record: RecipeRecordInput;
+  /** Set for an imported recipe, whose attribution stays the page it came from. */
+  sourceUrl: string | null;
+  imageUrl: string | null;
+}
 
 /** A household's account on the group host. `none` = created before accounts existed. */
 export type HouseholdAccountView =

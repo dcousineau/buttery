@@ -2,7 +2,7 @@ import { householdSpaceRef } from "@buttery/lexicons/household";
 import type { Kysely } from "kysely";
 import type { DB } from "#/db/types";
 import { getDb } from "#/lib/db";
-import { type GroupCall, authorizeGroupSession, callAsGroup, describeGroupHost, revokeGroupSession } from "#/lib/atproto/group-host";
+import { type GroupCall, authorizeGroupSession, callAsGroup, describeGroupHost, fetchAsGroup, revokeGroupSession } from "#/lib/atproto/group-host";
 import { GroupForbiddenError, GroupHostError, GroupSessionLostError, LastAdminError } from "#/lib/atproto/group-host-errors";
 import { AtprotoScopeError } from "#/lib/atproto/recipe-writes";
 import type { HouseholdAccountView, HouseholdActionResult } from "#/lib/api/types";
@@ -67,8 +67,17 @@ export function requireActive(group: GroupRef): GroupRef {
  * the latter.
  */
 export async function callAsHousehold<T = unknown>(group: GroupRef, nsid: string, call: GroupCall): Promise<T> {
+  return noticeLostGrant(group, () => callAsGroup<T>(group.groupDid, nsid, call));
+}
+
+/** {@link callAsHousehold} for a request whose body is not JSON (blobs). */
+export async function fetchAsHousehold(group: GroupRef, path: string, init: RequestInit): Promise<Response> {
+  return noticeLostGrant(group, () => fetchAsGroup(group.groupDid, path, init));
+}
+
+async function noticeLostGrant<T>(group: GroupRef, call: () => Promise<T>): Promise<T> {
   try {
-    return await callAsGroup<T>(group.groupDid, nsid, call);
+    return await call();
   } catch (err) {
     if (err instanceof GroupSessionLostError || err instanceof GroupForbiddenError) {
       await markNeedsReauth(group.householdId, group.authorizedByDid);

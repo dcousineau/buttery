@@ -3,6 +3,7 @@ import { Link, useRouter } from "@tanstack/react-router";
 import { type Mutation, useMutation, useMutationState, useQueryClient } from "@tanstack/react-query";
 import { Compass, CopyCheck, Plus, Replace, X } from "lucide-react";
 import { addRecipeToBoxMutation, addRecipeToHousehold, type HouseholdRecipeDetail, keys, mutationKeys, removeRecipeFromHousehold } from "#/lib/api";
+import { householdSyncNotice } from "#/lib/household-sync";
 import { OFFLINE_WRITE_HINT, useIsOnline } from "#/lib/offline/use-online";
 import { Button } from "#/components/ui/button";
 import { Img } from "#/components/ui/img";
@@ -78,8 +79,7 @@ function resolveCopy(variant: NotInBoxVariant, copy: Partial<NotInBoxCopy> | und
  * reader with both recipes rather than neither: an add that fails stops before
  * the remove and says so like any failed save; a remove that fails after the
  * add says the old copy is still there. Removing the copy is the same unbox the
- * detail pane's Remove does — it leaves the household, while its recipe row
- * (a draft) stays where it is.
+ * detail pane's Remove does.
  *
  * The toasts and the param clearing ride on the mutation's own options, not on
  * `mutate`'s per-call callbacks: a successful save removes both placements (the
@@ -113,8 +113,10 @@ export function useSaveToBox(householdId: string, recipeId: string, replaces?: s
         base.onSuccess?.(data, vars, ...rest),
         vars.replaces ? queryClient.invalidateQueries({ queryKey: keys.household.recipe(householdId, vars.replaces) }) : undefined,
       ]);
+      const notice = householdSyncNotice(data.household);
+      if (notice) pushToast(notice, { sticky: true });
       if (data.removedCopy === null) {
-        pushToast("Added to your box");
+        if (!notice) pushToast("Added to your box");
         return;
       }
       pushToast(data.removedCopy ? "Replaced your copy" : "Added this one, but couldn’t remove your old copy — it’s still in your box.", {

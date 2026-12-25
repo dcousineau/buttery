@@ -4,12 +4,12 @@ import duration from "dayjs/plugin/duration.js";
 import type { Main as RecipeRecord } from "@buttery/lexicons/exchange/recipe/recipe";
 import { validateRecipeRecord } from "#/lib/recipe-record";
 import type { FieldIssue, RecipeRecordInput } from "#/lib/recipe-record";
-import { labelForSlug, slugForToken, tokenForSlug } from "#/lib/recipe-vocab";
+import { labelForSlug, slugForToken } from "#/lib/recipe-vocab";
 
 dayjs.extend(duration);
 
-// Local recipe authoring: save a draft to the household box and/or publish it to
-// the author's atproto PDS. The wire contract is the exchange.recipe.recipe
+// Local recipe authoring: save a recipe to the household, edit it there, and
+// publish it to the author's atproto PDS. The wire contract is the exchange.recipe.recipe
 // record shape (minus the server-stamped $type/timestamps) wrapped in a thin
 // Buttery envelope. See docs/plans/2026-08-02-create-recipes.md §A2.
 //
@@ -28,7 +28,8 @@ dayjs.extend(duration);
 // screen can predict this module's verdict with the *same* schema instead of a second copy
 // of the length caps. Re-exported here because this module is still their public address.
 export type { FieldIssue, RecipeRecordInput };
-import type { AttributionChoice } from "#/lib/api/types";
+import type { AttributionChoice, HouseholdSync, RecipeForEdit } from "#/lib/api/types";
+import type { RecipeContent } from "./recipe-content";
 
 /**
  * A recipe's hero, as a save can refer to it — and there is only one way.
@@ -68,17 +69,30 @@ export interface SaveRecipeInput {
   image?: RecipeImageInput | null;
 }
 
+/**
+ * Wherever there is a `recipeId`, the recipe is saved in Buttery and boxed, and
+ * `household` says how far its record in the household space has got.
+ */
 export type SaveRecipeResult =
-  | { status: "ok"; recipeId: string; published: boolean }
+  | { status: "ok"; recipeId: string; published: boolean; household: HouseholdSync }
   | { status: "invalid"; issues: FieldIssue[] }
   | { status: "duplicate"; existingRecipeId: string }
-  // Publishing is turned off by the atproto-publishing kill switch. Any draft was
-  // still saved; `recipeId` points at it so the caller can land on the draft.
-  | { status: "publish_disabled"; recipeId: string }
+  // Publishing is turned off by the atproto-publishing kill switch. The recipe is
+  // still saved; `recipeId` points at it so the caller can land on it.
+  | { status: "publish_disabled"; recipeId: string; household: HouseholdSync }
   // The signed-in account's atproto grant predates the scopes publishing needs
-  // (see PERSONAL_SCOPE). The draft is saved; the caller must send the user back
+  // (see PERSONAL_SCOPE). The recipe is saved; the caller must send the user back
   // through authorization before the PDS write can succeed.
-  | { status: "reauth_required"; recipeId: string; missingScope: string | null };
+  | { status: "reauth_required"; recipeId: string; missingScope: string | null; household: HouseholdSync };
+
+export interface UpdateRecipeInput {
+  recipeId: string;
+  record: RecipeRecordInput;
+  /** A new photo, null to remove the one it has, or absent to leave it alone. */
+  image?: RecipeImageInput | null;
+}
+
+export type UpdateRecipeResult = { status: "ok"; household: HouseholdSync } | { status: "invalid"; issues: FieldIssue[] };
 
 // --- attribution enforcement --------------------------------------------
 
@@ -376,6 +390,47 @@ export const publishRecipe = createServerFn({ method: "POST" })
     return await runPublishExisting(getDb(), { did, householdId }, data.recipeId);
   });
 
+/** A recipe with no public record, as the edit form starts from it. Null when it cannot be edited here. */
+export const getRecipeForEdit = createServerFn({ method: "GET" })
+  .validator((data: { recipeId: string }) => ({ recipeId: String(data?.recipeId ?? "") }))
+  .handler(async ({ data }): Promise<RecipeForEdit | null> => {
+    const { getDb } = await import("#/lib/db");
+    const { assertMember } = await import("./authz");
+    const { activeContext } = await import("./recipe-context");
+    const { did, householdId } = await activeContext();
+    await assertMember(did, householdId);
+
+    return await runReadForEdit(getDb(), { did, householdId }, data.recipeId);
+  });
+
+/** Replace the content of a recipe with no public record. Any member may. */
+export const updateRecipe = createServerFn({ method: "POST" })
+  .validator((data: UpdateRecipeInput) => data)
+  .handler(async ({ data }): Promise<UpdateRecipeResult> => {
+    const { getDb } = await import("#/lib/db");
+    const { assertMember } = await import("./authz");
+    const { activeContext } = await import("./recipe-context");
+    const { did, householdId } = await activeContext();
+    await assertMember(did, householdId);
+
+    return await runUpdate(getDb(), { did, householdId }, data);
+  });
+
+/** Write a draft to the household's space, where its members' other apps can read it. */
+export const saveDraftToHousehold = createServerFn({ method: "POST" })
+  .validator((data: { recipeId: string }) => ({ recipeId: String(data?.recipeId ?? "") }))
+  .handler(async ({ data }): Promise<{ household: HouseholdSync }> => {
+    const { getDb } = await import("#/lib/db");
+    const { assertMember } = await import("./authz");
+    const { activeContext } = await import("./recipe-context");
+    const { markBoxStale, pushRecipes } = await import("./household/box-sync");
+    const { did, householdId } = await activeContext();
+    await assertMember(did, householdId);
+
+    await markBoxStale(getDb(), [data.recipeId], householdId);
+    return { household: await pushRecipes(householdId, [data.recipeId]) };
+  });
+
 // --- implementation ------------------------------------------------------
 
 import type { Kysely, Sql } from "kysely";
@@ -558,38 +613,50 @@ const runSave = createServerOnlyFn(async (db: Kysely<DB>, ctx: Ctx, input: SaveR
   });
   if (persisted.status === "invalid") return persisted;
   const { recipeId, record } = persisted;
+  const pushToHousehold = async () => {
+    const { pushRecipes } = await import("./household/box-sync");
+    return await pushRecipes(ctx.householdId, [recipeId]);
+  };
 
   if (!input.publish) {
-    return { status: "ok", recipeId, published: false };
+    return { status: "ok", recipeId, published: false, household: await pushToHousehold() };
   }
 
   // 4. Publish — gated by the atproto-publishing kill switch. If disabled, the
-  //    draft above is kept and we return without any PDS write.
+  //    recipe above is kept and we return without any PDS write.
   const { isAtprotoPublishEnabled } = await import("#/lib/posthog-server");
   if (!(await isAtprotoPublishEnabled(ctx.did))) {
-    return { status: "publish_disabled", recipeId };
+    return { status: "publish_disabled", recipeId, household: await pushToHousehold() };
   }
 
   // Pipe our stored bytes to the PDS as a blob (if the recipe has an image),
   // write the record with the ULID as rkey, then flip the row public +
-  // reconcile the sync tables. An under-scoped grant leaves the draft intact
-  // and asks the caller to re-authorize.
-  const scopeErr = await publishOrScopeError(db, ctx, recipeId, record);
-  if (scopeErr) return scopeErr;
-  return { status: "ok", recipeId, published: true };
+  // reconcile the sync tables. An under-scoped grant leaves the saved recipe
+  // intact and asks the caller to re-authorize. Either way the household's record
+  // comes last, so that it is written once and says how this turned out.
+  let scopeErr: ScopeRefusal | null;
+  try {
+    scopeErr = await publishOrScopeError(db, ctx, recipeId, record);
+  } catch (err) {
+    await pushToHousehold();
+    throw err;
+  }
+  const household = await pushToHousehold();
+  return scopeErr ? { ...scopeErr, household } : { status: "ok", recipeId, published: true, household };
 });
+
+interface ScopeRefusal {
+  status: "reauth_required";
+  recipeId: string;
+  missingScope: string | null;
+}
 
 /**
  * Run the PDS publish, translating an under-scoped atproto grant into a
  * `reauth_required` result. Any other failure propagates — publishing is
  * all-or-nothing and a real error should surface as one.
  */
-async function publishOrScopeError(
-  db: Kysely<DB>,
-  ctx: Ctx,
-  recipeId: string,
-  record: RecipeRecord,
-): Promise<{ status: "reauth_required"; recipeId: string; missingScope: string | null } | null> {
+async function publishOrScopeError(db: Kysely<DB>, ctx: Ctx, recipeId: string, record: RecipeRecord): Promise<ScopeRefusal | null> {
   const { AtprotoScopeError } = await import("#/lib/atproto/recipe-writes");
   try {
     await publishLocalRecipe(db, ctx, recipeId, record);
@@ -605,16 +672,18 @@ async function publishOrScopeError(
 const runPublishExisting = createServerOnlyFn(async (db: Kysely<DB>, ctx: Ctx, recipeId: string): Promise<SaveRecipeResult> => {
   if (!recipeId) return { status: "invalid", issues: [{ path: "recipeId", message: "Missing recipe." }] };
 
-  // Load the caller's own draft and rebuild the record for the PDS write.
-  const built = await buildRecordFromRow(db, ctx, recipeId);
-  if (!built) return { status: "invalid", issues: [{ path: "recipeId", message: "Draft not found." }] };
-  if (built.uri) return { status: "ok", recipeId, published: true }; // already public
+  const { pushRecipes } = await import("./household/box-sync");
+
+  // Rebuild the record for the PDS write from the household's own recipe.
+  const built = await readBoxedContent(db, ctx, recipeId);
+  if (!built) return { status: "invalid", issues: [{ path: "recipeId", message: "Recipe not found." }] };
+  if (built.uri) return { status: "ok", recipeId, published: true, household: await pushRecipes(ctx.householdId, [recipeId]) }; // already public
 
   // Stamp the record's timestamps before validating: `createdAt`/`updatedAt` are
   // required by the lexicon and are the server's to fill in (`recipe-record.ts`),
-  // and `buildRecordFromRow` reads the *author's* columns only. Without this,
-  // every publish of an existing draft fails validation with "Missing required
-  // key createdAt" and nothing ever reaches a PDS. A draft has never had a
+  // and `readRecipeContent` reads the *author's* columns only. Without this,
+  // every publish of an existing recipe fails validation with "Missing required
+  // key createdAt" and nothing ever reaches a PDS. This one has never had a public
   // record, so its creation is either the frozen stamp from a previous life or
   // this moment.
   const stampedAt = new Date().toISOString();
@@ -638,15 +707,84 @@ const runPublishExisting = createServerOnlyFn(async (db: Kysely<DB>, ctx: Ctx, r
     if (dup) return { status: "duplicate", existingRecipeId: dup.id };
   }
 
-  // Kill switch — publishing an existing draft is blocked the same way.
+  // Kill switch — publishing an existing recipe is blocked the same way.
   const { isAtprotoPublishEnabled } = await import("#/lib/posthog-server");
   if (!(await isAtprotoPublishEnabled(ctx.did))) {
-    return { status: "publish_disabled", recipeId };
+    return { status: "publish_disabled", recipeId, household: await pushRecipes(ctx.householdId, [recipeId]) };
   }
 
   const scopeErr = await publishOrScopeError(db, ctx, recipeId, validated.record);
-  if (scopeErr) return scopeErr;
-  return { status: "ok", recipeId, published: true };
+  const household = await pushRecipes(ctx.householdId, [recipeId]);
+  return scopeErr ? { ...scopeErr, household } : { status: "ok", recipeId, published: true, household };
+});
+
+// --- editing a recipe with no public record ------------------------------
+
+const PUBLIC_IS_FIXED = "This recipe is public, so it can’t be edited here.";
+
+/**
+ * The source URL an import recorded. A recipe that has one keeps the attribution
+ * the server derived from it, whatever an edit sends (see `resolveAttribution`).
+ */
+async function importedFrom(db: Kysely<DB>, recipeId: string, content: RecipeContent): Promise<string | null> {
+  const { getRecipeMeta } = await import("./recipe-meta");
+  return (await getRecipeMeta(db, recipeId, DEDUPE_NS)).source_url_key ? content.sourceUrl : null;
+}
+
+export const runReadForEdit = createServerOnlyFn(async (db: Kysely<DB>, ctx: Ctx, recipeId: string): Promise<RecipeForEdit | null> => {
+  const content = await readBoxedContent(db, ctx, recipeId);
+  if (!content || content.uri) return null;
+  const image = await db.selectFrom("recipe_pending_image").select("object_key").where("recipe_id", "=", recipeId).executeTakeFirst();
+  const { presignDownload } = await import("#/lib/blob-storage");
+  return {
+    recipeId,
+    record: content.record,
+    sourceUrl: await importedFrom(db, recipeId, content),
+    imageUrl: image ? await presignDownload(image.object_key) : null,
+  };
+});
+
+export const runUpdate = createServerOnlyFn(async (db: Kysely<DB>, ctx: Ctx, input: UpdateRecipeInput): Promise<UpdateRecipeResult> => {
+  const { sql } = await import("kysely");
+  const { markBoxStale, pushRecipes } = await import("./household/box-sync");
+  const { recipeId } = input;
+
+  const result = await db.transaction().execute(async (trx): Promise<{ status: "ok" } | { status: "invalid"; issues: FieldIssue[] }> => {
+    // Locked, so that two members saving at once are applied one after the other.
+    const locked = await trx.selectFrom("recipe").select("id").where("id", "=", recipeId).forUpdate().executeTakeFirst();
+    const before = locked && (await readBoxedContent(trx, ctx, recipeId));
+    if (!before) return { status: "invalid", issues: [{ path: "recipeId", message: "Recipe not found." }] };
+    if (before.uri) return { status: "invalid", issues: [{ path: "recipeId", message: PUBLIC_IS_FIXED }] };
+
+    const importUrl = await importedFrom(trx, recipeId, before);
+    const attribution = importUrl ? before.record.attribution : resolveAttribution(input.record, null);
+    if (!attribution) return { status: "invalid", issues: [{ path: "attribution", message: "Choose where this recipe came from." }] };
+
+    const now = new Date().toISOString();
+    const validated = validateRecipeRecord({ $type: "exchange.recipe.recipe", ...input.record, attribution, createdAt: before.createdAt ?? now, updatedAt: now });
+    if (validated.status === "invalid") return { status: "invalid", issues: validated.issues };
+    const { record } = validated;
+
+    await trx
+      .updateTable("recipe")
+      .set({ ...recipeColumns(record), record_updated_at: record.updatedAt })
+      .where("id", "=", recipeId)
+      .execute();
+    await writeChildren(trx, recipeId, record, sql);
+    await writeDerivedState(trx, recipeId, await computeDedupeKeys(record, importUrl));
+    await markBoxStale(trx, [recipeId]);
+    return { status: "ok" };
+  });
+  if (result.status === "invalid") return result;
+
+  if (input.image === null) {
+    await clearPendingImage(db, recipeId);
+    await markBoxStale(db, [recipeId]);
+  } else if (input.image) await storeRecipeImage(db, ctx.did, recipeId, input.image, input.record.name);
+
+  const { enqueueEnrich } = await import("./enrichment-queue");
+  await enqueueEnrich(recipeId);
+  return { status: "ok", household: await pushRecipes(ctx.householdId, [recipeId]) };
 });
 
 /**
@@ -666,32 +804,17 @@ async function inTransaction<T>(db: Kysely<DB>, fn: (trx: Kysely<DB>) => Promise
 // keys that make it findable by every later dedupe pass (§6.6).
 async function insertLocalRecipe(db: Kysely<DB>, ctx: Ctx, id: string, record: RecipeRecord, dedupeKeys: DedupeKeys): Promise<void> {
   const { sql } = await import("kysely");
-  const { setRecipeMeta } = await import("./recipe-meta");
+  const { markBoxStale } = await import("./household/box-sync");
   await inTransaction(db, async (trx) => {
     await trx
       .insertInto("recipe")
       .values({
         id,
         origin: "local",
-        // Stays a draft until `publishLocalRecipe` puts a public record behind it.
+        // Says only that there is no public record, until `publishLocalRecipe`
+        // makes one. Whether a household holds it in its space is on the box row.
         visibility: "draft",
-        name: record.name,
-        description: record.text ?? null,
-        recipe_yield: record.recipeYield ?? null,
-        prep_time: record.prepTime ?? null,
-        cook_time: record.cookTime ?? null,
-        total_time: record.totalTime ?? null,
-        prep_time_seconds: durationSeconds(record.prepTime),
-        cook_time_seconds: durationSeconds(record.cookTime),
-        total_time_seconds: durationSeconds(record.totalTime),
-        cooking_method: slugForToken("cooking_method", record.cookingMethod),
-        recipe_cuisine: slugForToken("cuisine", record.recipeCuisine),
-        recipe_category: slugForToken("category", record.recipeCategory),
-        suitable_for_diet: mapDietSlugs(record.suitableForDiet),
-        calories: record.nutrition?.calories ?? null,
-        fat_content: numOrNull(record.nutrition?.fatContent),
-        protein_content: numOrNull(record.nutrition?.proteinContent),
-        carbohydrate_content: numOrNull(record.nutrition?.carbohydrateContent),
+        ...recipeColumns(record),
         record_created_at: record.createdAt,
         record_updated_at: record.updatedAt,
       })
@@ -706,29 +829,60 @@ async function insertLocalRecipe(db: Kysely<DB>, ctx: Ctx, id: string, record: R
       .values({ household_id: ctx.householdId, recipe_id: id, added_by_did: ctx.did })
       .onConflict((oc) => oc.columns(["household_id", "recipe_id"]).doNothing())
       .execute();
+    await markBoxStale(trx, [id], ctx.householdId);
 
-    // Dedupe sidecar (§6). A recipe with no usable source URL simply has no
-    // `source_url_key` row — an absent key and a null key are the same thing to
-    // every reader, and writing null would make the value index carry noise.
-    // NEVER published; `recipe_meta` is Buttery-only (§2.3).
-    await setRecipeMeta(trx, id, DEDUPE_NS, {
-      content_fp: dedupeKeys.contentFp,
-      ...(dedupeKeys.sourceUrlKey ? { source_url_key: dedupeKeys.sourceUrlKey } : {}),
-    });
-
-    // Mark this recipe's enrichment stale in the same transaction as the recipe
-    // itself (§9/D3) — the durable signal that the `enrich` step's fingerprint
-    // check (§7.1 step 2) has something new to look at. `classifier_version` and
-    // `input_hash` are deliberately left alone: they are what let an unchanged
-    // re-save short-circuit back to `status='ok'` without running a classifier.
-    // The best-effort enqueue happens after this transaction commits — see
-    // `persistRecipeDraft`.
-    await trx
-      .insertInto("recipe_enrichment")
-      .values({ recipe_id: id, status: "stale" })
-      .onConflict((oc) => oc.column("recipe_id").doUpdateSet({ status: "stale" }))
-      .execute();
+    await writeDerivedState(trx, id, dedupeKeys);
   });
+}
+
+/** What Buttery derives from a recipe's content, to be redone whenever that changes. */
+async function writeDerivedState(trx: Kysely<DB>, id: string, dedupeKeys: DedupeKeys): Promise<void> {
+  const { setRecipeMeta } = await import("./recipe-meta");
+
+  // Dedupe sidecar (§6). A recipe with no usable source URL simply has no
+  // `source_url_key` row — an absent key and a null key are the same thing to
+  // every reader, and writing null would make the value index carry noise.
+  // NEVER published; `recipe_meta` is Buttery-only (§2.3).
+  await setRecipeMeta(trx, id, DEDUPE_NS, {
+    content_fp: dedupeKeys.contentFp,
+    ...(dedupeKeys.sourceUrlKey ? { source_url_key: dedupeKeys.sourceUrlKey } : {}),
+  });
+
+  // Mark this recipe's enrichment stale in the same transaction as the recipe
+  // itself (§9/D3) — the durable signal that the `enrich` step's fingerprint
+  // check (§7.1 step 2) has something new to look at. `classifier_version` and
+  // `input_hash` are deliberately left alone: they are what let an unchanged
+  // re-save short-circuit back to `status='ok'` without running a classifier.
+  // The best-effort enqueue happens after this transaction commits — see
+  // `persistRecipeDraft`.
+  await trx
+    .insertInto("recipe_enrichment")
+    .values({ recipe_id: id, status: "stale" })
+    .onConflict((oc) => oc.column("recipe_id").doUpdateSet({ status: "stale" }))
+    .execute();
+}
+
+/** The authored columns of `recipe`, from the record. */
+function recipeColumns(record: RecipeRecord) {
+  return {
+    name: record.name,
+    description: record.text ?? null,
+    recipe_yield: record.recipeYield ?? null,
+    prep_time: record.prepTime ?? null,
+    cook_time: record.cookTime ?? null,
+    total_time: record.totalTime ?? null,
+    prep_time_seconds: durationSeconds(record.prepTime),
+    cook_time_seconds: durationSeconds(record.cookTime),
+    total_time_seconds: durationSeconds(record.totalTime),
+    cooking_method: slugForToken("cooking_method", record.cookingMethod),
+    recipe_cuisine: slugForToken("cuisine", record.recipeCuisine),
+    recipe_category: slugForToken("category", record.recipeCategory),
+    suitable_for_diet: mapDietSlugs(record.suitableForDiet),
+    calories: record.nutrition?.calories ?? null,
+    fat_content: numOrNull(record.nutrition?.fatContent),
+    protein_content: numOrNull(record.nutrition?.proteinContent),
+    carbohydrate_content: numOrNull(record.nutrition?.carbohydrateContent),
+  };
 }
 
 // Re-derive the child rows (ingredient/instruction/keyword/attribution/image/
@@ -854,6 +1008,10 @@ export async function storeRecipeImage(db: Kysely<DB>, did: string, recipeId: st
     .onConflict((oc) => oc.column("recipe_id").doUpdateSet(row))
     .execute();
 
+  // The photo is part of the household's record too.
+  const { markBoxStale } = await import("./household/box-sync");
+  await markBoxStale(db, [recipeId]);
+
   // The replaced object has no reader left. Best-effort and *after* the row
   // moves: an orphan costs storage, deleting first and failing to write loses a
   // photo the user still has.
@@ -902,7 +1060,9 @@ async function clearPendingImage(db: Kysely<DB>, recipeId: string): Promise<void
  */
 async function publishLocalRecipe(db: Kysely<DB>, ctx: Ctx, recipeId: string, record: RecipeRecord): Promise<void> {
   const { sql } = await import("kysely");
+  const { getBlobCidString } = await import("@atproto/lex");
   const { createRecipe, uploadRecipeImage } = await import("#/lib/atproto/recipe-writes");
+  const { markBoxStale } = await import("./household/box-sync");
 
   const pending = await readPendingImage(db, recipeId);
   const imageAlt = pending?.alt ?? null;
@@ -912,8 +1072,7 @@ async function publishLocalRecipe(db: Kysely<DB>, ctx: Ctx, recipeId: string, re
   let imageBlobMeta: { cid: string; mime: string; size: number } | null = null;
   if (pending) {
     const blob = await uploadRecipeImage(ctx.did, pending.bytes, pending.mime);
-    const ref = blob as { ref?: { $link?: string }; mimeType?: string; size?: number };
-    imageBlobMeta = { cid: ref.ref?.$link ?? "", mime: ref.mimeType ?? pending.mime, size: ref.size ?? pending.bytes.byteLength };
+    imageBlobMeta = { cid: getBlobCidString(blob), mime: blob.mimeType, size: pending.bytes.byteLength };
     toPublish = {
       ...toPublish,
       embed: { $type: "exchange.recipe.recipe#imagesEmbed", images: [{ alt: imageAlt ?? "", image: blob }] },
@@ -925,7 +1084,16 @@ async function publishLocalRecipe(db: Kysely<DB>, ctx: Ctx, recipeId: string, re
   const publishedAt = new Date().toISOString();
 
   await db.transaction().execute(async (trx) => {
-    await trx.updateTable("recipe").set({ visibility: "public", did: ctx.did, rkey: recipeId, uri, cid, rev, published_at: publishedAt }).where("id", "=", recipeId).execute();
+    // The content too: a member may have edited it since `record` was read, and
+    // the row has to say what the public record says.
+    await writeChildren(trx, recipeId, record, sql);
+    await trx
+      .updateTable("recipe")
+      .set({ ...recipeColumns(record), visibility: "public", did: ctx.did, rkey: recipeId, uri, cid, rev, published_at: publishedAt })
+      .where("id", "=", recipeId)
+      .execute();
+    // The household's record now points at the public one instead of holding the recipe.
+    await markBoxStale(trx, [recipeId]);
 
     // Persist the published image as a rendered recipe_image row (renders via CDN).
     await trx.deleteFrom("recipe_image").where("recipe_id", "=", recipeId).execute();
@@ -1004,65 +1172,12 @@ async function publishLocalRecipe(db: Kysely<DB>, ctx: Ctx, recipeId: string, re
   await clearPendingImage(db, recipeId);
 }
 
-// Rebuild the record + envelope facts from a stored local row (publish-later).
-async function buildRecordFromRow(
-  db: Kysely<DB>,
-  ctx: Ctx,
-  recipeId: string,
-): Promise<{ record: RecipeRecordInput; createdAt: string | null; uri: string | null; sourceUrl: string | null } | null> {
-  // Ownership: the recipe must be boxed in the caller's active household.
-  const row = await db
-    .selectFrom("recipe as r")
-    .innerJoin("household_recipe as hr", "hr.recipe_id", "r.id")
-    .selectAll("r")
-    .where("r.id", "=", recipeId)
-    .where("hr.household_id", "=", ctx.householdId)
-    .executeTakeFirst();
-  if (!row) return null;
-
-  const [ingredients, instructions, keywords, attribution] = await Promise.all([
-    db.selectFrom("recipe_ingredient").select("text").where("recipe_id", "=", recipeId).orderBy("ordinal").execute(),
-    db.selectFrom("recipe_instruction").select("text").where("recipe_id", "=", recipeId).orderBy("ordinal").execute(),
-    db.selectFrom("recipe_keyword").select("keyword").where("recipe_id", "=", recipeId).execute(),
-    db.selectFrom("recipe_attribution").selectAll().where("recipe_id", "=", recipeId).executeTakeFirst(),
-  ]);
-
-  const record: RecipeRecordInput = {
-    name: row.name,
-    text: row.description ?? "",
-    ingredients: ingredients.map((r) => r.text),
-    instructions: instructions.map((r) => r.text),
-    keywords: keywords.length ? keywords.map((r) => r.keyword) : undefined,
-    recipeYield: row.recipe_yield ?? undefined,
-    prepTime: row.prep_time ?? undefined,
-    cookTime: row.cook_time ?? undefined,
-    totalTime: row.total_time ?? undefined,
-    cookingMethod: tokenForSlug("cooking_method", row.cooking_method) ?? undefined,
-    recipeCuisine: tokenForSlug("cuisine", row.recipe_cuisine) ?? undefined,
-    recipeCategory: tokenForSlug("category", row.recipe_category) ?? undefined,
-    suitableForDiet: row.suitable_for_diet?.length ? (row.suitable_for_diet.map((s) => tokenForSlug("diet", s)).filter(Boolean) as RecipeRecord["suitableForDiet"]) : undefined,
-    attribution: (attribution?.raw as RecipeRecord["attribution"]) ?? undefined,
-    nutrition:
-      row.calories != null || row.fat_content != null || row.protein_content != null || row.carbohydrate_content != null
-        ? {
-            calories: row.calories ?? undefined,
-            fatContent: row.fat_content ?? undefined,
-            proteinContent: row.protein_content ?? undefined,
-            carbohydrateContent: row.carbohydrate_content ?? undefined,
-          }
-        : undefined,
-  };
-
-  // No image lookup here on purpose: publishing reads the object the recipe
-  // already points at (`publishLocalRecipe`), which is the only place that needs
-  // the bytes and the only place that should know where they live.
-
-  const sourceUrl = attribution?.kind === "website" ? attribution.url : null;
-  // The record's frozen `createdAt` if this row ever carried one, else when the
-  // local row came into being. Never `now` here — the caller decides that, and
-  // only when there is nothing truer to use.
-  const createdAt = (row.record_created_at ?? row.indexed_at)?.toISOString() ?? null;
-  return { record, createdAt, uri: row.uri, sourceUrl };
+/** A recipe's content, if it is boxed in the caller's active household. */
+async function readBoxedContent(db: Kysely<DB>, ctx: Ctx, recipeId: string): Promise<RecipeContent | null> {
+  const boxed = await db.selectFrom("household_recipe").select("recipe_id").where("household_id", "=", ctx.householdId).where("recipe_id", "=", recipeId).executeTakeFirst();
+  if (!boxed) return null;
+  const { readRecipeContent } = await import("./recipe-content");
+  return await readRecipeContent(db, recipeId);
 }
 
 // --- small helpers -------------------------------------------------------

@@ -5,6 +5,7 @@ import { getDb } from "#/lib/db";
 import { callHostAsPerson } from "#/lib/atproto/group-host";
 import { loadLiveMembership } from "../authz";
 import { importMemberRecipes } from "./autoimport";
+import { flushHousehold } from "./box-sync";
 import { InvalidInvite, InviteHouseholdGone, InviteNotForYou, type Role } from "./errors";
 import { deleteGroupMembership, loadHouseholdGroup, putGroupMembership, requireActive, withHouseholdGroup } from "./group";
 import { type Invite, assessInviteForAcceptance } from "./invite-assess";
@@ -33,9 +34,11 @@ export async function joinByInvite(caller: { did: string; sessionId: string }, k
   }
 
   try {
-    return await getDb()
+    const joined = await getDb()
       .transaction()
       .execute((trx) => commitJoin(trx, caller, key));
+    void flushHousehold(joined.householdId);
+    return joined;
   } catch (err) {
     if (!alreadyIn) await undoAdmission(invite.household_id, caller.did);
     throw err;
