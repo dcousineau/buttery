@@ -31,7 +31,7 @@ export const Route = createFileRoute("/household/recipes_/import")({
 });
 
 function ImportPage() {
-  const { name } = Route.useLoaderData();
+  const { name, hasAccount } = Route.useLoaderData();
   const importer = useMemo(() => requireImporter(DEFAULT_IMPORTER_ID), []);
   const session = useImportSession({ importer });
   const { state, dispatch, announcement } = session;
@@ -80,7 +80,7 @@ function ImportPage() {
       ) : state.phase === "committing" ? (
         <ImportCommittingScreen state={state} onRetry={session.retryChunk} onCancel={() => dispatch({ type: "finalized" })} />
       ) : (
-        <ImportDoneScreen state={state} importerLabel={importer.label} householdName={name} onRestart={session.cancel} />
+        <ImportDoneScreen state={state} importerLabel={importer.label} householdName={name} hasAccount={hasAccount} onRestart={session.cancel} />
       )}
     </div>
   );

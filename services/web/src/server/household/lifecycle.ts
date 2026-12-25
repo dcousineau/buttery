@@ -6,6 +6,7 @@ import { GroupHostError } from "#/lib/atproto/group-host-errors";
 import { AtprotoScopeError } from "#/lib/atproto/recipe-writes";
 import { assertMember } from "../authz";
 import { importMemberRecipes } from "./autoimport";
+import { flushHousehold } from "./box-sync";
 import { HouseholdAccountError } from "./errors";
 import { type GroupRef, callAsHousehold, forgetGroupSession, loadHouseholdGroup, requireActive, withHouseholdGroup } from "./group";
 import { ABOUT_NSID, groupHandle, HOUSEHOLD_SPACE_POLICY, metaSpaceRef } from "./group-mapping";
@@ -30,6 +31,7 @@ export async function createHouseholdWithGroup(founder: { did: string; sessionId
     const reason = err instanceof GroupHostError ? err.message : "Something went wrong while setting up its account.";
     throw new HouseholdAccountError(`Your household wasn’t created. ${reason}`, { cause: err });
   }
+  void flushHousehold(id);
   return { id, name: founder.name, role: "owner" };
 }
 

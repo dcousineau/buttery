@@ -134,10 +134,11 @@ function RecipesLayoutColumns({ householdId }: { householdId: string }) {
   // offers the same swap as the detail pane's bar.
   const { replaces } = useSearch({ strict: false });
 
-  // The full-page create form (`/household/recipes/new`) renders full width — the
-  // ledger + column + picker are suppressed for it (plan §A5: the form is a full page).
+  // The full-page form (`/household/recipes/new`, `/household/recipes/$id/edit`)
+  // renders full width — the ledger + column + picker are suppressed for it (plan
+  // §A5: the form is a full page).
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const onNewForm = pathname.endsWith("/recipes/new");
+  const onForm = /\/recipes\/(new|[^/]+\/edit)$/.test(pathname);
 
   // One resolver for both columns: the tree's highlight and the ledger's rows
   // are the same decision, and two copies of it would drift.
@@ -150,7 +151,7 @@ function RecipesLayoutColumns({ householdId }: { householdId: string }) {
 
   return (
     <Pane>
-      {!onNewForm && (
+      {!onForm && (
         <>
           <CollectionsColumn id={COLLECTIONS_PANEL_ID} householdId={householdId} open={collectionsColumn.open} hasSelection={hasSelection} />
           {/*
@@ -178,7 +179,7 @@ function RecipesLayoutColumns({ householdId }: { householdId: string }) {
           </div>
         </>
       )}
-      <section className={cn("min-h-0 min-w-0 flex-1 flex-col bg-background", onNewForm || hasSelection ? "flex" : "hidden lg:flex")}>
+      <section className={cn("min-h-0 min-w-0 flex-1 flex-col bg-background", onForm || hasSelection ? "flex" : "hidden lg:flex")}>
         <Outlet />
       </section>
     </Pane>

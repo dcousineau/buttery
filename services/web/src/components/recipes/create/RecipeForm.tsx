@@ -13,13 +13,15 @@ import { Separator } from "#/components/ui/separator";
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "#/components/ui/accordion";
 import { ConfirmDialog } from "#/components/ConfirmDialog";
 import { Spinner } from "#/components/ui/spinner";
-import { RECIPE_VOCAB, slugForLabel, slugForToken, tokenForSlug } from "#/lib/recipe-vocab";
+import { EMPTY_FIELDS, type RecipeFields, fieldsFromRecord, isoToMinutes, recordFromFields } from "#/lib/recipe-form";
+import { RECIPE_VOCAB, slugForLabel, slugForToken } from "#/lib/recipe-vocab";
 import { useHydratedSession } from "#/lib/auth-client";
 import { reconnectAtproto } from "#/lib/atproto-reauth";
-import { type AttributionState, EMPTY_ATTRIBUTION, attributionComplete, buildAttribution } from "#/lib/recipe-attribution";
+import { attributionComplete, buildAttribution } from "#/lib/recipe-attribution";
 import { deriveSource } from "#/lib/recipe-provenance";
 import { PUBLISH_DISABLED_MESSAGE } from "#/lib/publish-feedback";
-import { type FieldIssue, getImportPrefill, keys, type RecipeRecordInput, saveRecipe } from "#/lib/api";
+import { householdSyncNotice } from "#/lib/household-sync";
+import { errorMessage, type FieldIssue, getImportPrefill, type HouseholdSync, keys, type RecipeForEdit, type RecipeRecordInput, saveRecipe, updateRecipe } from "#/lib/api";
 import { useRecipesView } from "../context";
 import type { RecipeViewData } from "../RecipeView";
 import { type EditorMode } from "./LineEditor";
@@ -28,7 +30,7 @@ import { InstructionsEditor } from "./InstructionsEditor";
 import { AttributionCard } from "./AttributionCard";
 import { PreviewDialog } from "./PreviewDialog";
 import { DuplicateDialog } from "./DuplicateDialog";
-import { PhotoField, useRecipePhoto } from "./PhotoField";
+import { PhotoField, type PhotoState, useRecipePhoto } from "./PhotoField";
 
 function hostOf(url: string): string | null {
   try {
@@ -37,24 +39,24 @@ function hostOf(url: string): string | null {
     return null;
   }
 }
-function minutesToIso(min: string): string | undefined {
-  const n = Number.parseInt(min, 10);
-  if (!Number.isFinite(n) || n <= 0) return undefined;
-  const h = Math.floor(n / 60);
-  const m = n % 60;
-  return `PT${h ? `${h}H` : ""}${m ? `${m}M` : ""}`;
-}
-/** ISO-8601 duration → whole-minute string for the number field (import prefill). */
-function isoToMinutes(iso: string | undefined): string {
-  if (!iso) return "";
-  const m = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:\d+S)?)?$/i.exec(iso.trim());
-  if (!m) return "";
-  const mins = Number(m[1] ?? 0) * 24 * 60 + Number(m[2] ?? 0) * 60 + Number(m[3] ?? 0);
-  return mins > 0 ? String(mins) : "";
-}
-
-/** Recipe create/import form. Save is gated on attribution; import locks it to the source URL. */
-export function RecipeForm({ householdName, sourceUrl: initialSourceUrl, importId }: { householdName: string; sourceUrl: string | null; importId?: string | null }) {
+/**
+ * Recipe create, import and edit form. Save is gated on attribution; import locks
+ * it to the source URL. With `edit` it changes that recipe instead of making one.
+ */
+export function RecipeForm({
+  householdName,
+  hasAccount,
+  sourceUrl: initialSourceUrl,
+  importId,
+  edit,
+}: {
+  householdName: string;
+  /** Whether the household has its own account, and so a space for its recipes to live in. */
+  hasAccount: boolean;
+  sourceUrl: string | null;
+  importId?: string | null;
+  edit?: RecipeForEdit;
+}) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { householdId } = useRouteContext({ from: "/household/recipes" });
@@ -68,39 +70,27 @@ export function RecipeForm({ householdName, sourceUrl: initialSourceUrl, importI
   const [sourceUrl, setSourceUrl] = useState<string | null>(initialSourceUrl);
   const imported = sourceUrl != null;
 
-  const [name, setName] = useState("");
-  const [text, setText] = useState("");
-  const [ingredients, setIngredients] = useState<string[]>([""]);
-  const [instructions, setInstructions] = useState<string[]>([""]);
-  const [ingMode, setIngMode] = useState<EditorMode>(imported ? "rows" : "paste");
-  const [insMode, setInsMode] = useState<EditorMode>(imported ? "rows" : "paste");
-  const [keywords, setKeywords] = useState<string[]>([]);
-  const [prep, setPrep] = useState("");
-  const [cook, setCook] = useState("");
-  const [recipeYield, setRecipeYield] = useState("");
-  const [cuisine, setCuisine] = useState("");
-  const [category, setCategory] = useState("");
-  const [method, setMethod] = useState("");
-  const [diet, setDiet] = useState("");
-  const [calories, setCalories] = useState("");
-  const [protein, setProtein] = useState("");
-  const [fat, setFat] = useState("");
-  const [carbs, setCarbs] = useState("");
-  const [attr, setAttr] = useState<AttributionState>({ ...EMPTY_ATTRIBUTION });
-  const photo = useRecipePhoto();
+  const [fields, setFields] = useState<RecipeFields>(() => (edit ? fieldsFromRecord(edit.record) : EMPTY_FIELDS));
+  const set = <K extends keyof RecipeFields>(key: K) => {
+    return (value: RecipeFields[K]) => setFields((prev) => ({ ...prev, [key]: value }));
+  };
+  const { name, text, ingredients, instructions, keywords, category, calories, protein, fat, carbs, attribution } = fields;
+  const [ingMode, setIngMode] = useState<EditorMode>(imported || edit ? "rows" : "paste");
+  const [insMode, setInsMode] = useState<EditorMode>(imported || edit ? "rows" : "paste");
+  const photo = useRecipePhoto(edit?.imageUrl);
   const { state: photoState, stageRemote } = photo;
 
   const [previewOpen, setPreviewOpen] = useState(false);
   const [confirmPublish, setConfirmPublish] = useState(false);
   const [duplicateId, setDuplicateId] = useState<string | null>(null);
-  const [pending, setPending] = useState<null | "draft" | "publish">(null);
+  const [pending, setPending] = useState<null | "save" | "publish">(null);
   const [issues, setIssues] = useState<FieldIssue[]>([]);
-  // The draft saved but the PDS refused the write: this account's atproto grant
+  // The recipe saved but the PDS refused the write: this account's atproto grant
   // predates the scopes publishing needs, so it has to be re-authorized.
   const [needsReauth, setNeedsReauth] = useState(false);
   const [reauthPending, setReauthPending] = useState(false);
 
-  const attrDone = imported || attributionComplete(attr);
+  const attrDone = imported || attributionComplete(attribution);
   const saveDisabled = !attrDone || photo.busy || pending != null;
   const importHost = imported && sourceUrl ? hostOf(sourceUrl) : null;
 
@@ -113,32 +103,28 @@ export function RecipeForm({ householdName, sourceUrl: initialSourceUrl, importI
       if (cancelled || !payload) return;
       const r = payload.recipe;
       setSourceUrl(payload.sourceUrl);
-      if (r.name) setName(r.name);
-      if (r.text) setText(r.text);
-      if (r.ingredients?.length) {
-        setIngredients(r.ingredients);
-        setIngMode("rows");
-      }
-      if (r.instructions?.length) {
-        setInstructions(r.instructions);
-        setInsMode("rows");
-      }
-      if (r.keywords?.length) setKeywords(r.keywords);
-      setPrep(isoToMinutes(r.prepTime));
-      setCook(isoToMinutes(r.cookTime));
-      if (r.recipeYield) setRecipeYield(r.recipeYield);
-      const cSlug = slugForLabel("cuisine", r.vocab?.cuisine);
-      if (cSlug) setCuisine(cSlug);
-      const catSlug = slugForLabel("category", r.vocab?.category);
-      if (catSlug) setCategory(catSlug);
-      const mSlug = slugForLabel("cooking_method", r.vocab?.method);
-      if (mSlug) setMethod(mSlug);
-      const dSlug = r.suitableForDiet?.length ? slugForToken("diet", r.suitableForDiet[0]) : null;
-      if (dSlug) setDiet(dSlug);
-      if (r.nutrition?.calories != null) setCalories(String(r.nutrition.calories));
-      if (r.nutrition?.fatContent) setFat(String(r.nutrition.fatContent));
-      if (r.nutrition?.proteinContent) setProtein(String(r.nutrition.proteinContent));
-      if (r.nutrition?.carbohydrateContent) setCarbs(String(r.nutrition.carbohydrateContent));
+      const incoming: Partial<RecipeFields> = {
+        name: r.name || undefined,
+        text: r.text || undefined,
+        ingredients: r.ingredients?.length ? r.ingredients : undefined,
+        instructions: r.instructions?.length ? r.instructions : undefined,
+        keywords: r.keywords?.length ? r.keywords : undefined,
+        prep: isoToMinutes(r.prepTime),
+        cook: isoToMinutes(r.cookTime),
+        recipeYield: r.recipeYield || undefined,
+        cuisine: slugForLabel("cuisine", r.vocab?.cuisine) ?? undefined,
+        category: slugForLabel("category", r.vocab?.category) ?? undefined,
+        method: slugForLabel("cooking_method", r.vocab?.method) ?? undefined,
+        diet: slugForToken("diet", r.suitableForDiet?.[0]) ?? undefined,
+        calories: r.nutrition?.calories != null ? String(r.nutrition.calories) : undefined,
+        fat: r.nutrition?.fatContent ? String(r.nutrition.fatContent) : undefined,
+        protein: r.nutrition?.proteinContent ? String(r.nutrition.proteinContent) : undefined,
+        carbs: r.nutrition?.carbohydrateContent ? String(r.nutrition.carbohydrateContent) : undefined,
+      };
+      // What the page did not say leaves the field as it is.
+      setFields((prev) => ({ ...prev, ...Object.fromEntries(Object.entries(incoming).filter(([, value]) => value !== undefined)) }));
+      if (incoming.ingredients) setIngMode("rows");
+      if (incoming.instructions) setInsMode("rows");
       if (r.imageUrl) void stageRemote(r.imageUrl, hostOf(payload.sourceUrl));
     })();
     return () => {
@@ -147,32 +133,9 @@ export function RecipeForm({ householdName, sourceUrl: initialSourceUrl, importI
   }, [importId, stageRemote]);
 
   function buildRecord(): RecipeRecordInput {
-    const nutrition =
-      calories || protein || fat || carbs
-        ? {
-            calories: calories ? Number.parseInt(calories, 10) : undefined,
-            fatContent: fat || undefined,
-            proteinContent: protein || undefined,
-            carbohydrateContent: carbs || undefined,
-          }
-        : undefined;
-    return {
-      name: name.trim(),
-      text: text.trim(),
-      ingredients: ingredients.filter((l) => l.trim()),
-      instructions: instructions.filter((l) => l.trim()),
-      keywords: keywords.length ? keywords : undefined,
-      prepTime: minutesToIso(prep),
-      cookTime: minutesToIso(cook),
-      recipeYield: recipeYield.trim() || undefined,
-      cookingMethod: tokenForSlug("cooking_method", method) ?? undefined,
-      recipeCuisine: tokenForSlug("cuisine", cuisine) ?? undefined,
-      recipeCategory: tokenForSlug("category", category) ?? undefined,
-      suitableForDiet: diet ? ([tokenForSlug("diet", diet)].filter(Boolean) as RecipeRecordInput["suitableForDiet"]) : undefined,
-      nutrition,
-      // Imports: the server derives attribution from sourceUrl.
-      attribution: imported ? undefined : (buildAttribution(attr) as RecipeRecordInput["attribution"]),
-    };
+    const record = recordFromFields(fields, edit?.record);
+    // The server derives an import's attribution from where it came from.
+    return imported ? { ...record, attribution: undefined } : record;
   }
 
   // The parent layout's query observer stays mounted under this form and won't
@@ -181,25 +144,54 @@ export function RecipeForm({ householdName, sourceUrl: initialSourceUrl, importI
     await queryClient.invalidateQueries({ queryKey: keys.household.recipes(householdId) });
   }
 
+  function sayIfHeldBack(sync: HouseholdSync) {
+    const notice = householdSyncNotice(sync);
+    if (notice) pushToast(notice, { sticky: true });
+  }
+
+  function showIssues(found: FieldIssue[]) {
+    setIssues(found);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  async function submitEdit({ recipeId, imageUrl }: RecipeForEdit) {
+    setPending("save");
+    setIssues([]);
+    try {
+      const image = photoState.status === "ready" ? newPhoto(photoState) : photoState.status === "empty" && imageUrl ? null : undefined;
+      const result = await updateRecipe({ recipeId, record: buildRecord(), image });
+      if (result.status === "invalid") return showIssues(result.issues);
+      posthog.capture("recipe_edited", { recipe_id: recipeId });
+      sayIfHeldBack(result.household);
+      await Promise.all([refreshBox(), queryClient.invalidateQueries({ queryKey: keys.household.recipe(householdId, recipeId) })]);
+      await navigate({ to: "/household/recipes/$id", params: { id: recipeId } });
+    } catch (err) {
+      showIssues([{ path: "", message: errorMessage(err) }]);
+    } finally {
+      setPending(null);
+    }
+  }
+
+  function newPhoto(ready: Extract<PhotoState, { status: "ready" }>) {
+    return { uploadId: ready.uploadId, alt: name.trim(), sourceUrl: ready.sourceUrl ?? null };
+  }
+
   async function submit(publish: boolean) {
-    setPending(publish ? "publish" : "draft");
+    setPending(publish ? "publish" : "save");
     setIssues([]);
     try {
       const result = await saveRecipe({
         record: buildRecord(),
         publish,
         sourceUrl,
-        image: photoState.status === "ready" ? { uploadId: photoState.uploadId, alt: name.trim(), sourceUrl: photoState.sourceUrl ?? null } : null,
+        image: photoState.status === "ready" ? newPhoto(photoState) : null,
       });
-      if (result.status === "invalid") {
-        setIssues(result.issues);
-        window.scrollTo({ top: 0, behavior: "smooth" });
-        return;
-      }
+      if (result.status === "invalid") return showIssues(result.issues);
       if (result.status === "duplicate") {
         setDuplicateId(result.existingRecipeId);
         return;
       }
+      sayIfHeldBack(result.household);
       if (result.status === "publish_disabled") {
         posthog.capture("recipe_created", { published: false, imported, publish_blocked: true });
         pushToast(PUBLISH_DISABLED_MESSAGE, { variant: "default" });
@@ -208,7 +200,7 @@ export function RecipeForm({ householdName, sourceUrl: initialSourceUrl, importI
         return;
       }
       if (result.status === "reauth_required") {
-        // Saved as a draft; only the PDS write was refused. Stay and offer reauth.
+        // The recipe is saved; only the PDS write was refused. Stay and offer reauth.
         posthog.capture("recipe_created", { published: false, imported, reauth_required: true, missing_scope: result.missingScope });
         setReauthPending(false);
         setNeedsReauth(true);
@@ -228,7 +220,7 @@ export function RecipeForm({ householdName, sourceUrl: initialSourceUrl, importI
 
   async function onReconnect() {
     setReauthPending(true);
-    // The recipe is already saved as a draft, so come back to the box, not to an
+    // The recipe is already saved, so come back to the box, not to an
     // empty form.
     const failure = await reconnectAtproto(session?.user?.handle, "/household/recipes");
     // Only reached when the redirect didn't happen.
@@ -239,7 +231,7 @@ export function RecipeForm({ householdName, sourceUrl: initialSourceUrl, importI
   }
 
   const previewData: RecipeViewData = useMemo(() => {
-    const built = buildAttribution(attr);
+    const built = buildAttribution(attribution);
     const attrUrl = imported ? sourceUrl : ((built?.url as string | undefined) ?? null);
     const source = deriveSource({
       repoHandle: null,
@@ -251,7 +243,7 @@ export function RecipeForm({ householdName, sourceUrl: initialSourceUrl, importI
     return {
       title: name,
       description: text.trim() || null,
-      images: photoState.status === "ready" ? [{ url: photoState.previewUrl, alt: name }] : [],
+      images: photoState.status === "ready" || photoState.status === "saved" ? [{ url: photoState.previewUrl, alt: name }] : [],
       ingredients,
       instructions,
       keywords,
@@ -266,19 +258,18 @@ export function RecipeForm({ householdName, sourceUrl: initialSourceUrl, importI
       },
       serves: null,
     };
-  }, [name, text, photoState, ingredients, instructions, keywords, category, calories, protein, fat, carbs, attr, imported, sourceUrl]);
+  }, [name, text, photoState, ingredients, instructions, keywords, category, calories, protein, fat, carbs, attribution, imported, sourceUrl]);
+
+  const leaveTo = () => navigate(edit ? { to: "/household/recipes/$id", params: { id: edit.recipeId } } : { to: "/household/recipes" });
 
   return (
     <div className="min-h-0 flex-1 overflow-auto">
       <div className="mx-auto flex w-full max-w-[72rem] flex-col gap-6 px-4 pt-8 pb-12">
         {/* Header */}
         <header className="flex flex-col items-start">
-          <button
-            onClick={() => navigate({ to: "/household/recipes" })}
-            className="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-muted-foreground hover:text-foreground"
-          >
+          <button onClick={leaveTo} className="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-muted-foreground hover:text-foreground">
             <ArrowLeft className="size-3.5" aria-hidden="true" />
-            Back to the recipe box
+            {edit ? "Back to the recipe" : "Back to the recipe box"}
           </button>
           <Badge variant="secondary" size="xs" className="mb-3">
             {imported ? (
@@ -290,23 +281,23 @@ export function RecipeForm({ householdName, sourceUrl: initialSourceUrl, importI
               "Entered by hand"
             )}
           </Badge>
-          <h1 className="display-title m-0 text-[2.25rem] leading-[1.1]">{imported ? "Check the import" : "A new recipe"}</h1>
-          {imported && (
+          <h1 className="display-title m-0 text-[2.25rem] leading-[1.1]">{edit ? "Edit recipe" : imported ? "Check the import" : "A new recipe"}</h1>
+          {imported && !edit && (
             <p className="mt-3 max-w-[38rem] text-base text-muted-foreground text-pretty">
               Review the details below and fix anything that didn't come through. The credit in the rail stays locked to the source URL.
             </p>
           )}
         </header>
 
-        {/* Re-authorization prompt — the draft is saved, only the PDS write failed. */}
+        {/* Re-authorization prompt — the recipe is saved, only the PDS write failed. */}
         {needsReauth && (
           <div className="flex items-start gap-3 rounded-lg border-2 border-border bg-card px-3.5 py-3 shadow-(--shadow-pop-sm)">
             <CircleAlert className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true" />
             <div className="flex flex-col items-start gap-2">
               <div className="text-sm font-semibold text-foreground">Buttery needs new permissions on your atproto account</div>
               <p className="m-0 text-sm text-muted-foreground">
-                Your recipe is saved here as a draft. Publishing writes it to your own account, and that permission was added after you last signed in — reconnect to grant it, then
-                publish again.
+                Your recipe is saved in {householdName}. Publishing writes it to your own account, and that permission was added after you last signed in — reconnect to grant it,
+                then publish again.
               </p>
               <Button size="sm" disabled={reauthPending} onClick={onReconnect}>
                 {reauthPending ? <Spinner /> : null}
@@ -353,7 +344,7 @@ export function RecipeForm({ householdName, sourceUrl: initialSourceUrl, importI
                       <label htmlFor="f-name" className="bt-label">
                         Name
                       </label>
-                      <Input id="f-name" size="lg" value={name} onChange={(e) => setName(e.target.value)} placeholder="Brown butter chocolate chip cookies" />
+                      <Input id="f-name" size="lg" value={name} onChange={(e) => set("name")(e.target.value)} placeholder="Brown butter chocolate chip cookies" />
                     </div>
                     <div className="flex flex-col gap-2">
                       <label htmlFor="f-text" className="bt-label">
@@ -363,7 +354,7 @@ export function RecipeForm({ householdName, sourceUrl: initialSourceUrl, importI
                         id="f-text"
                         rows={4}
                         value={text}
-                        onChange={(e) => setText(e.target.value)}
+                        onChange={(e) => set("text")(e.target.value)}
                         placeholder="A line or two about what this is and why you keep making it."
                       />
                       <p className="bt-field-description m-0">Shows under the title on the recipe page.</p>
@@ -384,7 +375,7 @@ export function RecipeForm({ householdName, sourceUrl: initialSourceUrl, importI
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <IngredientsEditor lines={ingredients} onChange={setIngredients} mode={ingMode} onModeChange={setIngMode} />
+                <IngredientsEditor lines={ingredients} onChange={set("ingredients")} mode={ingMode} onModeChange={setIngMode} />
               </CardContent>
             </Card>
 
@@ -398,7 +389,7 @@ export function RecipeForm({ householdName, sourceUrl: initialSourceUrl, importI
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <InstructionsEditor lines={instructions} onChange={setInstructions} mode={insMode} onModeChange={setInsMode} />
+                <InstructionsEditor lines={instructions} onChange={set("instructions")} mode={insMode} onModeChange={setInsMode} />
               </CardContent>
             </Card>
 
@@ -411,11 +402,11 @@ export function RecipeForm({ householdName, sourceUrl: initialSourceUrl, importI
                 </AccordionTrigger>
                 <AccordionContent>
                   <div className="grid max-w-[44rem] grid-cols-2 gap-4 sm:grid-cols-3">
-                    <NumField label="Prep (min)" value={prep} onChange={setPrep} />
-                    <NumField label="Cook (min)" value={cook} onChange={setCook} />
+                    <NumField label="Prep (min)" value={fields.prep} onChange={set("prep")} />
+                    <NumField label="Cook (min)" value={fields.cook} onChange={set("cook")} />
                     <div className="flex flex-col gap-2">
                       <label className="bt-label">Yield</label>
-                      <Input value={recipeYield} onChange={(e) => setRecipeYield(e.target.value)} placeholder="24 cookies" />
+                      <Input value={fields.recipeYield} onChange={(e) => set("recipeYield")(e.target.value)} placeholder="24 cookies" />
                     </div>
                   </div>
                   <p className="bt-field-description mt-3 mb-0">Stored as ISO-8601 durations in the record.</p>
@@ -429,10 +420,10 @@ export function RecipeForm({ householdName, sourceUrl: initialSourceUrl, importI
                 </AccordionTrigger>
                 <AccordionContent>
                   <div className="grid max-w-[52rem] grid-cols-2 gap-4 sm:grid-cols-4">
-                    <VocabField label="Cuisine" dim="cuisine" value={cuisine} onChange={setCuisine} />
-                    <VocabField label="Category" dim="category" value={category} onChange={setCategory} />
-                    <VocabField label="Method" dim="cooking_method" value={method} onChange={setMethod} />
-                    <VocabField label="Suitable for diet" dim="diet" value={diet} onChange={setDiet} />
+                    <VocabField label="Cuisine" dim="cuisine" value={fields.cuisine} onChange={set("cuisine")} />
+                    <VocabField label="Category" dim="category" value={fields.category} onChange={set("category")} />
+                    <VocabField label="Method" dim="cooking_method" value={fields.method} onChange={set("method")} />
+                    <VocabField label="Suitable for diet" dim="diet" value={fields.diet} onChange={set("diet")} />
                   </div>
                 </AccordionContent>
               </AccordionItem>
@@ -449,7 +440,7 @@ export function RecipeForm({ householdName, sourceUrl: initialSourceUrl, importI
                         {k}
                         <button
                           type="button"
-                          onClick={() => setKeywords(keywords.filter((_, j) => j !== i))}
+                          onClick={() => set("keywords")(keywords.filter((_, j) => j !== i))}
                           aria-label={`Remove ${k}`}
                           className="ml-0.5 inline-flex items-center"
                         >
@@ -465,7 +456,7 @@ export function RecipeForm({ householdName, sourceUrl: initialSourceUrl, importI
                           if (e.key !== "Enter") return;
                           e.preventDefault();
                           const v = e.currentTarget.value.trim();
-                          if (v && !keywords.includes(v)) setKeywords([...keywords, v]);
+                          if (v && !keywords.includes(v)) set("keywords")([...keywords, v]);
                           e.currentTarget.value = "";
                         }}
                       />
@@ -481,10 +472,10 @@ export function RecipeForm({ householdName, sourceUrl: initialSourceUrl, importI
                 </AccordionTrigger>
                 <AccordionContent>
                   <div className="grid max-w-[52rem] grid-cols-2 gap-4 sm:grid-cols-4">
-                    <NumField label="Calories" value={calories} onChange={setCalories} placeholder="210" />
-                    <NumField label="Protein (g)" value={protein} onChange={setProtein} placeholder="3" />
-                    <NumField label="Fat (g)" value={fat} onChange={setFat} placeholder="11" />
-                    <NumField label="Carbs (g)" value={carbs} onChange={setCarbs} placeholder="26" />
+                    <NumField label="Calories" value={fields.calories} onChange={set("calories")} placeholder="210" />
+                    <NumField label="Protein (g)" value={fields.protein} onChange={set("protein")} placeholder="3" />
+                    <NumField label="Fat (g)" value={fields.fat} onChange={set("fat")} placeholder="11" />
+                    <NumField label="Carbs (g)" value={fields.carbs} onChange={set("carbs")} placeholder="26" />
                   </div>
                 </AccordionContent>
               </AccordionItem>
@@ -494,20 +485,26 @@ export function RecipeForm({ householdName, sourceUrl: initialSourceUrl, importI
           {/* Right rail */}
           <div className="flex flex-col gap-4 lg:sticky lg:top-4">
             <AttributionCard
-              state={attr}
-              onChange={setAttr}
+              state={attribution}
+              onChange={set("attribution")}
               locked={imported && sourceUrl ? { name: importHost ?? sourceUrl, url: sourceUrl } : null}
-              onStartOver={() => setSourceUrl(null)}
+              onStartOver={edit ? undefined : () => setSourceUrl(null)}
             />
 
             <div className="flex flex-col gap-3 rounded-xl border-2 border-border bg-card p-3.5 shadow-(--shadow-pop-md)">
               <div className="flex items-center gap-2">
                 <BookOpenText className="size-4 text-muted-foreground" aria-hidden="true" />
-                <span className="text-sm font-bold">Where it lands</span>
+                <span className="text-sm font-bold">{edit ? "Who sees the change" : "Where it lands"}</span>
               </div>
               <p className="m-0 text-sm text-muted-foreground">
-                A draft in <strong className="text-foreground">{householdName}</strong> — only in Buttery, where your household can read it. Nothing goes public until you publish
-                it.
+                {edit ? "Everyone in " : hasAccount ? "In " : "A draft in "}
+                <strong className="text-foreground">{householdName}</strong>
+                {edit
+                  ? ". "
+                  : hasAccount
+                    ? ", where everyone in your household can read it, here or in another app they connect. "
+                    : " — only in Buttery, where your household can read it. "}
+                Nothing goes public until you publish it.
               </p>
               <Separator />
               <div className="flex flex-col gap-2">
@@ -515,17 +512,24 @@ export function RecipeForm({ householdName, sourceUrl: initialSourceUrl, importI
                   <Eye data-icon="inline-start" aria-hidden="true" />
                   Preview
                 </Button>
-                {/* Primary action follows intent: entering by hand → keep it
-                    a draft; reviewing an import → publish it. */}
-                <Button variant={imported ? "outline" : "default"} disabled={saveDisabled} onClick={() => submit(false)}>
-                  {pending === "draft" ? <Spinner data-icon="inline-start" /> : <Check data-icon="inline-start" aria-hidden="true" />}
-                  Save draft
-                </Button>
-                <Button variant={imported ? "default" : "outline"} disabled={saveDisabled} onClick={() => setConfirmPublish(true)}>
-                  {pending === "publish" ? <Spinner data-icon="inline-start" /> : <BookOpenText data-icon="inline-start" aria-hidden="true" />}
-                  Save &amp; publish publicly
-                </Button>
-                <Button variant="ghost" onClick={() => navigate({ to: "/household/recipes" })}>
+                {edit ? (
+                  <Button disabled={saveDisabled} onClick={() => void submitEdit(edit)}>
+                    {pending === "save" ? <Spinner data-icon="inline-start" /> : <Check data-icon="inline-start" aria-hidden="true" />}
+                    Save changes
+                  </Button>
+                ) : (
+                  <>
+                    <Button className="h-auto min-h-9 py-1.5 whitespace-normal" disabled={saveDisabled} onClick={() => void submit(false)}>
+                      {pending === "save" ? <Spinner data-icon="inline-start" /> : <Check data-icon="inline-start" aria-hidden="true" />}
+                      Save to {householdName}
+                    </Button>
+                    <Button variant="outline" disabled={saveDisabled} onClick={() => setConfirmPublish(true)}>
+                      {pending === "publish" ? <Spinner data-icon="inline-start" /> : <BookOpenText data-icon="inline-start" aria-hidden="true" />}
+                      Save &amp; publish publicly
+                    </Button>
+                  </>
+                )}
+                <Button variant="ghost" onClick={leaveTo}>
                   Cancel
                 </Button>
               </div>
@@ -536,7 +540,7 @@ export function RecipeForm({ householdName, sourceUrl: initialSourceUrl, importI
         </div>
       </div>
 
-      <PreviewDialog open={previewOpen} onOpenChange={setPreviewOpen} data={previewData} />
+      <PreviewDialog open={previewOpen} onOpenChange={setPreviewOpen} data={previewData} visibility={hasAccount ? "household" : "draft"} />
       <ConfirmDialog
         open={confirmPublish}
         onOpenChange={setConfirmPublish}

@@ -4,7 +4,8 @@ import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useHydratedSession } from "#/lib/auth-client";
 import { householdRecipesQuery, keys, mealPlanWeekQuery } from "#/lib/api";
-import { addRecipeToHousehold, getHouseholdNudges, searchGlobalRecipes, type GlobalRecipeResult } from "#/lib/api";
+import { addRecipeToHousehold, getHouseholdNudges, searchGlobalRecipes, type GlobalRecipeResult, type HouseholdSync } from "#/lib/api";
+import { householdSyncNotice } from "#/lib/household-sync";
 import { ensureActiveHousehold } from "#/lib/offline/active-household";
 import { OfflineRouteError } from "#/components/offline/OfflineRouteError";
 import { Badge } from "#/components/ui/badge";
@@ -117,6 +118,11 @@ function PantryPage() {
     push({ variant: "success", title: message });
   }
 
+  function sayAdded(household: HouseholdSync) {
+    const notice = householdSyncNotice(household);
+    push({ variant: "success", title: "Added to your box", description: notice ?? undefined, sticky: notice !== null });
+  }
+
   /**
    * What a new box row has to touch, which is two caches rather than one.
    *
@@ -146,9 +152,9 @@ function PantryPage() {
     if (savingRecipeId) return false;
     setSavingRecipeId(recipeId);
     try {
-      await addRecipeToHousehold(recipeId);
+      const { household } = await addRecipeToHousehold(recipeId);
       await refreshBox();
-      pushToast("Added to your box");
+      sayAdded(household);
       return true;
     } catch {
       push({ variant: "destructive", title: "That one didn't make it into the box. Try again." });
@@ -159,9 +165,9 @@ function PantryPage() {
   }
 
   /** The picker's own add path — same destination, so it gets the same follow-through. */
-  async function onPicked() {
+  async function onPicked(_recipeId: string, household: HouseholdSync) {
     await refreshBox();
-    pushToast("Added to your box");
+    sayAdded(household);
   }
 
   return (

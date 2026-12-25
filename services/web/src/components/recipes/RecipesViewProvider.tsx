@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from "react";
 import { Check } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { keys } from "#/lib/api";
+import { type HouseholdSync, keys } from "#/lib/api";
+import { householdSyncNotice } from "#/lib/household-sync";
 import { Toast, ToastViewport, useToasts } from "#/components/ui/toast";
 import { GlobalRecipePicker } from "#/components/recipes/GlobalRecipePicker";
 import { AddRecipeChooser } from "#/components/recipes/create/AddRecipeChooser";
@@ -55,13 +56,14 @@ export function RecipesViewProvider({
     push({ variant: options?.variant ?? "success", title: message, description: options?.description, action: options?.action, sticky: options?.sticky });
   }
 
-  async function handleAdded(recipeId: string) {
+  async function handleAdded(recipeId: string, household: HouseholdSync) {
     // Prefix-scoped, not `router.invalidate()`: the box gained a row, and
     // nothing else on screen did (§4.2). The whole-router invalidate this
     // replaces also re-ran every other loader in the tree.
     await queryClient.invalidateQueries({ queryKey: keys.household.recipes(householdId) });
     await onAdded?.(recipeId);
-    pushToast("Added to your box");
+    const notice = householdSyncNotice(household);
+    pushToast("Added to your box", notice ? { description: notice, sticky: true } : undefined);
   }
 
   return (

@@ -414,6 +414,10 @@ component, `VisibilityBadge` (or `VisibilityGlyph` in a list row); see
 `components/core/Badge.prompt.md` for the markup to copy. The two markers sit
 beside a state and never replace it.
 
+The recipe form's main button names where the recipe goes, "Save to {household
+name}", with "Save & publish publicly" as an `outline` button beside it. Editing
+uses the same form with one button, "Save changes".
+
 `eye-off` is retired as a state glyph, `lock` never carries the meaning, and
 `folder-lock` is the Collections nav icon, not a privacy signal. Do not call a
 recipe "private" or "unpublished", and never call any state encrypted. `unlink`

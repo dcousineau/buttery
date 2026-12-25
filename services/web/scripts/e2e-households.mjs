@@ -1,4 +1,4 @@
-/* global process, console, fetch, URL, URLSearchParams */
+/* global console, fetch, URL */
 // End-to-end check of household setup and membership: drives the real app in a
 // browser against the running local stack, and asks the group host itself (not the
 // app) whether it agrees after each step. LOCAL STACK ONLY.
@@ -8,63 +8,20 @@
 // Re-runnable: it makes new households with fresh names and deletes them in the app
 // at the end. Each run leaves its groups behind on the local group host, because
 // deleting a household does not delete its group.
-//
-// The host is asked with service auth from the local test accounts' passwords, so a
-// PASS does not depend on the OAuth sessions under test.
-import { createRequire } from "node:module";
-import { NodeOAuthClient } from "@atproto/oauth-client-node";
 import { requestLocalLock } from "@atproto/oauth-client";
-import pg from "pg";
+import { NodeOAuthClient } from "@atproto/oauth-client-node";
+import { APP, CHEF, PDS, SOUS, act, askHost, browser, check, db, householdNamed, one, passPds, run, same, section, shot, signIn, spaceOf } from "./e2e-household-lib.mjs";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
-process.loadEnvFile(new URL("../.env", import.meta.url));
-
-const APP = "http://127.0.0.1:3000";
-const PDS = "http://localhost:2583";
 const PLC = "http://localhost:2582";
-const HOST = process.env.GROUP_HOST_URL ?? "http://localhost:2600";
 const CALLBACK = `${APP}/api/auth/atproto/callback`;
 /** What Buttery asked people for before households had accounts. */
 const OLD_SCOPE = "atproto repo:exchange.recipe.recipe repo:exchange.recipe.collection blob:image/*";
-const CHEF = { handle: "chef.test", password: "devpw-chef-000" };
-const SOUS = { handle: "sous.test", password: "devpw-sous-000" };
 
-const shots = process.argv.find((a) => a.startsWith("--shots="))?.slice("--shots=".length);
 const stamp = Date.now().toString(36);
 const NAME = `E2E kitchen ${stamp}`;
 const RENAMED = `E2E lake house ${stamp}`;
 const SECOND = `E2E second ${stamp}`;
 
-const db = new pg.Pool({ connectionString: process.env.DATABASE_URL });
-const one = async (sql, args) => (await db.query(sql, args)).rows[0];
-
-let failures = 0;
-function check(label, ok, detail) {
-  if (!ok) failures++;
-  console.log(`${ok ? "PASS" : "FAIL"}  ${label}${ok ? "" : `\n      got: ${JSON.stringify(detail)}`}`);
-}
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-
-// --- asking the host ------------------------------------------------------
-
-const xrpc = async (base, nsid, { params, body, token } = {}) => {
-  const res = await fetch(`${base}/xrpc/${nsid}${params ? `?${new URLSearchParams(params)}` : ""}`, {
-    method: body ? "POST" : "GET",
-    headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...(body ? { "content-type": "application/json" } : {}) },
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  const text = await res.text();
-  return { status: res.status, body: text ? JSON.parse(text) : null };
-};
-const hostDid = (await xrpc(HOST, "com.atproto.server.describeServer")).body.did;
-for (const person of [CHEF, SOUS]) {
-  const { body } = await xrpc(PDS, "com.atproto.server.createSession", { body: { identifier: person.handle, password: person.password } });
-  Object.assign(person, { did: body.did, jwt: body.accessJwt });
-}
-async function askHost(person, nsid, params) {
-  const { body } = await xrpc(PDS, "com.atproto.server.getServiceAuth", { params: { aud: hostDid, lxm: nsid }, token: person.jwt });
-  return xrpc(HOST, nsid, { params, token: body.token });
-}
 /** { chef: "admin,member", … } as the host lists them. */
 async function hostRoles(group) {
   const { body } = await askHost(CHEF, "org.atgrp.internal.listMembers", { group });
@@ -84,8 +41,6 @@ async function appRoles(householdId) {
   const role = (person) => rows.find((r) => r.did === person.did)?.role ?? null;
   return { chef: role(CHEF), sous: role(SOUS) };
 }
-const householdNamed = (name) => one("select h.id, h.deleted_at, g.* from household h left join household_group g on g.household_id = h.id where h.name = $1", [name]);
-
 async function checkRoles(label, household, chef, sous) {
   const asHost = (role) => role && { owner: "admin,member", member: "member" }[role];
   const [app, host] = [await appRoles(household.id), await hostRoles(household.group_did)];
@@ -93,40 +48,7 @@ async function checkRoles(label, household, chef, sous) {
   check(`${label}: group host`, same(host, { chef: asHost(chef), sous: asHost(sous) }), host);
 }
 
-// --- driving the app ------------------------------------------------------
-
-const browser = await chromium.launch();
-
-/** Type a local test password into the local PDS's own page, and consent. */
-async function passPds(page, person) {
-  await page.waitForURL((url) => url.href.startsWith(PDS));
-  await page.locator('input[type="password"]').fill(person.password);
-  await page.locator('input[type="password"]').press("Enter");
-  await page
-    .getByRole("button", { name: /authorize|accept|allow/i })
-    .first()
-    .click();
-}
-async function signIn(person) {
-  const page = await (await browser.newContext()).newPage();
-  await page.goto(`${APP}/login`, { waitUntil: "networkidle" });
-  await page.getByLabel("Internet Handle").fill(person.handle);
-  await page.getByRole("button", { name: "Sign in with atproto" }).click();
-  await passPds(page, person);
-  await page.waitForURL(/\/(household|households\/switch|onboarding)$/);
-  await page.waitForLoadState("networkidle");
-  return page;
-}
 const openHousehold = (page) => page.goto(`${APP}/households`, { waitUntil: "networkidle" });
-const section = (page, title) => page.locator('[data-slot="card"]').filter({ has: page.getByRole("heading", { name: title }) });
-const shot = (page, name) => shots && page.screenshot({ path: `${shots}/${name}.png`, fullPage: true });
-
-/** Click, and wait for the page to say so. */
-async function act(button, settled) {
-  await button.click();
-  await settled.waitFor({ timeout: 20_000 });
-}
-
 /**
  * Wait for the app to move off a household's page, to one that has loaded. Not by
  * role: an open dialog hides the heading from the accessibility tree.
@@ -162,7 +84,7 @@ async function plantOldGrant(person) {
   await db.query("update atproto_oauth_session set value = $2 where key = $1", [person.did, JSON.stringify(sessions.kept.get(person.did))]);
 }
 
-try {
+await run(async () => {
   console.log(`\n== create "${NAME}" ==`);
   const chef = await signIn(CHEF);
   if (chef.url().endsWith("/onboarding")) {
@@ -188,7 +110,6 @@ try {
   check("Postgres has an active household_group row authorised by chef", home?.state === "active" && home.authorized_by_did === CHEF.did, home);
   const group = await askHost(CHEF, "org.atgrp.internal.getGroup", { group: home.group_did });
   check("the group exists on the host, named after the household", group.status === 200 && JSON.stringify(group.body).includes(NAME), group);
-  const spaceOf = (h) => ({ group: h.group_did, space: `at:space/${h.group_did}/recipes.buttery.household/self` });
   const space = await askHost(CHEF, "org.atgrp.internal.listSpaceRecords", spaceOf(home));
   check("the household space exists and chef may read it", space.status === 200, space);
   const outsider = await askHost(SOUS, "org.atgrp.internal.listSpaceRecords", spaceOf(home));
@@ -304,18 +225,4 @@ try {
     const stored = await one("select 1 from atproto_oauth_session where key = $1", [household.group_did]);
     check(`"${String(name)}" is deleted and Buttery signed out of its group`, row.deleted_at !== null && row.state === "needs_reauth" && !stored, { row, stored });
   }
-} catch (err) {
-  failures++;
-  console.log(`FAIL  stopped early: ${String(err instanceof Error ? err.stack : err)}`);
-  for (const [i, context] of browser.contexts().entries()) {
-    for (const page of context.pages()) {
-      console.log(`      page ${i} at ${page.url()}: ${(await page.locator("body").innerText()).replaceAll(/\s+/g, " ").slice(0, 600)}`);
-      await shot(page, `failed-${i}`);
-    }
-  }
-} finally {
-  await browser.close();
-  await db.end();
-}
-console.log(failures ? `\n${failures} FAILED` : "\nALL PASSED");
-process.exitCode = failures ? 1 : 0;
+});

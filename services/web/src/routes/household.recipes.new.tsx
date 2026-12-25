@@ -24,7 +24,7 @@ export const Route = createFileRoute("/household/recipes/new")({
 });
 
 function NewRecipePage() {
-  const { name } = Route.useLoaderData();
+  const { name, hasAccount } = Route.useLoaderData();
   const { source, import: importId } = Route.useSearch();
-  return <RecipeForm householdName={name} sourceUrl={source ?? null} importId={importId ?? null} />;
+  return <RecipeForm householdName={name} hasAccount={hasAccount} sourceUrl={source ?? null} importId={importId ?? null} />;
 }

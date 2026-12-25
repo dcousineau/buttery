@@ -1,9 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useCanGoBack, useRouter } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, CalendarRange, Clock, House, Settings2, ShoppingBasket, Star, Trash2, UtensilsCrossed } from "lucide-react";
+import { ArrowLeft, CalendarRange, Clock, House, Pencil, Settings2, ShoppingBasket, Star, Trash2, UtensilsCrossed } from "lucide-react";
 import { useAnalytics } from "#/lib/analytics";
-import { type HouseholdRecipeDetail, keys, publishRecipe, removeRecipeFromHousehold, toggleRecipeFavoriteMutation, upsertHouseholdRecipeNote } from "#/lib/api";
+import {
+  type HouseholdRecipeDetail,
+  type HouseholdSync,
+  keys,
+  publishRecipe,
+  removeRecipeFromHousehold,
+  saveDraftToHousehold,
+  toggleRecipeFavoriteMutation,
+  upsertHouseholdRecipeNote,
+} from "#/lib/api";
 import { OFFLINE_WRITE_HINT, useIsOnline } from "#/lib/offline/use-online";
 import { Button } from "#/components/ui/button";
 import { Img } from "#/components/ui/img";
@@ -17,6 +26,7 @@ import { MetaRow } from "#/components/recipes/RecipeMeta";
 import { summarizeGroceryAdd } from "#/components/grocery/added-summary";
 import { SLOT_LABELS, formatPlanDate, shortDow } from "#/lib/plan/labels";
 import type { MealSlot, PlanDate } from "#/lib/plan/week";
+import { householdSyncNotice } from "#/lib/household-sync";
 import { scaleIngredients } from "#/lib/recipe-scale";
 import { cn } from "#/lib/utils";
 import { useHydratedSession } from "#/lib/auth-client";
@@ -167,6 +177,7 @@ export function DetailPane({
   const [removing, setRemoving] = useState(false);
   const [confirmPublish, setConfirmPublish] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  const [savingDraft, setSavingDraft] = useState(false);
   // Publishing was refused because this account's atproto grant predates the
   // scopes the PDS write needs; only a fresh authorization fixes it.
   const [needsReauth, setNeedsReauth] = useState(false);
@@ -209,6 +220,10 @@ export function DetailPane({
   const plannedAhead = (planned?.upcoming ?? 0) > 0;
   const nextPlannedLabel = planned?.nextDate ? `${shortDow(planned.nextDate)}, ${formatPlanDate(planned.nextDate)}` : null;
 
+  const removeConsequence = `This removes the recipe from your household's shelf and deletes its shared note. ${
+    recipe.visibility === "public" ? "The recipe stays in the public collection." : "It was never public, so you can’t add it back."
+  }`;
+
   // Autoimport pins a recipe published by a member of this household: the
   // server refuses the removal (`autoimport_protected`) because the next sweep
   // would re-import it anyway. Say so where the button is, rather than letting
@@ -220,6 +235,25 @@ export function DetailPane({
       ? "You published this recipe, and your Autoimport My Recipes setting keeps it in the box. Turn that off in household settings to remove it."
       : `${autoimportLock.handle ?? "The person who published this"} published this recipe and is in this household with Autoimport My Recipes on, so it stays in the box.`
     : null;
+
+  /** A change here is saved whatever comes back. Say so when it is also waiting on an owner. */
+  function sayIfHeldBack(sync: HouseholdSync) {
+    const notice = householdSyncNotice(sync);
+    if (notice) pushToast(notice, { sticky: true });
+  }
+
+  async function onSaveDraft() {
+    setSavingDraft(true);
+    try {
+      sayIfHeldBack((await saveDraftToHousehold(recipe.recipeId)).household);
+      await invalidateBox();
+    } catch (err) {
+      console.error("saveDraftToHousehold failed", err);
+      pushToast("Couldn’t save it to your household. Try again.", { variant: "destructive" });
+    } finally {
+      setSavingDraft(false);
+    }
+  }
 
   /** The box list and this recipe's detail — the two entries every write here touches. */
   async function invalidateBox() {
@@ -245,7 +279,12 @@ export function DetailPane({
   function onFavorite() {
     favoriteMutation.mutate(
       { recipeId: recipe.recipeId, favorite: !recipe.favorite },
-      { onSuccess: (result) => posthog.capture("recipe_favorite_toggled", { recipe_id: recipe.recipeId, favorited: result.favorite }) },
+      {
+        onSuccess: (result) => {
+          posthog.capture("recipe_favorite_toggled", { recipe_id: recipe.recipeId, favorited: result.favorite });
+          sayIfHeldBack(result.household);
+        },
+      },
     );
   }
 
@@ -265,7 +304,9 @@ export function DetailPane({
     try {
       let feedback: PublishFeedback;
       try {
-        feedback = describePublishOutcome(await publishRecipe(recipe.recipeId), recipe.recipeId);
+        const result = await publishRecipe(recipe.recipeId);
+        if ("household" in result) sayIfHeldBack(result.household);
+        feedback = describePublishOutcome(result, recipe.recipeId);
       } catch (err) {
         console.error("publishRecipe failed", err);
         feedback = describePublishError(err);
@@ -323,7 +364,8 @@ export function DetailPane({
   async function onRemove() {
     setRemoving(true);
     try {
-      await removeRecipeFromHousehold(recipe.recipeId);
+      const { household } = await removeRecipeFromHousehold(recipe.recipeId);
+      sayIfHeldBack(household);
       posthog.capture("recipe_removed_from_household", { recipe_id: recipe.recipeId, planned_upcoming: planned?.upcoming ?? 0 });
       await router.navigate({ to: "/household/recipes" });
       await invalidateBox();
@@ -383,10 +425,19 @@ export function DetailPane({
               visibility={recipe.visibility}
               edited={recipe.edited}
               pending={recipe.pending}
+              // One step at a time: a draft goes to the household first, when the
+              // household has somewhere to put it.
               action={
-                inBox && recipe.visibility !== "public"
-                  ? { label: "Make public", onClick: () => setConfirmPublish(true), disabled: !online, title: online ? undefined : OFFLINE_WRITE_HINT }
-                  : undefined
+                !inBox || recipe.visibility === "public"
+                  ? undefined
+                  : recipe.canSaveToHousehold
+                    ? {
+                        label: savingDraft ? "Saving…" : "Save to household",
+                        onClick: () => void onSaveDraft(),
+                        disabled: !online || savingDraft,
+                        title: online ? undefined : OFFLINE_WRITE_HINT,
+                      }
+                    : { label: "Make public", onClick: () => setConfirmPublish(true), disabled: !online, title: online ? undefined : OFFLINE_WRITE_HINT }
               }
             />
             {recipe.source && <SourceLink source={recipe.source} />}
@@ -474,6 +525,12 @@ export function DetailPane({
                 <CalendarRange data-icon="inline-start" aria-hidden="true" />
                 Add to meal planner
               </Button>
+              {recipe.visibility !== "public" && online && (
+                <Button variant="outline" render={<Link to="/household/recipes/$id/edit" params={{ id: recipe.recipeId }} />} nativeButton={false}>
+                  <Pencil data-icon="inline-start" aria-hidden="true" />
+                  Edit
+                </Button>
+              )}
               <Button
                 variant="ghost"
                 size="sm"
@@ -593,7 +650,7 @@ export function DetailPane({
               )}
             </div>
 
-            {inBox && <NoteEditor recipeId={recipe.recipeId} initialBody={recipe.note?.body ?? ""} online={online} />}
+            {inBox && <NoteEditor recipeId={recipe.recipeId} initialBody={recipe.note?.body ?? ""} online={online} onSaved={sayIfHeldBack} />}
           </div>
         </div>
       </div>
@@ -635,12 +692,12 @@ export function DetailPane({
         description={
           plannedAhead ? (
             <>
-              This removes the recipe from your household's shelf and deletes its shared note. The recipe stays in the public collection.{" "}
+              {removeConsequence}{" "}
               <strong className="font-semibold text-foreground">This recipe is on your meal plan{nextPlannedLabel ? ` (next: ${nextPlannedLabel})` : ""}.</strong> Your meal plan
               will keep working — the recipe stays viewable and linked. Remove it from your box anyway?
             </>
           ) : (
-            "This removes the recipe from your household's shelf and deletes its shared note. The recipe stays in the public collection."
+            removeConsequence
           )
         }
         confirmLabel="Remove"
@@ -674,14 +731,15 @@ export function DetailPane({
 
 /**
  * The shared private note. Debounced autosave (on idle + on blur); an empty body
- * clears the note. Household-visible, never published (the label is
- * literal — no atproto write path touches this).
+ * clears the note. It is part of the household's own record of the recipe, and
+ * publishing the recipe never copies it.
  */
-function NoteEditor({ recipeId, initialBody, online }: { recipeId: string; initialBody: string; online: boolean }) {
+function NoteEditor({ recipeId, initialBody, online, onSaved }: { recipeId: string; initialBody: string; online: boolean; onSaved: (household: HouseholdSync) => void }) {
   const [body, setBody] = useState(initialBody);
   const [status, setStatus] = useState<"idle" | "saving" | "saved">("idle");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastSaved = useRef(initialBody);
+  const told = useRef(false);
 
   // No recipe-switch reset needed: DetailPane (and thus this editor) is keyed by
   // recipeId at the render site, so a new recipe remounts with fresh state.
@@ -690,9 +748,14 @@ function NoteEditor({ recipeId, initialBody, online }: { recipeId: string; initi
     if (next.trim() === lastSaved.current.trim()) return;
     setStatus("saving");
     try {
-      await upsertHouseholdRecipeNote({ recipeId, body: next });
+      const { household } = await upsertHouseholdRecipeNote({ recipeId, body: next });
       lastSaved.current = next;
       setStatus("saved");
+      // Autosave runs many times over one note; once is enough to be told.
+      if (!told.current && household === "needs_reauth") {
+        told.current = true;
+        onSaved(household);
+      }
     } catch {
       setStatus("idle");
     }
@@ -726,7 +789,7 @@ function NoteEditor({ recipeId, initialBody, online }: { recipeId: string; initi
         </h2>
         <span className="inline-flex items-center gap-1 text-[0.6875rem] font-semibold text-muted-foreground">
           <House className="size-3" aria-hidden="true" />
-          Never leaves this household
+          Only your household sees these
           {/* Autosave status is a status message: announced politely, not focus-stealing. */}
           <span role="status" aria-live="polite" className="ml-1 opacity-70">
             {status === "saving" ? "· Saving…" : status === "saved" ? "· Saved" : ""}

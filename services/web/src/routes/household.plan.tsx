@@ -40,6 +40,7 @@ import { Pane, PaneBody, PaneHeader, PaneScroller } from "#/components/ui/pane";
 import { Toast, ToastViewport, useToasts } from "#/components/ui/toast";
 import { useIsMobile } from "#/lib/hooks/use-mobile";
 import { cn } from "#/lib/utils";
+import { householdSyncNotice } from "#/lib/household-sync";
 import { seo } from "#/lib/seo";
 
 /**
@@ -328,8 +329,8 @@ function PlanPage() {
       // both keys are simply re-read once the server has taken it.
       void (async () => {
         try {
-          await addRecipeToHousehold(recipeId);
-          push({ variant: "success", title: "Added back to your box" });
+          const notice = householdSyncNotice((await addRecipeToHousehold(recipeId)).household);
+          push({ variant: "success", title: "Added back to your box", description: notice ?? undefined });
           await Promise.all([refreshPlan(), queryClient.invalidateQueries({ queryKey: keys.household.recipes(householdId) })]);
         } catch (error) {
           onWriteFailed(error);

@@ -27,7 +27,10 @@ export const reconnectHouseholdAccount = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<HouseholdActionResult> => {
     const { requireSessionDid } = await import("./session");
     const { reconnectAs, resolveRefusals } = await import("./group");
+    const { flushAfterReconnect } = await import("./box-sync");
 
     const did = await requireSessionDid();
-    return resolveRefusals(() => reconnectAs(did, data.householdId));
+    const result = await resolveRefusals(() => reconnectAs(did, data.householdId));
+    if (result.status === "ok") void flushAfterReconnect(data.householdId);
+    return result;
   });

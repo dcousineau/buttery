@@ -256,6 +256,14 @@ household" and `cloud-upload` "Not yet saved to household".
   `folder-lock` is the Collections nav icon. `house` is still Home in the nav; in
   a badge or a row it means household only.
 - `globe-off` is an action, "Unpublish", not a state.
+- The pill is also the way to the next state: a draft offers "Save to household",
+  household only offers "Make public". A draft in a household with no account of
+  its own has nowhere else to go, so it offers "Make public".
+- Where a recipe is written, the main button names where it goes, "Save to
+  {household name}", and "Save & publish publicly" sits beside it as an `outline`
+  button. The same form edits a recipe, with "Save changes" alone.
+- A change that is saved but waiting on the household's account says so once, in a
+  sticky toast. It is never shown as a failure: nothing was lost.
 - Say "draft", "household only" and "public". Do not call a recipe "private" or
   "unpublished", and never describe any of the three as encrypted: they are
   access-controlled, which is a different promise.

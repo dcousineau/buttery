@@ -19,5 +19,5 @@ Recipe state — draft, household only, public — is always one of these three 
 ```
 
 - Markers follow the state as their own `outline` pills: `pencil` "Edited for your household", `cloud-upload` "Not yet saved to household".
-- Where the state is also the way out of it, the pill is a button with the short label: "Draft · Make public".
+- Where the state is also the way out of it, the pill is a button with the short label: "Draft · Save to household", "Household only · Make public".
 - In a list row, draw the glyph alone at 12px with the label as its accessible name.

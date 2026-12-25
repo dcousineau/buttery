@@ -9,11 +9,11 @@ import { PUBLISH_DISABLED_MESSAGE, PUBLISH_FAILED_MESSAGE, describePublishError,
 
 describe("describePublishOutcome", () => {
   it("treats a published ok as the only success", () => {
-    expect(describePublishOutcome({ status: "ok", recipeId: "r1", published: true })).toEqual({ kind: "success", recipeId: "r1" });
+    expect(describePublishOutcome({ status: "ok", recipeId: "r1", published: true, household: "synced" })).toEqual({ kind: "success", recipeId: "r1" });
   });
 
   it("does not call an ok that published nothing a success", () => {
-    const feedback = describePublishOutcome({ status: "ok", recipeId: "r1", published: false });
+    const feedback = describePublishOutcome({ status: "ok", recipeId: "r1", published: false, household: "synced" });
     expect(feedback).toMatchObject({ kind: "toast", reason: "not_published" });
   });
 
@@ -37,7 +37,7 @@ describe("describePublishOutcome", () => {
   });
 
   it("ignores the source id for anything but a duplicate", () => {
-    expect(describePublishOutcome({ status: "ok", recipeId: "r1", published: true }, "r1")).toEqual({ kind: "success", recipeId: "r1" });
+    expect(describePublishOutcome({ status: "ok", recipeId: "r1", published: true, household: "synced" }, "r1")).toEqual({ kind: "success", recipeId: "r1" });
   });
 
   it("surfaces the first non-empty validation issue", () => {
@@ -59,7 +59,7 @@ describe("describePublishOutcome", () => {
   });
 
   it("says publishing is turned off", () => {
-    expect(describePublishOutcome({ status: "publish_disabled", recipeId: "r1" })).toEqual({
+    expect(describePublishOutcome({ status: "publish_disabled", recipeId: "r1", household: "synced" })).toEqual({
       kind: "toast",
       reason: "publish_disabled",
       message: PUBLISH_DISABLED_MESSAGE,
@@ -68,7 +68,7 @@ describe("describePublishOutcome", () => {
   });
 
   it("hands reauth to the caller's reconnect prompt", () => {
-    expect(describePublishOutcome({ status: "reauth_required", recipeId: "r1", missingScope: "repo:exchange.recipe.recipe" })).toEqual({
+    expect(describePublishOutcome({ status: "reauth_required", recipeId: "r1", missingScope: "repo:exchange.recipe.recipe", household: "synced" })).toEqual({
       kind: "reauth",
       missingScope: "repo:exchange.recipe.recipe",
     });

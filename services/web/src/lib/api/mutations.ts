@@ -29,7 +29,7 @@ import { withEntriesAppended, withEntryCooked, withEntryMoved, withEntryRemoved,
 import type { MealSlot, PlanDate } from "#/lib/plan/week";
 import { keys } from "./keys";
 import * as api from "./transport";
-import type { CollectionSummary, GroceryListPayload, HouseholdRecipeDetail, HouseholdRecipeRow, PlanEntry, PlanWeek } from "./types";
+import type { CollectionSummary, GroceryListPayload, HouseholdRecipeDetail, HouseholdRecipeRow, HouseholdSync, PlanEntry, PlanWeek } from "./types";
 
 /**
  * Mutation keys. Flat strings, one per write, because M2 registers
@@ -444,7 +444,7 @@ export function toggleRecipeFavoriteMutation(queryClient: QueryClient, household
       if (context?.detail !== undefined) queryClient.setQueryData(detailKey(vars.recipeId), context.detail);
       if (context?.rows !== undefined && scope.isLastWrite()) queryClient.setQueryData(listKey, context.rows);
     },
-    onSettled: async (_data: { favorite: boolean } | undefined, _error: unknown, vars: Vars) => {
+    onSettled: async (_data: { favorite: boolean; household: HouseholdSync } | undefined, _error: unknown, vars: Vars) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: detailKey(vars.recipeId) }),
         scope.isLastWrite() ? queryClient.invalidateQueries({ queryKey: listKey }) : Promise.resolve(),
@@ -468,7 +468,7 @@ export function addRecipeToBoxMutation(queryClient: QueryClient, householdId: st
   return mutationOptions({
     mutationKey: mutationKeys.recipeAddedToBox,
     mutationFn: (vars: { recipeId: string }) => api.addRecipeToHousehold(vars.recipeId),
-    onSuccess: async (_data: { ok: true }, vars: { recipeId: string }) => {
+    onSuccess: async (_data: { household: HouseholdSync }, vars: { recipeId: string }) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: keys.household.recipes(householdId) }),
         queryClient.invalidateQueries({ queryKey: keys.household.recipe(householdId, vars.recipeId) }),

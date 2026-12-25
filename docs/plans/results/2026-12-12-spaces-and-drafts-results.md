@@ -12,7 +12,7 @@ This file records what was built and where reality differs from the spec. The sp
 | M2 — schema and draft relabel | Done                      |
 | M3 — client and sessions      | Done                      |
 | M4 — setup and membership     | Done                      |
-| M5 — recipe box               | not started               |
+| M5 — recipe box               | Done                      |
 | M6 — collections              | not started               |
 | Stretch — migration script    | not started               |
 | M7–M9                         | out of scope for this run |
@@ -422,3 +422,77 @@ CI (`.github/workflows/pr.yml`) runs only web's tests; the new package tests run
 - **After pulling, each local account must sign in again once**: the dev client id contains the
   scope string.
 - `importMemberRecipes` still inserts box rows as `draft` inside the create and join transactions.
+
+---
+
+## M5 — Recipe box in the household space
+
+### What was built
+
+- **Write path** (`server/household/box-sync.ts`, `space.ts`, `saved-recipe.ts`): the Postgres
+  change and `markBoxStale` commit in one transaction; `pushRecipes` then writes the
+  `recipes.buttery.savedRecipe` record as the group and marks the row `synced`. No transaction is
+  open during a host call. A request waits at most 8 s for the host, then answers `pending`.
+- Every box action returns `household: "none" | "synced" | "pending" | "needs_reauth"`.
+- **Catch-up** (`flushHousehold`): writes stale rows, then owed deletes. One run per household per
+  process, up to 200 of each, 4 at once, a 30 s rest after a host failure. It starts when the box
+  is opened, after any push, on create, join and backfill, after an import chunk, and after
+  reconnecting.
+- **Unsave**: the delete is recorded in `household_space_pending_delete` in the same transaction
+  as the row delete, then sent to the host.
+- **Household-only recipes**: the create form's main button is "Save to {householdName}", with
+  "Save & publish publicly" beside it. They can be edited at `/household/recipes/<id>/edit`
+  (no recipe editing existed before). The photo is uploaded to the group repo and referenced from
+  the record; Buttery's UI still serves it from its own bucket.
+- **Publishing** a household recipe writes `exchange.recipe.recipe` to the member's own PDS; the
+  savedRecipe keeps its key, gains `source` and drops `recipe`. The note never reaches the public
+  record.
+- **Pipeline autoimport**: its insert sets `publish_state='stale'` and mints the rkey when the
+  household has a group. The pipeline holds no group session, so the web app writes the record the
+  next time the box is used.
+- Migration `1798173861461_household_recipe_space_outbox` (additive): `space_revision`,
+  `space_image` on `household_recipe`.
+- `packages/pipeline-contract/src/tid.ts`: `mintTid`, shared by web and pipeline.
+
+### Deviations
+
+- **A revision counter, not a row lock held across the write.** A write whose `space_revision`
+  has moved on is made again. Holding a lock across a host call would hold a transaction open.
+- **Photos over 1 MB are left out of the record.** The lexicon caps the blob at 1,000,000 bytes;
+  Buttery accepts 2 MB. The recipe is still written and the UI still shows the photo.
+- Edits to an imported recipe keep the original attribution, whatever the form sends.
+- `/design-sync` not run (pushes outside this session). `BRAND.md` and the skill are updated.
+
+### Bugs found that predate this change (fixed)
+
+- Publishing stored an empty `recipe_image.blob_cid`, so the photo was missing after publish.
+- Autoimport kept adding a former member's new recipes to a household they had left, and to
+  deleted households.
+
+### Known gaps
+
+- `source.cid` is the version Buttery's index held at write time; a later change by the author
+  does not rewrite the savedRecipe.
+- A crash between a late write and its re-check can leave an older version in the space until the
+  next change.
+- A record the lexicon or host refuses stays `stale` (shown as pending) and is retried only after
+  another change or a restart.
+- After a large import, leftover rows may wait until the box is next opened.
+- With publishing disabled, saving a leftover draft in a household with a group can report
+  `synced` although nothing was owed.
+
+### Tests
+
+- `pnpm typecheck`, `pnpm lint` (warnings only, in untouched files), `pnpm format:check` — pass.
+- `pnpm test` — pass: web 1134, pipeline 169, food 156, recipe-extract 75 (7 skipped), lexicons
+  52, recipe-schemas 49. The grocery calibration tests ran on an empty corpus and asserted nothing.
+- `pnpm --filter @buttery/web test:db` — 407 passed. `pnpm --filter @buttery/pipeline test:db` —
+  43 passed.
+- `node services/web/scripts/e2e-recipe-box.mjs` — all 41 checks pass: save a public recipe, make a
+  household recipe with a photo, edit, note, favourite, second member reads and changes them,
+  autoimport via the sweep, publish, save an old draft, a change while the account needs
+  reconnecting, unsave. Each step is checked in Postgres and by reading the record from the host.
+- `node services/web/scripts/e2e-households.mjs` — still all pass.
+- Not tested: "Save & publish publicly" and the import screens in a browser; offline; screen
+  readers; phone width; two web processes writing one recipe; publishing a recipe with overrides
+  (no UI makes overrides yet).

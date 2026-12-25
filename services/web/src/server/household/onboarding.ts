@@ -208,9 +208,13 @@ export const resolveHomeRedirect = createServerFn({ method: "GET" }).handler(asy
  * a caller whose `active_household_id` was removed/deleted is transparently
  * routed to onboarding/picker (acceptance items 10 & 14).
  */
-export const requireActiveHousehold = createServerFn({ method: "GET" }).handler(async (): Promise<{ householdId: string; name: string }> => {
+export const requireActiveHousehold = createServerFn({ method: "GET" }).handler(async (): Promise<{ householdId: string; name: string; hasAccount: boolean }> => {
   const verdict = await computeOnboarding();
-  if (verdict.kind === "active") return { householdId: verdict.householdId, name: verdict.name };
+  if (verdict.kind === "active") {
+    const { loadHouseholdGroup } = await import("./group");
+    const { householdId, name } = verdict;
+    return { householdId, name, hasAccount: (await loadHouseholdGroup(householdId)) !== null };
+  }
   if (verdict.kind === "pick") throw redirect({ to: "/households/switch" });
   throw redirect({ to: "/onboarding" });
 });

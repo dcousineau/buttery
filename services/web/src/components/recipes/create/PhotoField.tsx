@@ -8,10 +8,12 @@ import { MAX_IMAGE_BYTES, isAllowedImageMime } from "#/lib/recipe-image";
 /**
  * Only `ready` is ever previewed as the recipe's photo, and its `previewUrl` is the
  * bucket's copy — so what the user sees is what the save will point at. While
- * uploading, the local bytes are shown faded as a progress indicator.
+ * uploading, the local bytes are shown faded as a progress indicator. `saved` is the
+ * photo the recipe being edited already has: there is nothing to send for it.
  */
 export type PhotoState =
   | { status: "empty" }
+  | { status: "saved"; previewUrl: string }
   | { status: "fetching" }
   | { status: "uploading"; localUrl: string; progress: number }
   | { status: "ready"; uploadId: string; previewUrl: string; sourceUrl?: string };
@@ -27,8 +29,8 @@ function loads(url: string): Promise<boolean> {
   );
 }
 
-export function useRecipePhoto() {
-  const [state, setState] = useState<PhotoState>(EMPTY);
+export function useRecipePhoto(savedUrl?: string | null) {
+  const [state, setState] = useState<PhotoState>(savedUrl ? { status: "saved", previewUrl: savedUrl } : EMPTY);
   const [error, setError] = useState<string | null>(null);
   const run = useRef<AbortController | null>(null);
 
@@ -145,7 +147,7 @@ export function PhotoField({ photo }: { photo: ReturnType<typeof useRecipePhoto>
         {state.status === "fetching" ? "Copying the photo…" : state.status === "uploading" ? "Uploading the photo…" : state.status === "ready" ? "Photo uploaded." : ""}
       </p>
       {error && <p className="m-0 text-xs font-semibold text-destructive">{error}</p>}
-      <p className="bt-field-description m-0">One photo, up to 2&nbsp;MB. Held with the recipe and uploaded to your atproto repo when you publish.</p>
+      <p className="bt-field-description m-0">One photo, up to 2&nbsp;MB. Kept with the recipe, and uploaded to your atproto repo if you publish it.</p>
     </div>
   );
 }
@@ -177,12 +179,14 @@ function PhotoFrame({ state }: { state: Exclude<PhotoState, { status: "empty" }>
   return (
     <div className={frame}>
       <img src={state.previewUrl} alt="" className="size-full object-cover" />
-      <span
-        title="Uploaded"
-        className="absolute right-2 bottom-2 grid size-6 place-items-center rounded-full border-2 border-border bg-primary text-primary-foreground shadow-(--shadow-pop-sm)"
-      >
-        <Check className="size-3.5" aria-hidden="true" />
-      </span>
+      {state.status === "ready" && (
+        <span
+          title="Uploaded"
+          className="absolute right-2 bottom-2 grid size-6 place-items-center rounded-full border-2 border-border bg-primary text-primary-foreground shadow-(--shadow-pop-sm)"
+        >
+          <Check className="size-3.5" aria-hidden="true" />
+        </span>
+      )}
     </div>
   );
 }

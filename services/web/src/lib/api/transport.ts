@@ -117,8 +117,11 @@ import {
 import {
   copyRemoteImage as copyRemoteImageFn,
   createRecipeImageUpload as createRecipeImageUploadFn,
+  getRecipeForEdit as getRecipeForEditFn,
   publishRecipe as publishRecipeFn,
+  saveDraftToHousehold as saveDraftToHouseholdFn,
   saveRecipe as saveRecipeFn,
+  updateRecipe as updateRecipeFn,
 } from "#/server/recipes-write";
 import { getImportPrefill as getImportPrefillFn, scrapeRecipe as scrapeRecipeFn, submitImport as submitImportFn } from "#/server/recipe-scrape";
 import type { CommitChunkInput, ComparisonInput, FailImportSessionInput, FinalizeInput, OpenImportSessionInput, ProbeInput } from "#/server/recipe-import";
@@ -142,12 +145,14 @@ import type {
   GroceryPreview,
   GroceryPreviewInput,
   HouseholdAccountView,
+  RecipeForEdit,
   HouseholdMemberView,
   HouseholdNudges,
   HouseholdPreferences,
   HouseholdRecipeDetail,
   HouseholdRecipeNoteView,
   HouseholdRecipeRow,
+  HouseholdSync,
   HouseholdSummary,
   InvitePreview,
   InviteSummary,
@@ -185,11 +190,11 @@ export function getHouseholdRecipe(recipeId: string): Promise<HouseholdRecipeDet
   return getHouseholdRecipeFn({ data: { recipeId } });
 }
 
-export function addRecipeToHousehold(recipeId: string): Promise<{ ok: true }> {
+export function addRecipeToHousehold(recipeId: string): Promise<{ household: HouseholdSync }> {
   return addRecipeToHouseholdFn({ data: { recipeId } });
 }
 
-export function removeRecipeFromHousehold(recipeId: string): Promise<{ ok: true }> {
+export function removeRecipeFromHousehold(recipeId: string): Promise<{ household: HouseholdSync }> {
   return removeRecipeFromHouseholdFn({ data: { recipeId } });
 }
 
@@ -198,11 +203,11 @@ export function removeRecipeFromHousehold(recipeId: string): Promise<{ ok: true 
  * flips twice. That is why it stays online-only in M1 and why M2 replaces it
  * with an absolute `setHouseholdRecipeFavorite({ recipeId, favorite })` (§5.2).
  */
-export function toggleHouseholdRecipeFavorite(recipeId: string): Promise<{ favorite: boolean }> {
+export function toggleHouseholdRecipeFavorite(recipeId: string): Promise<{ favorite: boolean; household: HouseholdSync }> {
   return toggleHouseholdRecipeFavoriteFn({ data: { recipeId } });
 }
 
-export function upsertHouseholdRecipeNote(input: { recipeId: string; body: string }): Promise<HouseholdRecipeNoteView | null> {
+export function upsertHouseholdRecipeNote(input: { recipeId: string; body: string }): Promise<{ note: HouseholdRecipeNoteView | null; household: HouseholdSync }> {
   return upsertHouseholdRecipeNoteFn({ data: input });
 }
 
@@ -386,7 +391,7 @@ export function deleteAllGroceryItems(): Promise<{ removed: number }> {
 
 // --- households, members, invites, onboarding ---------------------------
 
-export function requireActiveHousehold(): Promise<{ householdId: string; name: string }> {
+export function requireActiveHousehold(): Promise<{ householdId: string; name: string; hasAccount: boolean }> {
   return requireActiveHouseholdFn();
 }
 
@@ -586,6 +591,7 @@ export type { FieldIssue, RecipeRecordInput } from "#/lib/recipe-record";
 
 /** What `saveRecipe` and `publishRecipe` resolve to; `#/lib/publish-feedback` reads it. */
 export type { SaveRecipeResult } from "#/server/recipes-write";
+import type { UpdateRecipeInput, UpdateRecipeResult } from "#/server/recipes-write";
 
 export function saveRecipe(input: SaveRecipeArgs) {
   return saveRecipeFn({ data: input });
@@ -593,6 +599,20 @@ export function saveRecipe(input: SaveRecipeArgs) {
 
 export function publishRecipe(recipeId: string) {
   return publishRecipeFn({ data: { recipeId } });
+}
+
+/** Null when the recipe is not in the box, or is public and so not editable here. */
+export function getRecipeForEdit(recipeId: string): Promise<RecipeForEdit | null> {
+  return getRecipeForEditFn({ data: { recipeId } });
+}
+
+export function updateRecipe(input: UpdateRecipeInput): Promise<UpdateRecipeResult> {
+  return updateRecipeFn({ data: input });
+}
+
+/** Write a draft to the household's space. Public or already there: nothing changes. */
+export function saveDraftToHousehold(recipeId: string): Promise<{ household: HouseholdSync }> {
+  return saveDraftToHouseholdFn({ data: { recipeId } });
 }
 
 /**

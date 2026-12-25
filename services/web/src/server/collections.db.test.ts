@@ -669,7 +669,7 @@ describe.skipIf(!db)(db ? "collections DB integration (§9)" : `collections DB i
 
     it("reports no affected collections when the recipe was filed nowhere", async () => {
       await makeCollection("A");
-      expect(await box.unboxRecipe(db!, HH_A, R2)).toEqual({ unfiledFrom: [], staleCollectionIds: [] });
+      expect(await box.unboxRecipe(db!, HH_A, R2)).toEqual({ unfiledFrom: [], staleCollectionIds: [], household: "none" });
     });
 
     it("leaves another household's filing of the same recipe alone", async () => {
@@ -888,7 +888,7 @@ describe.skipIf(!db)(db ? "collections DB integration (§9)" : `collections DB i
       await markPublished(published);
       pds.put.mockClear();
 
-      expect(await box.unboxRecipe(db!, HH_A, R2)).toEqual({ unfiledFrom: [published, private_].sort(), staleCollectionIds: [] });
+      expect(await box.unboxRecipe(db!, HH_A, R2)).toEqual({ unfiledFrom: [published, private_].sort(), staleCollectionIds: [], household: "none" });
       // Only the published one is a record; the private one is local state.
       expect(pds.put).toHaveBeenCalledTimes(1);
       expect(lastPutRecord().recipes).toEqual([{ uri: `at://${DID_A}/exchange.recipe.recipe/${R1}`, cid: `bafy-${R1}` }]);
@@ -900,7 +900,7 @@ describe.skipIf(!db)(db ? "collections DB integration (§9)" : `collections DB i
       await markPublished(id);
       pds.put.mockRejectedValue(new Error("publisher's PDS is unreachable"));
 
-      expect(await box.unboxRecipe(db!, HH_A, R2)).toEqual({ unfiledFrom: [id], staleCollectionIds: [id] });
+      expect(await box.unboxRecipe(db!, HH_A, R2)).toEqual({ unfiledFrom: [id], staleCollectionIds: [id], household: "none" });
       // The unfiling itself still happened, densely.
       expect((await entryRows(id)).map((row) => row.recipe_id)).toEqual([R1]);
       expect((await publishState(id)).record_stale).toBe(true);
@@ -1043,7 +1043,7 @@ describe.skipIf(!db)(db ? "collections DB integration (§9)" : `collections DB i
           .set({ visibility: "public", uri: `at://${DID_A}/exchange.recipe.recipe/${id}`, cid: `bafy-${id}`, did: DID_A, rkey: id })
           .where("id", "=", id)
           .execute();
-        return { status: "ok", recipeId: id, published: true };
+        return { status: "ok", recipeId: id, published: true, household: "none" };
       });
     }
 
@@ -1080,7 +1080,7 @@ describe.skipIf(!db)(db ? "collections DB integration (§9)" : `collections DB i
     it("maps the recipe kill switch onto flag_disabled and files nothing", async () => {
       const id = await makeCollection("Published");
       await markPublished(id);
-      const publish = publisher({ status: "publish_disabled", recipeId: R_DRAFT });
+      const publish = publisher({ status: "publish_disabled", recipeId: R_DRAFT, household: "none" });
 
       const result = await collections.fileRecipesIntoCollection(db!, DID_A, HH_A, { collectionId: id, recipeIds: [R_DRAFT], publishRecipeIds: [R_DRAFT] }, publish);
       expect(result).toEqual({ ok: false, reason: "flag_disabled" });
@@ -1090,7 +1090,7 @@ describe.skipIf(!db)(db ? "collections DB integration (§9)" : `collections DB i
     it("maps an under-scoped grant onto scope_error", async () => {
       const id = await makeCollection("Published");
       await markPublished(id);
-      const publish = publisher({ status: "reauth_required", recipeId: R_DRAFT, missingScope: "repo:exchange.recipe.recipe" });
+      const publish = publisher({ status: "reauth_required", household: "none", recipeId: R_DRAFT, missingScope: "repo:exchange.recipe.recipe" });
 
       const result = await collections.fileRecipesIntoCollection(db!, DID_A, HH_A, { collectionId: id, recipeIds: [R_DRAFT], publishRecipeIds: [R_DRAFT] }, publish);
       expect(result).toEqual({ ok: false, reason: "scope_error", missingScope: "repo:exchange.recipe.recipe" });

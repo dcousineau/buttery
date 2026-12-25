@@ -19,9 +19,13 @@ import type { DB } from "#/db/types";
  * Import all public recipes published by `did` into `householdId`, but only if
  * that member has `autoimport_my_recipes = true`. Idempotent via
  * `ON CONFLICT ... DO NOTHING`.
+ *
+ * The space records these rows stand for are left owed. The caller flushes them
+ * once its transaction has committed.
  */
 export async function importMemberRecipes(db: Kysely<DB>, householdId: string, did: string): Promise<{ added: number }> {
-  const result = await db
+  const { markBoxStale } = await import("./box-sync");
+  const added = await db
     .insertInto("household_recipe")
     .columns(["household_id", "recipe_id", "added_by_did"])
     .expression((eb) =>
@@ -37,9 +41,15 @@ export async function importMemberRecipes(db: Kysely<DB>, householdId: string, d
         .select(["hm.household_id", sql<string>`r.id`.as("recipe_id"), sql<string>`hm.did`.as("added_by_did")]),
     )
     .onConflict((oc) => oc.columns(["household_id", "recipe_id"]).doNothing())
-    .executeTakeFirst();
+    .returning("recipe_id")
+    .execute();
+  await markBoxStale(
+    db,
+    added.map((row) => row.recipe_id),
+    householdId,
+  );
 
-  return { added: Number(result?.numInsertedOrUpdatedRows ?? 0) };
+  return { added: added.length };
 }
 
 /**
@@ -153,6 +163,8 @@ export const backfillAutoimportRecipes = createServerFn({ method: "POST" })
 
         return importMemberRecipes(trx, data.householdId, data.did);
       });
+    const { flushHousehold } = await import("./box-sync");
+    void flushHousehold(data.householdId);
 
     return { householdId: data.householdId, did: data.did, added };
   });
