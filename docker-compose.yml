@@ -186,6 +186,7 @@ services:
   # delete it whenever .dev-data/atproto is deleted, the two must agree.
   group-host:
     image: ghcr.io/bluesky-social/group-host:0.16.0
+    platform: linux/amd64
     # Bind-mounted data dir is root-owned on Linux; the image's uid 1000 cannot
     # write it. Local dev only.
     user: "0:0"
