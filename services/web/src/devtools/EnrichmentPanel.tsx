@@ -1,18 +1,20 @@
 import { useEffect, useState } from "react";
-import { useMatch } from "@tanstack/react-router";
 import { AlertTriangle } from "lucide-react";
 import { getRecipeDebug } from "#/lib/api";
 import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert";
 import { Spinner } from "#/components/ui/spinner";
 import { AtprotoRecordSection, CounterpartsSection, DebugSectionGroup, LlmEnrichmentSection, RecipeDebugHeader, WarningsSection } from "./RecipeDebugSections";
 import { CopyButton } from "./CopyButton";
+import { RecipePanelShell } from "./RecipePanelShell";
 import type { RecipeDebugPayload } from "./types";
 
 /**
- * The TanStack Devtools panel for the recipe currently being viewed
+ * The "Enrichment" TanStack Devtools panel for the recipe currently being viewed
  * (see `types.ts` for the full design rationale).
  *
- * ── FINDING THE ACTIVE RECIPE ────────────────────────────────────────────
+ * The shell (`RecipePanelShell`) finds the recipe on screen; this is the body.
+ *
+ * ── FINDING THE ACTIVE RECIPE (see `RecipePanelShell`) ────────────────────────────────────────────
  * The devtools shell renders inside the router tree (`__root.tsx`), so router
  * hooks work here same as anywhere else. `useMatch({ from, shouldThrow:
  * false })` asks "is `/household/recipes/$id` active right now?" without
@@ -26,31 +28,8 @@ import type { RecipeDebugPayload } from "./types";
  * `NODE_ENV` on its own side regardless, so this component assumes nothing
  * about being safe to call in production — it just never gets the chance to.
  */
-export function RecipeInspectorPanel({ theme }: { theme: "light" | "dark" }) {
-  const recipeId = useMatch({
-    from: "/household/recipes/$id",
-    shouldThrow: false,
-    select: (match) => match.params.id,
-  });
-
-  return (
-    // The devtools portal target sits inside <html>, so the app's own light/
-    // dark CSS variables (styles.css `:root` / `.dark`) already cascade in
-    // regardless of this wrapper. Forcing `dark` here on top of that covers
-    // the one case ambient inheritance can't: the devtools shell's own theme
-    // setting (independent of the page's) reads dark while the page itself
-    // is light. There's no matching `.light {}` override block to force the
-    // opposite direction, so a dark page with the devtools shell set to
-    // light stays dark here — a rarer combination, and not worth hand-
-    // duplicating every token to cover.
-    <div className={theme === "dark" ? "dark h-full overflow-auto bg-background p-3 text-foreground" : "h-full overflow-auto bg-background p-3 text-foreground"}>
-      {recipeId ? (
-        <RecipeDebugBody recipeId={recipeId} />
-      ) : (
-        <p className="m-0 text-sm text-muted-foreground">Open a recipe to inspect it — no `/household/recipes/$id` route is active.</p>
-      )}
-    </div>
-  );
+export function EnrichmentPanel({ theme }: { theme: "light" | "dark" }) {
+  return <RecipePanelShell theme={theme}>{(recipeId) => <RecipeDebugBody recipeId={recipeId} />}</RecipePanelShell>;
 }
 
 type FetchState = { recipeId: string; kind: "error"; message: string } | { recipeId: string; kind: "ready"; data: RecipeDebugPayload };

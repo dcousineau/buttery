@@ -109,6 +109,7 @@ import { dismissInviteNudge as dismissInviteNudgeFn, getHouseholdNudges as getHo
 import { clearPendingInvite as clearPendingInviteFn, errorMessage as errorMessage_, stashPendingInvite as stashPendingInviteFn } from "#/server/household/pending-invite";
 import { getRandomizerPool as getRandomizerPoolFn } from "#/server/randomizer";
 import { getRecipe as getRecipeFn, listRecentRecipes as listRecentRecipesFn } from "#/server/recipes";
+import { getRecipeProtocolPayload as getRecipeProtocolPayloadFn } from "#/server/recipe-protocol-debug";
 import {
   getRecipeDebugPayload as getRecipeDebugPayloadFn,
   triggerEnrichPayload as triggerEnrichPayloadFn,
@@ -531,7 +532,7 @@ export function getRecipe(recipeId: string): Promise<RecipeDetailData | null> {
 // --- recipe-enrichment dev panel (recipe-enrichment plan §10, D16) -------
 //
 // The enrichment VIEW TYPES only. The server fn that used to sit here went with
-// the pinned overlay panel it fed — the devtools Recipe inspector reads the
+// the pinned overlay panel it fed — the devtools Enrichment panel reads the
 // enrichment tables raw through `getRecipeDebug` below, which is the one debug
 // entry point now.
 
@@ -552,6 +553,11 @@ export type { RecipeEnrichmentView, RecipeEnrichmentLabelView } from "#/server/r
 
 export function getRecipeDebug(recipeId: string) {
   return getRecipeDebugPayloadFn({ data: { recipeId } });
+}
+
+/** The devtools "Recipe Protocol" panel's read (`devtools/protocol-types.ts`). Dev-only, like `getRecipeDebug`. */
+export function getRecipeProtocol(recipeId: string) {
+  return getRecipeProtocolPayloadFn({ data: { recipeId } });
 }
 
 /**

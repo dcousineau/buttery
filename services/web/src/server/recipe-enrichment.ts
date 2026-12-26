@@ -76,7 +76,7 @@ import type { RecipeTagLabel } from "#/lib/recipe-tags";
  * ── THERE IS NO SERVER FN HERE ANY MORE ────────────────────────────────────
  * This module used to also export a dev-gated `getRecipeEnrichmentDebug`
  * server fn, feeding a panel pinned to the recipe detail route. That's gone:
- * the devtools Recipe inspector (`devtools/`, served by
+ * the devtools Enrichment panel (`devtools/`, served by
  * `server/recipe-debug.ts`) shows the same underlying `recipe_enrichment` /
  * `recipe_enrichment_label` rows and a great deal more, via its own direct
  * query — it does NOT call `getRecipeEnrichment` below, so it carries its own
