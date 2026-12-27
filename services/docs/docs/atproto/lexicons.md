@@ -7,7 +7,9 @@ description: Field-by-field reference for the recipe.exchange lexicons Buttery r
 
 # recipe.exchange lexicons
 
-Buttery stores your recipes on the [AT Protocol](https://atproto.com) network in your own account, using portable records under the **`exchange.recipe.*`** namespace. Any app that speaks these lexicons can read and write the same records. If you leave Buttery, your recipes stay in your account.
+Buttery stores your published recipes on the [AT Protocol](https://atproto.com) network in your own account, using portable records under the **`exchange.recipe.*`** namespace. Any app that speaks these lexicons can read and write the same records. If you leave Buttery, your public recipes stay in your account.
+
+Recipes kept **household only** or saved as **drafts** are not written to these records. See [Households on the protocol](../households/on-the-protocol.md).
 
 This page documents those record types, their fields, and where **live records on the network differ from the published schema**. For other apps using these schemas, see the [ecosystem page](./ecosystem.md).
 
