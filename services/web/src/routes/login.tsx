@@ -158,7 +158,7 @@ function SignInCard() {
           </p>
           <Button type="submit" disabled={pending} className="mt-4">
             {pending ? <Spinner data-icon="inline-start" /> : null}
-            {pending ? "Redirecting…" : "Sign in with Atmosphere"}
+            {pending ? "Redirecting…" : "Sign in"}
           </Button>
           {failureMessage && (
             <p id="atproto-handle-error" role="alert" className="mt-3 mb-0 text-sm font-semibold text-destructive">

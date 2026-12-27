@@ -91,7 +91,7 @@ export async function signIn(person) {
   const page = await context.newPage();
   await page.goto(`${APP}/login`, { waitUntil: "networkidle" });
   await page.getByLabel("Atmosphere handle").fill(person.handle);
-  await page.getByRole("button", { name: "Sign in with Atmosphere" }).click();
+  await page.locator("form").getByRole("button", { name: "Sign in", exact: true }).click();
   await passPds(page, person);
   await page.waitForURL(/\/(household|households\/switch|onboarding)$/);
   await page.waitForLoadState("networkidle");

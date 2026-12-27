@@ -55,7 +55,7 @@ function Login({ onNavigate, onSignIn }) {
               </p>
               <Button type="submit" disabled={pending} style={{ marginTop: "1rem" }}>
                 {pending ? <Spinner /> : null}
-                {pending ? "Redirecting…" : "Sign in with Atmosphere"}
+                {pending ? "Redirecting…" : "Sign in"}
               </Button>
               {error ? (
                 <p role="alert" style={{ margin: ".75rem 0 0", fontSize: "var(--text-sm)", fontWeight: 600, color: "var(--destructive)" }}>{error}</p>
