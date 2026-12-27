@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "@tanstack/react-router";
-import { AtSign, CircleAlert, CircleCheck, RefreshCw } from "lucide-react";
+import { AtmosphereIcon } from "#/components/ui/atmosphere-icon";
+import { CircleAlert, CircleCheck, RefreshCw } from "lucide-react";
 import { type ConvertedHousehold, type HouseholdAccountView, errorMessage, reconnectHouseholdAccount } from "#/lib/api";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
@@ -31,7 +32,7 @@ export function HouseholdAccountSection({
     <Card>
       <CardHeader>
         <CardTitle role="heading" aria-level={2} className="display-title flex items-center gap-2 text-lg">
-          <AtSign aria-hidden="true" className="size-5" />
+          <AtmosphereIcon aria-hidden="true" className="size-5" />
           Household account
         </CardTitle>
       </CardHeader>

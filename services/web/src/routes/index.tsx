@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { AtSign, CalendarRange, Check, CookingPot, Dices, FolderLock, ShoppingBasket, UtensilsCrossed } from "lucide-react";
+import { AtmosphereIcon } from "#/components/ui/atmosphere-icon";
+import { CalendarRange, Check, CookingPot, Dices, FolderLock, ShoppingBasket, UtensilsCrossed } from "lucide-react";
 import { listRecentRecipes, type RecipeCardData, resolveHomeRedirect } from "#/lib/api";
 import { MetaRow, PublisherLink } from "#/components/recipes/RecipeMeta";
 import { SourceLink } from "#/components/recipes/SourceLink";
@@ -58,7 +59,7 @@ function App() {
         <p className="mt-3 max-w-xl text-sm text-muted-foreground sm:text-base">Tools built for planning the week, shopping the aisles, and cooking without touching your phone.</p>
         <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           <FeatureCard
-            icon={<AtSign />}
+            icon={<AtmosphereIcon />}
             title="Built on atproto"
             blurb="Your recipes are stored as portable atproto records in your own account. Keep them forever and take them to any app that speaks the lexicon."
           />
