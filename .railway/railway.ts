@@ -1,5 +1,5 @@
 /// <reference types="node" />
-import { bucket, defineRailway, github, postgres, preserve, project, redis, ref, service, type VariableValue } from "railway/iac";
+import { bucket, defineRailway, github, image, postgres, preserve, project, redis, ref, service, type VariableValue, volume } from "railway/iac";
 
 // One file, every environment. `railway config plan|apply --environment <name>`
 // evaluates it once per environment, and everything that differs between them
@@ -201,6 +201,20 @@ export default defineRailway((ctx) => {
         }),
   });
 
+  // Where the group host answers (service `group-host` below): its own PUBLIC_URL
+  // and the web service's GROUP_HOST_URL. The host's DID is made from this name
+  // (`did:web:groups.buttery.recipes`), and every household's DID document in the
+  // public PLC directory points at it. Changing it after the first household
+  // exists is a migration (`group-host move-host`), not an edit.
+  //
+  // Per environment, like everything else: production answers at
+  // `groups.buttery.recipes` and gives out `@name.buttery.recipes`; staging answers
+  // at `groups.staging.buttery.recipes` and gives out `@name.staging.buttery.recipes`.
+  // Each environment has its own volume, so its own keys and its own households.
+  const groupHostDomain = `groups.${environment.host}`;
+  const householdWildcard = `*.${environment.host}`;
+  const groupHostOrigin = `https://${groupHostDomain}`;
+
   // The SDK types `ctx.shared` with an `any` index signature (it can't know a
   // project's shared variables), so pin the type once here rather than letting
   // `any` spread through the env maps below.
@@ -311,6 +325,11 @@ export default defineRailway((ctx) => {
       BLOB_S3_BUCKET: ref(uploads, "BUCKET"),
       BLOB_S3_ACCESS_KEY_ID: ref(uploads, "ACCESS_KEY_ID"),
       BLOB_S3_SECRET_ACCESS_KEY: ref(uploads, "SECRET_ACCESS_KEY"),
+      // The Atmosphere Groups host every household lives on. Required: a deployed
+      // app with this unset refuses to start a household rather than guess
+      // (services/web/src/lib/atproto/group-host-url.ts). The public origin, not
+      // the private one: it is stored on each household's row as its host.
+      GROUP_HOST_URL: groupHostOrigin,
     },
   });
   // Future services live in this same monorepo and are added as sibling
@@ -605,7 +624,152 @@ export default defineRailway((ctx) => {
   // moved to `pipeline-worker`. The sweep is still runnable by hand, now as
   // `pnpm --filter @buttery/pipeline sync:trigger`.
 
+  // --- Atmosphere Groups host ----------------------------------------------
+  //
+  // Every household is an Atmosphere Group: an atproto account of its own, whose
+  // PDS, space host and OAuth server is this one service (Rust over SQLite,
+  // upstream image, nothing built here). Local twin: `group-host` in
+  // docker-compose.yml. First deploy, checks and backups:
+  // docs/GROUP_HOST_DEPLOY.md.
+  //
+  // LOSING THIS VOLUME LOSES EVERY HOUSEHOLD'S ACCOUNT, for good. It holds the
+  // recipes and memberships (`host.sqlite`), the photos, and `host-secrets.json`:
+  // the rotation key that signs every group's identity. The host mints that file
+  // on its first start and takes no key from the environment, so there is no
+  // secret to declare here and no way to set the same key again. A new, empty
+  // volume boots cleanly with NEW keys and controls none of the old groups. Never
+  // approve a plan that deletes, detaches, shrinks or moves it.
+  //
+  // Backups are Railway volume snapshots: same project and environment only, and
+  // wiping the volume deletes them too. They are not the off-site copy; the
+  // runbook has that. IaC can add a schedule here but cannot remove one.
+  const groupHostData = volume("group-host-data", { region: "us-east4-eqdc4a", sizeMB: 1024 });
+
+  const groupHost = service("group-host", {
+    // Pinned on purpose, and the same version docker-compose.yml runs: spec and
+    // server are both beta, and Buttery calls `org.atgrp.internal.*` methods that
+    // may change between releases. Bump both together, with a backup first.
+    source: image("ghcr.io/bluesky-social/group-host:0.16.0", { autoUpdates: { type: "disabled" } }),
+    // No `start`: it would replace the image's entrypoint (tini), which is what
+    // hands SIGTERM to the host.
+    healthcheck: "/xrpc/_health",
+    healthcheckTimeout: 60,
+    // Exactly one, forever. Two hosts over one SQLite directory interleave commits
+    // to the same repos. Railway refuses replicas on a service with a volume and
+    // stops the old deployment before the new one mounts it, so each deploy is a
+    // short outage by design. No autoscaler may ever target this service.
+    replicas: 1,
+    deploy: {
+      // Railway's default grace is 0s, SIGKILL at once. The host finishes requests
+      // under way within 30.
+      drainingSeconds: 30,
+      restartPolicyType: "ALWAYS",
+      // The ceilings the host's own compose file sets.
+      limitOverride: { containers: { cpu: 2, memoryBytes: 2 * 1024 ** 3 } },
+    },
+    volumeMounts: { "/data": { ...groupHostData, backupSchedules: ["DAILY", "WEEKLY", "MONTHLY"] } },
+    // Two custom domains, one port. The first is the host itself. The wildcard is
+    // every household's handle: anyone resolving `@name.buttery.recipes` asks
+    // `https://name.buttery.recipes/.well-known/atproto-did`, and the host answers
+    // by the Host header. Railway issues one wildcard certificate for all of them,
+    // so a new household needs no new DNS record and no new certificate, and the
+    // host's on-demand route (`/tls/ask`) goes unused.
+    //
+    // THIS FILE CANNOT CREATE THE DNS RECORDS. Each domain needs a routing CNAME
+    // and an ownership TXT, and the wildcard an `_acme-challenge` CNAME as well;
+    // Railway shows the values once the domains exist.
+    //
+    // The wildcard is only the names nobody else claimed. `docs` (GitHub Pages) and
+    // `event` (PostHog) keep working because an exact DNS record beats it. A new
+    // subdomain needs its own record AND its label in RESERVED_ADDRESSES below.
+    //
+    // GAP: a household cannot be SERVED at a domain of its own (`riders.org`). Each
+    // would need adding here by hand. Using such a domain as a handle still works;
+    // the family proves it on their own DNS.
+    //
+    // Like the web service's domain, these cannot be part of an environment's
+    // FIRST apply: register each with `railway domain <host> --service group-host
+    // --environment <name>` after the bootstrap apply, then apply again.
+    ...(bootstrap
+      ? {}
+      : {
+          domains: [
+            { domain: groupHostDomain, port: 2600 },
+            { domain: householdWildcard, port: 2600 },
+          ],
+        }),
+    env: {
+      PORT: "2600",
+      // Railway mounts volumes as root and the image runs as uid 1000, which could
+      // not write there. This is Railway's documented remedy.
+      RAILWAY_RUN_UID: "0",
+      DATA_DIR: "/data",
+      // https is also what puts the host in real-network mode: it then asks other
+      // people's servers over https at public addresses only.
+      PUBLIC_URL: groupHostOrigin,
+      HANDLE_DOMAIN: `.${environment.host}`,
+      PLC_URL: "https://plc.directory",
+      HANDLE_RESOLVERS: "well-known,https://public.api.bsky.app",
+      // Labels no household may take: real subdomains, likely ones, and names that
+      // would read as Buttery itself. Checked only when a group is made. A group
+      // that already has a label keeps it, so add a name BEFORE it is needed.
+      RESERVED_ADDRESSES: [
+        // in use
+        "docs,event,groups,lexicon",
+        // web and infrastructure
+        "www,web,app,api,auth,oauth,login,account,accounts,admin,dashboard,status,cdn,assets,static,img,images,media,files,uploads,blog,m,mobile",
+        "group,household,households,invite,pds,plc,relay,pipeline,worker,dev,test,staging,preview,beta,demo",
+        // mail and DNS
+        "mail,email,smtp,imap,pop,mx,webmail,autodiscover,autoconfig,ftp,ns1,ns2,localhost",
+        // names that would pass for Buttery
+        "buttery,official,team,staff,help,support,contact,security,abuse,postmaster,hostmaster,webmaster,noreply,legal,privacy,terms,billing,about",
+      ].join(","),
+
+      // GAP: with "false", ANYONE with an atproto account can start a group here,
+      // not only Buttery, and so hold any unreserved `@name.buttery.recipes`.
+      // Buttery starts a group as the person founding the household, so "true"
+      // refuses every new household until that person is a founder.
+      // PROVISIONING_CLIENTS does not help: it says which app may ask, and the
+      // founder check still runs on the person.
+      //
+      // The host's own way to close it is FOUNDER_ISSUERS: Buttery signs a
+      // ten-minute admission for the person and redeems it before `createGroup`.
+      // That needs app code that does not exist yet (a `did:web:buttery.recipes`
+      // document, its signing key, and the `redeemAdmission` call and scope). When
+      // it does, set FOUNDER_ISSUERS: "did:web:buttery.recipes" and flip this.
+      INVITE_REQUIRED: "false",
+      // Buttery's production client id, exactly as oauth-node.ts builds it; never
+      // `*` out here. Buttery calls `createGroup`, not `provisionGroup`, and signing
+      // in as a group needs no allowlist, so nothing depends on this today.
+      PROVISIONING_CLIENTS: `${publicOrigin}/oauth-client-metadata.json`,
+      // GAP: on, but coarser than the host intends. It believes `X-Forwarded-For`
+      // only from loopback and RFC 1918/ULA peers, and Railway's edge has been seen
+      // connecting from 100.64.0.0/10, which is neither. Strangers behind one edge
+      // node then share one allowance (3000 requests per 5 minutes) with each other
+      // and with Buttery. If households start seeing 429s this is why. The fix is a
+      // small proxy in front on the private network, not "off".
+      RATE_LIMITS: "on",
+
+      // Who may read the host's logs and take a group down: comma-separated DIDs,
+      // set by hand in the dashboard. Not secret, but whose account it is does not
+      // belong in an open-source repo. preserve() so an apply never deletes it.
+      HOST_ADMINS: preserve(),
+
+      // Deliberately unset: PDS_CRAWLERS. It asks relays to read this host, and
+      // households are private; handles and DIDs resolve without it.
+
+      SERVICE_NAME: production ? "Buttery households" : `Buttery households (${environmentName})`,
+      HOME_URL: publicOrigin,
+      PRIVACY_POLICY_URL: `${publicOrigin}/privacy`,
+      TERMS_OF_SERVICE_URL: `${publicOrigin}/terms`,
+    },
+  });
+  // The image also carries the host's console, a second web app, and it is NOT
+  // deployed: Buttery approves its own sign-in as a group. So a person who opens a
+  // household's handle in a browser is redirected to a console page that 404s, and
+  // no OTHER app can sign in as a household until the console runs.
+
   return project("buttery", {
-    resources: [db, cache, uploads, web, pipeline, pipelineWorker],
+    resources: [db, cache, uploads, web, pipeline, pipelineWorker, groupHostData, groupHost],
   });
 });
