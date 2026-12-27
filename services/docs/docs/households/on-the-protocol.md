@@ -119,14 +119,13 @@ There are three places. Only the first is public.
 ```mermaid
 flowchart TB
     subgraph public["Public network: people's own servers"]
-        identity["Each person's identity"]
         recipe["exchange.recipe.recipe"]
         pubcol["exchange.recipe.collection"]
     end
     subgraph host["Buttery's group host: members only, not encrypted"]
-        group["Group ID and handle (publicly resolvable)"]
-        org["org.atgrp.* records"]
-        space["Household space"]
+        group["Atmosphere Group"]
+        org["Group metadata"]
+        space["Atmosphere Space: the household space"]
         saved["recipes.buttery.savedRecipe"]
         col["recipes.buttery.collection"]
         blobs["Photos (blobs)"]
@@ -149,8 +148,8 @@ flowchart TB
 
 | Where                    | What is there                                                                                                                                                                                | Who can read it                                       |
 | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| **Public network**       | Each person's identity, `exchange.recipe.recipe`, and public `exchange.recipe.collection` records, in people's own repos on their own servers.                                               | Anyone                                                |
-| **Buttery's group host** | The Group's `org.atgrp.*` records (about, config, roles, membership), the household space, `savedRecipe` and `collection` records, and photo blobs.                                          | Household members, and whoever runs the host          |
+| **Public network**       | `exchange.recipe.recipe` and public `exchange.recipe.collection` records, in people's own repos on their own servers.                                                                        | Anyone                                                |
+| **Buttery's group host** | The Atmosphere Group, its metadata (`org.atgrp.*`: about, config, roles, membership), its Atmosphere Space for the household, `savedRecipe` and `collection` records, and photo blobs.       | Household members, and whoever runs the host          |
 | **Buttery's database**   | An index of everything above. Also things that never leave Buttery: drafts, meal plans, the grocery list, allergen and diet labels, invite links, sign-in sessions, and writes not yet sent. | Buttery, which shows each household only its own data |
 
 Two things to note:
