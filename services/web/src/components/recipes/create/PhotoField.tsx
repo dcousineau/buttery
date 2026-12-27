@@ -147,7 +147,7 @@ export function PhotoField({ photo }: { photo: ReturnType<typeof useRecipePhoto>
         {state.status === "fetching" ? "Copying the photo…" : state.status === "uploading" ? "Uploading the photo…" : state.status === "ready" ? "Photo uploaded." : ""}
       </p>
       {error && <p className="m-0 text-xs font-semibold text-destructive">{error}</p>}
-      <p className="bt-field-description m-0">One photo, up to 2&nbsp;MB. Kept with the recipe, and uploaded to your atproto repo if you publish it.</p>
+      <p className="bt-field-description m-0">One photo, up to 2&nbsp;MB. Kept with the recipe, and uploaded to your Atmosphere account if you publish it.</p>
     </div>
   );
 }

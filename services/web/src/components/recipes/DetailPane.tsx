@@ -666,8 +666,8 @@ export function DetailPane({
         title="Make this recipe public?"
         description={
           <>
-            This writes the recipe to your atproto account{myHandle ? ` (${myHandle})` : ""} as a public record any app on the network can read. Future edits from anyone in your
-            household will also publish from {myHandle ?? "your account"}.
+            This writes the recipe to your Atmosphere account{myHandle ? ` (${myHandle})` : ""} as a public record any app on the network can read. Future edits from anyone in
+            your household will also publish from {myHandle ?? "your account"}.
           </>
         }
         confirmLabel="Make public"
@@ -679,7 +679,7 @@ export function DetailPane({
         open={needsReauth}
         onOpenChange={setNeedsReauth}
         title="Buttery needs new permissions"
-        description="Publishing writes this recipe to your own atproto account, and that permission was added after you last signed in. Reconnect to grant it — you'll come back here and can publish again. The recipe won’t be public until then."
+        description="Publishing writes this recipe to your Atmosphere account, which requires a permission added after you last signed in. Reconnect your account to grant it — the recipe won’t be public until you publish again."
         confirmLabel="Reconnect account"
         cancelLabel="Not now"
         pending={reauthPending}

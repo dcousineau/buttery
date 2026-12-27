@@ -366,7 +366,7 @@ function YourHandleRow({ handle }: { handle: string }) {
 
   return (
     <div>
-      <p className="m-0 text-[0.9375rem] font-semibold text-foreground">Share your handle</p>
+      <p className="m-0 text-[0.9375rem] font-semibold text-foreground">Give them your handle</p>
       <p className="mt-1 mb-3 text-sm text-pretty text-muted-foreground">Send your handle to whoever is inviting you so they can add you directly.</p>
       <div className="flex flex-wrap items-center gap-2">
         <span className="inline-flex h-9 items-center rounded-full border-2 border-border bg-muted px-3.5 text-sm font-semibold text-foreground">@{handle}</span>

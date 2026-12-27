@@ -14,7 +14,7 @@ export const Route = createFileRoute("/privacy")({
 
 function PrivacyPage() {
   return (
-    <LegalPage eyebrow="Legal" title="Privacy Policy" updated="August 9, 2026" ail={4}>
+    <LegalPage eyebrow="Legal" title="Privacy Policy" updated="December 27, 2026" ail={4}>
       <p>
         Buttery is an open-source, experimental project provided <strong>&ldquo;as is.&rdquo;</strong> While we take care to protect your information, Buttery is an early preview
         and does not offer formal privacy certifications or regulatory compliance guarantees.
@@ -22,22 +22,23 @@ function PrivacyPage() {
 
       <h2>Where your data lives</h2>
       <p>
-        Your data lives in two places. <strong>Public recipes and public collections</strong> are stored on <strong>your own AT Protocol (atproto) account</strong> and personal
-        data server (PDS). Buttery caches a copy to run the app, while the authoritative record stays in your PDS under your control.
+        Your data lives in two places. <strong>Public recipes and public collections</strong> are stored on your own{" "}
+        <LegalLink href="https://atmosphereaccount.com/">Atmosphere (AT Protocol) account</LegalLink> and personal data server (PDS). Buttery caches a copy to run the app, while
+        the authoritative record stays in your PDS under your control. Your identity (your DID and handle) is controlled by your account host, subject to their privacy practices.
       </p>
       <p>
         <strong>Household data</strong> — including private recipes, meal plans, shopping lists, and private collections — is stored in <strong>Buttery&rsquo;s database</strong>{" "}
-        and is never published to the atproto network.
+        and is never published to the Atmosphere.
       </p>
 
       <h2>What Buttery processes</h2>
       <ul>
         <li>
-          <strong>Authentication data</strong> — atproto OAuth session records (your DID, handle, and OAuth tokens) so you stay signed in and Buttery can write records you choose
-          to publish.
+          <strong>Authentication data</strong> — Atmosphere OAuth session records (your DID, handle, and OAuth tokens) so you stay signed in and Buttery can write records you
+          choose to publish.
         </li>
         <li>
-          <strong>Public recipe records</strong> — read from and written to your atproto repository, plus indexed in Buttery&rsquo;s database for search and display.
+          <strong>Public recipe records</strong> — read from and written to your Atmosphere account, plus indexed in Buttery&rsquo;s database for search and display.
         </li>
         <li>
           <strong>Private household data</strong> — recipes, shopping lists, meal plans, and household memberships stored in Buttery&rsquo;s database.
@@ -56,15 +57,26 @@ function PrivacyPage() {
       <h2>Analytics and third-party processors</h2>
       <p>
         Buttery uses <LegalLink href="https://posthog.com/">PostHog</LegalLink> (hosted on PostHog US Cloud) for product analytics, feature flags, error reporting, and the in-app
-        bug reporter. PostHog receives page views, interaction events, error traces, and — once signed in — your atproto DID, handle, and display name. Recipe contents, shopping
-        lists, and meal plans are not sent to PostHog as analytics events. See PostHog&rsquo;s <LegalLink href="https://posthog.com/privacy">privacy policy</LegalLink> and{" "}
+        bug reporter. PostHog receives page views, interaction events, error traces, and — once signed in — your account&rsquo;s DID, handle, and display name. Recipe contents,
+        shopping lists, and meal plans are not sent to PostHog as analytics events. See PostHog&rsquo;s <LegalLink href="https://posthog.com/privacy">privacy policy</LegalLink> and{" "}
         <LegalLink href="https://posthog.com/docs/privacy">privacy documentation</LegalLink> for details.
+      </p>
+
+      <h3>Handle suggestions when you sign in</h3>
+      <p>
+        The sign-in page suggests handles as you type. Once you enter at least three characters, your browser queries{" "}
+        <LegalLink href="https://typeahead.waow.tech/">typeahead.waow.tech</LegalLink>, a public handle-search service operated independently of Buttery. Only the typed text is
+        sent (with no cookies or account details), though as with any web request, that service sees your IP address and the referring origin.
+      </p>
+      <p>
+        Handle suggestions may include profile pictures loaded directly from each account&rsquo;s host (typically Bluesky&rsquo;s CDN), which also sees your IP address. Buttery does
+        not store these images.
       </p>
 
       <h2>Data requests</h2>
       <p>
-        Public records in your atproto repository are under your direct control and can be edited or deleted through Buttery or any compatible atproto client. For private household
-        data held in Buttery&rsquo;s database, you can delete items or your household directly in the app, or reach out with data access and deletion requests.
+        Public records in your Atmosphere account are under your direct control and can be edited or deleted through Buttery or your account host. For private household data held
+        in Buttery&rsquo;s database, you can delete items or your household directly in the app, or reach out with data access and deletion requests.
       </p>
 
       <h2>Hosting and applicable law</h2>

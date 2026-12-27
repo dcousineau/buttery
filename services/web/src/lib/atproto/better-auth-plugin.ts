@@ -112,7 +112,7 @@ export const atprotoPlugin = () => {
           } catch (err) {
             ctx.context.logger.error("atproto authorize failed", err);
             throw new APIError("BAD_REQUEST", {
-              message: err instanceof Error ? err.message : "Failed to start atproto sign-in",
+              message: err instanceof Error ? err.message : "Could not start sign-in",
             });
           }
         },

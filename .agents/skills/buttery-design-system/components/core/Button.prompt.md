@@ -1,12 +1,12 @@
 The Buttery button — use it for every action; never hand-roll a styled div or anchor for something clickable.
 
 ```jsx
-<Button>Sign in with atproto</Button>
+<Button>Sign in with Atmosphere</Button>
 <Button variant="secondary">Fetch</Button>
 <Button variant="outline" size="sm">Rename</Button>
 <Button variant="ghost" size="xs">Decline</Button>
 <Button variant="destructive" size="sm">Delete household</Button>
-<Button as="a" href="/login" variant="link">Learn about internet handles</Button>
+<Button as="a" href="/login" variant="link">What’s an Atmosphere account?</Button>
 ```
 
 - `variant="default"` is the Crocker-red primary CTA. One per screen region.

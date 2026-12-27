@@ -42,7 +42,7 @@ export const ATTRIBUTION_FIELDS: Record<AttributionType, AttributionFieldDef[]> 
   original: [],
   person: [
     { key: "name", label: "Name", placeholder: "Deb Perelman", required: true },
-    { key: "url", label: "atproto handle or link", placeholder: "@deb.bsky.social", required: false },
+    { key: "url", label: "Atmosphere handle or link", placeholder: "@deb.bsky.social", required: false },
   ],
   publication: [
     { key: "title", label: "Publication", placeholder: "Bittman's Kitchen Express", required: true },

@@ -3,7 +3,7 @@ Inline loading glyph — always inside the pending button, next to a changed lab
 ```jsx
 <Button type="submit" disabled={pending}>
   {pending ? <Spinner /> : null}
-  {pending ? "Redirecting…" : "Sign in with atproto"}
+  {pending ? "Redirecting…" : "Sign in with Atmosphere"}
 </Button>
 ```
 

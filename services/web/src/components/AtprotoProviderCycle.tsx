@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 /**
  * A tiny vertical carousel of atproto PDS-provider marks, cycling one every
  * ~2s: the current mark slides up and out while the next rises from below. Used
- * inline in the "Sign in with atproto" CTA to hint at the many providers you can
+ * inline in the "Sign in with Atmosphere" CTA to hint at the many providers you can
  * bring an account from.
  *
  * All marks are rendered monochrome (`fill: currentColor`) so they take the

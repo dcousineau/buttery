@@ -109,10 +109,10 @@ Warm, direct, and dry-witted — a crisp, practical kitchen companion, not a bra
 
 **You / your** for the reader. **We** almost never appears; when the product must
 speak as itself it says what it does rather than what it feels ("Buttery keeps
-your recipes on your own atproto account"). Never "our platform", never "users".
+your recipes on your own Atmosphere account"). Never "our platform", never "users".
 
 Buttery uses the reader's own possessive constantly: *your pantry*, *your
-household*, *your invitations*, *your own atproto account*, *your recipes*.
+household*, *your invitations*, *your own Atmosphere account*, *your recipes*.
 
 ## Casing and punctuation
 
@@ -122,15 +122,16 @@ household*, *your invitations*, *your own atproto account*, *your recipes*.
   this household?", "Create another household?"
 - Real typographic characters: `—` em dashes (spaced), `·` middots as metadata
   separators, `…` a single ellipsis character in pending labels, curly apostrophes.
-- `atproto` is lowercase, always. `Bluesky` is capitalised. "internet handle" is
-  lowercase prose; the form label is "Internet Handle".
+- Say **Atmosphere** to people ("your Atmosphere account", "account host"); the
+  sign-in label is "Atmosphere handle". `atproto`, always lowercase, is for code and
+  text about the protocol itself. `Bluesky` is capitalised.
 - The dictionary joke is set as a real dictionary entry: **but·ter·y** *(noun)*.
 
 ## Buttons say what they do
 
 | Do | Don't |
 | --- | --- |
-| Sign in with atproto | Get started |
+| Sign in with Atmosphere | Get started |
 | Save recipe · Fetch · Open invite | Submit |
 | Create a household · Create invite | Continue |
 | Leave · Delete household | Yes, I'm sure |
@@ -159,9 +160,9 @@ to their household, it'll appear here for you to accept. Waiting for an invite i
 the easiest way in — you don't need to create anything yourself." Unbuilt features
 stay visible in the nav with a `soon` chip: the roadmap is part of the copy.
 
-## Honesty about atproto
+## Honesty about the Atmosphere
 
-Never hide the atproto-ness — say plainly that recipes live in the user's own PDS
+Never hide where recipes live — say plainly that they are in the user's own account
 and that they can leave with everything. "Buttery doesn't host accounts — you
 bring your own." Portability is a feature, described in plain words, not jargon.
 

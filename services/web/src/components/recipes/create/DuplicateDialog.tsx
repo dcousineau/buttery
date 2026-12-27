@@ -51,7 +51,9 @@ export function DuplicateDialog({ open, onOpenChange, existingRecipeId }: { open
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogTitle>Someone already published this one</DialogTitle>
-        <DialogDescription>A public recipe on atproto already credits this page. Rather than publish a duplicate, open it or add the existing one to your box.</DialogDescription>
+        <DialogDescription>
+          A public recipe on the Atmosphere already credits this page. Rather than publish a duplicate, open it or add the existing one to your box.
+        </DialogDescription>
         <DialogFooter className="sm:justify-between">
           <DialogClose render={<Button variant="ghost" disabled={adding} />}>Cancel</DialogClose>
           <div className="flex gap-2">

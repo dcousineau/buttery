@@ -2,12 +2,12 @@
 ail: 4
 title: Lexicons
 sidebar_position: 1
-description: Field-by-field reference for the recipe.exchange lexicons Buttery reads and writes, plus where live network records differ from the published schema.
+description: Field-by-field reference for the recipe.exchange lexicons Buttery reads and writes on the Atmosphere, plus where live network records differ from the published schema.
 ---
 
 # recipe.exchange lexicons
 
-Buttery stores your published recipes on the [AT Protocol](https://atproto.com) network in your own account, using portable records under the **`exchange.recipe.*`** namespace. Any app that speaks these lexicons can read and write the same records. If you leave Buttery, your public recipes stay in your account.
+Buttery stores your published recipes on the Atmosphere (the open network built on the [AT Protocol](https://atproto.com)) in your own [Atmosphere account](https://atmosphereaccount.com/), using portable records under the **`exchange.recipe.*`** namespace. Any app that speaks these lexicons can read and write the same records. If you leave Buttery, your public recipes stay in your account.
 
 Recipes kept **household only** or saved as **drafts** are not written to these records. See [Households on the protocol](../households/on-the-protocol.md).
 

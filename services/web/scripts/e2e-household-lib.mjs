@@ -85,10 +85,13 @@ export async function passPds(page, person) {
     .click();
 }
 export async function signIn(person) {
-  const page = await (await browser.newContext()).newPage();
+  const context = await browser.newContext();
+  // A test run has no business asking the community's handle type-ahead anything.
+  await context.route("https://typeahead.waow.tech/**", (route) => route.abort());
+  const page = await context.newPage();
   await page.goto(`${APP}/login`, { waitUntil: "networkidle" });
-  await page.getByLabel("Internet Handle").fill(person.handle);
-  await page.getByRole("button", { name: "Sign in with atproto" }).click();
+  await page.getByLabel("Atmosphere handle").fill(person.handle);
+  await page.getByRole("button", { name: "Sign in with Atmosphere" }).click();
   await passPds(page, person);
   await page.waitForURL(/\/(household|households\/switch|onboarding)$/);
   await page.waitForLoadState("networkidle");

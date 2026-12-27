@@ -4,6 +4,7 @@ import { DoorOpen, UtensilsCrossed } from "lucide-react";
 import { refreshSession, useHydratedSession } from "#/lib/auth-client";
 import { getInvitePreview, acceptInvite, declineBoundInvite } from "#/lib/api";
 import { stashPendingInvite, clearPendingInvite, errorMessage } from "#/lib/api";
+import { AtmosphereAccountLink } from "#/components/AtmosphereAccountLink";
 import { useHouseholdRefusals } from "#/components/households/use-household-refusals";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
@@ -148,8 +149,11 @@ function ValidInvite({ token, preview }: { token: string; preview: InvitePreview
           </div>
         ) : (
           <div className="flex w-full flex-col gap-3">
-            <p className="m-0 text-sm text-muted-foreground">Sign in with your atproto handle to accept. We'll bring you right back here afterward.</p>
+            <p className="m-0 text-sm text-muted-foreground">Sign in with your Atmosphere account to accept. We'll bring you right back here afterward.</p>
             <Button onClick={onSignInToAccept}>Sign in to accept</Button>
+            <p className="m-0 text-sm">
+              <AtmosphereAccountLink />
+            </p>
           </div>
         )}
 

@@ -294,7 +294,7 @@ export function RecipeForm({
           <div className="flex items-start gap-3 rounded-lg border-2 border-border bg-card px-3.5 py-3 shadow-(--shadow-pop-sm)">
             <CircleAlert className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true" />
             <div className="flex flex-col items-start gap-2">
-              <div className="text-sm font-semibold text-foreground">Buttery needs new permissions on your atproto account</div>
+              <div className="text-sm font-semibold text-foreground">Buttery needs new permissions on your Atmosphere account</div>
               <p className="m-0 text-sm text-muted-foreground">
                 Your recipe is saved in {householdName}. Publishing writes it to your own account, and that permission was added after you last signed in — reconnect to grant it,
                 then publish again.
@@ -545,7 +545,7 @@ export function RecipeForm({
         open={confirmPublish}
         onOpenChange={setConfirmPublish}
         title="Publish this recipe?"
-        description="This makes the recipe public on atproto — a portable record in your repo that other apps can read. It's hard to undo."
+        description="This makes the recipe public on the Atmosphere — a portable record in your account that other apps can read. It's hard to undo."
         confirmLabel="Publish"
         pending={pending === "publish"}
         onConfirm={() => {

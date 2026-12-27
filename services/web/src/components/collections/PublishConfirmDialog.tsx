@@ -49,7 +49,7 @@ export function PublishConfirmDialog({
       title="Publish this collection?"
       description={
         <>
-          This writes <span className="font-semibold text-foreground">{collectionName}</span> to your atproto account ({who}) as a public record any app on the network can read.
+          This writes <span className="font-semibold text-foreground">{collectionName}</span> to your Atmosphere account ({who}) as a public record any app on the network can read.
           Everyone in your household can still edit the collection, and future updates will also publish from {who}.
         </>
       }

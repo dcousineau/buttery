@@ -10,8 +10,9 @@ description: What a Buttery household is, who can see what you put in it, how pe
 A household is the people you cook with, and the recipe box you share with them.
 
 Every new Buttery household is also an **Atmosphere Group**. The
-[Atmosphere](https://atproto.com) is the open network of apps built on the AT
-Protocol. A [Group](https://www.atmospheregroups.org/) is an account on that
+[Atmosphere](https://atmosphereaccount.com/) is the open network of apps built on
+the AT Protocol. The account you sign in with is an Atmosphere account. A
+[Group](https://www.atmospheregroups.org/) is an account on that
 network that belongs to several people instead of one. It has its own ID, its own
 **handle** (a readable name, like the one you sign in with), and its own records.
 

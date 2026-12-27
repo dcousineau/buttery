@@ -182,6 +182,14 @@ Small checkbox radii are tighter than the global radius scale on purpose — 3px
 as a radio button. At small sizes the square corner _is_ what separates check from
 choose.
 
+### Icons and suggestions in a text field
+
+- `InputWithIcon` puts a decorative leading icon inside an `Input` at any `size`. The
+  border, focus ring and states are the input's own and go round the icon too. Never
+  pad an input by hand to make room for one.
+- `Autocomplete` is free text with suggestions: whatever was typed counts, and picking
+  a suggestion fills the field without submitting. Options are at least 44px tall.
+
 ### Form fields have three states, not two
 
 `aria-invalid` is **red and blocking**: the form will refuse this. `data-warning="true"`
@@ -240,8 +248,9 @@ corner rounding. Maskable icons leave extra room around the whole puddle.
 
 ## Iconography
 
-**Lucide only**, via `lucide-react`. No custom glyph set, no icon font, no PNG
-icons, no sprite sheet.
+**Lucide only**, via `lucide-react`. The one exception is `ui/atmosphere-icon.tsx`,
+the mark for an Atmosphere account or a Groups handle. No other custom glyph set,
+no icon font, no PNG icons, no sprite sheet.
 
 - Outline only, 2px stroke, round caps/joins, `currentColor`. Never filled.
 - Sizes: 16px inline in buttons/menus/nav; 12px in badges and `xs` buttons; 20px
@@ -307,11 +316,12 @@ separator and `—` in prose.
 - **Warm, direct, and dry-witted.** Write like a capable friend in the kitchen, not a marketing department or an essayist. Short sentences, concrete nouns, zero fluff.
 - **You / your** for the reader; "we" almost never appears. When the product speaks about itself, name it ("Buttery reads your recipes") rather than hiding behind "our platform".
 - **Sentence case everywhere** — headings, buttons, labels, badges. No Title Case.
-- **Buttons say what they do:** "Sign in with atproto", "Save recipe", not "Get started" or "Submit". Pending states use a present-progressive verb with a single ellipsis character: "Fetching…", "Redirecting…".
+- **Buttons say what they do:** "Sign in with Atmosphere", "Save recipe", not "Get started" or "Submit". Pending states use a present-progressive verb with a single ellipsis character: "Fetching…", "Redirecting…".
 - **Dialog titles are questions ending in `?`**; confirm labels restate the verb ("Leave", "Delete household"), never "OK" or "Yes".
 - **Real typography:** curly apostrophes and quotes, `·` middots for metadata separators, `…` ellipses, and spaced em dashes (`—`) when a dash is genuinely the clearest mark.
-- **Casing rules:** `atproto` is always lowercase. `Bluesky` is capitalised.
-- **Be direct about atproto:** users own their recipes on their own PDS. State it plainly without manifesto rhetoric.
+- **Say Atmosphere to people:** "your Atmosphere account", "Atmosphere handle", "account host", "on the Atmosphere". Keep `atproto` (always lowercase) for code and for text about the protocol itself. `Bluesky` is capitalised.
+- **Explain the account** by linking to <https://atmosphereaccount.com/>, with `AtmosphereAccountLink`.
+- **Be direct about where recipes live:** users own them in their own account. State it plainly without manifesto rhetoric.
 - **Tagline territory:** the noun definition (**but·ter·y** _(noun)_ — a pantry; a room where the good stuff is kept). Butter puns are capped at **one per screen**.
 - **Empty and unbuilt states:** explain what goes here and how to start in one or two plain sentences. Unbuilt features stay visible in the nav with a `soon` chip.
 
