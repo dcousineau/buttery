@@ -78,7 +78,7 @@ await run(async () => {
   } finally {
     await db.query("update atproto_oauth_session set key = $1 where key = $2", [SOUS.did, `aside:${SOUS.did}`]);
   }
-  check("exits 0, and says sous is waiting", first.code === 0 && first.out.includes("WAITING: sous.test"), first);
+  check("exits 0, and says sous is waiting", first.code === 0 && first.out.includes(`WAITING: ${SOUS.handle}`), first);
   const home = await householdNamed(NAME);
   check("it has a group, through chef", home.state === "active" && home.authorized_by_did === CHEF.did, home);
   const named = await xrpc(HOST, "com.atproto.identity.resolveHandle", { params: { handle: `e2e-old-kitchen-${stamp}.household.test` } });
@@ -108,7 +108,7 @@ await run(async () => {
 
   console.log("\n== again, now sous has a session ==");
   const second = await migrate("--household", HH);
-  check("exits 0, and joins sous", second.code === 0 && second.out.includes("sous.test joined the group as member"), second);
+  check("exits 0, and joins sous", second.code === 0 && second.out.includes(`${SOUS.handle} joined the group as member`), second);
   check("both are in the group", same((await membersOnHost(home))[SOUS.did], ["member"]), await membersOnHost(home));
 
   console.log("\n== and once more ==");

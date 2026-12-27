@@ -45,7 +45,7 @@ await run(async () => {
   }
   await account.getByText("Connected", { exact: true }).waitFor();
   check("settings show it connected, under that handle", await account.getByText(`@${HANDLE}.household.test`).isVisible());
-  check("…and say sous is not in the group yet", await account.getByText("Not in the group yet: sous.test").isVisible());
+  check("…and say sous is not in the group yet", await account.getByText(`Not in the group yet: ${SOUS.handle}`).isVisible());
   await shot(chef, "convert-done");
 
   const home = await householdNamed(NAME);

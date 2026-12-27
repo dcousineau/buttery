@@ -95,6 +95,7 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
+    "axe-core": "^4.14.1",
     "jsdom": "^31.3.0",
     "kysely-codegen": "^0.20.0",
     "typescript": "^7.1.2",

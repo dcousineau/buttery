@@ -13,8 +13,11 @@ process.loadEnvFile(new URL("../.env", import.meta.url));
 export const APP = "http://127.0.0.1:3000";
 export const PDS = "http://localhost:2583";
 export const HOST = process.env.GROUP_HOST_URL ?? "http://localhost:2600";
-export const CHEF = { handle: "chef.test", password: "devpw-chef-000" };
-export const SOUS = { handle: "sous.test", password: "devpw-sous-000" };
+// Two runs at once must not share a sign-in: give each its own pair, e.g.
+// `E2E_OWNER=baker E2E_MEMBER=grill node …`. The names stay CHEF and SOUS.
+const account = (name) => ({ handle: `${name}.test`, password: `devpw-${name}-000` });
+export const CHEF = account(process.env.E2E_OWNER ?? "chef");
+export const SOUS = account(process.env.E2E_MEMBER ?? "sous");
 
 const shots = process.argv.find((a) => a.startsWith("--shots="))?.slice("--shots=".length);
 
@@ -157,4 +160,20 @@ export async function run(steps) {
   }
   console.log(failures ? `\n${failures} FAILED` : "\nALL PASSED");
   process.exitCode = failures ? 1 : 0;
+}
+
+/**
+ * Run axe-core on the page as it stands and return its violations, worst first.
+ * `scope` is a CSS selector to limit the check (a dialog, a card).
+ */
+export async function axe(page, scope) {
+  await page.addScriptTag({ path: createRequire(import.meta.url).resolve("axe-core/axe.min.js") });
+  const { violations } = await page.evaluate(
+    (selector) => globalThis.axe.run(selector ? document.querySelector(selector) : document, { runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "best-practice"] }),
+    scope ?? null,
+  );
+  const rank = { critical: 0, serious: 1, moderate: 2, minor: 3 };
+  return violations
+    .map((v) => ({ id: v.id, impact: v.impact, help: v.help, nodes: v.nodes.map((n) => n.target.join(" ")).slice(0, 5) }))
+    .sort((a, b) => (rank[a.impact] ?? 9) - (rank[b.impact] ?? 9));
 }

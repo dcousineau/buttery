@@ -65,7 +65,8 @@ export function loadConfig(): DevEnvConfig {
     handle: process.env.ATPROTO_DEV_HANDLE ?? "chef.test",
     email: process.env.ATPROTO_DEV_EMAIL ?? "chef@dev.local",
     password: process.env.ATPROTO_DEV_PASSWORD ?? "devpw-chef-000",
-    extraAccounts: [{ handle: "sous.test", email: "sous@dev.local", password: "devpw-sous-000" }],
+    // Three pairs, so separate browser test runs do not share a sign-in.
+    extraAccounts: ["sous", "baker", "grill", "pastry", "saucier"].map((name) => ({ handle: `${name}.test`, email: `${name}@dev.local`, password: `devpw-${name}-000` })),
     dataDir: process.env.ATPROTO_DEV_DATA_DIR ?? resolve(REPO_ROOT, ".dev-data/atproto"),
   };
 }
