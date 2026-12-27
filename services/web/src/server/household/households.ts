@@ -45,10 +45,15 @@ function validateName(name: unknown): string {
  * caller's active household. The household is a group on the group host, under the
  * handle the caller picked, so this can be refused; nothing is left behind when it
  * is (`lifecycle.ts`). Any authed user may call this; whether to warn "you're
- * already in a household" is a UI concern — the server just creates.
+ * already in a household" is a UI concern — the server just creates. `first` is for
+ * a form shown only to people in no household, which may be out of date.
  */
 export const createHousehold = createServerFn({ method: "POST" })
-  .validator((data: { name: string; handle: string }) => ({ name: validateName(data?.name), handle: parseHandleLabel(data?.handle) }))
+  .validator((data: { name: string; handle: string; first?: boolean }) => ({
+    name: validateName(data?.name),
+    handle: parseHandleLabel(data?.handle),
+    first: data?.first === true,
+  }))
   .handler(async ({ data }): Promise<HouseholdActionResult<{ id: string; name: string; role: "owner" }>> => {
     const { getServerSession } = await import("./session");
     const { resolveRefusals } = await import("./group");

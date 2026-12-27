@@ -23,7 +23,7 @@ const accordionVariants = cva("flex flex-col gap-2", {
 });
 
 const triggerVariants = cva(
-  "flex w-full cursor-(--cursor-interactive) items-center gap-3 border-0 bg-transparent text-left font-semibold text-inherit outline-none hover:bg-accent hover:text-accent-foreground focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-ring",
+  "flex w-full cursor-(--cursor-interactive) items-center gap-3 border-0 bg-transparent text-left font-semibold text-inherit outline-none hover:bg-accent hover:text-accent-foreground focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-solid focus-visible:outline-ring",
   {
     variants: {
       size: {

@@ -428,7 +428,7 @@ export function listHouseholdMembers(householdId: string): Promise<HouseholdMemb
   return listHouseholdMembersFn({ data: { householdId } });
 }
 
-export function createHousehold(input: { name: string; handle: string }) {
+export function createHousehold(input: { name: string; handle: string; first?: boolean }) {
   return createHouseholdFn({ data: input });
 }
 

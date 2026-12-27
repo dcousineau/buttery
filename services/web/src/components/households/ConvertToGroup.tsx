@@ -31,6 +31,12 @@ export function ConvertToGroup({
   const pick = useHandlePick({ name, initial: initialHandle, householdId });
   const { accepted, reauthDialog } = useHouseholdRefusals(setError, householdFormPath("/households", { handle: pick.label }));
 
+  /** An error is about the handle that was submitted, not the one they pick next. */
+  function edit(value: string) {
+    setError(null);
+    pick.edit(value);
+  }
+
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
@@ -65,10 +71,10 @@ export function ConvertToGroup({
           An earlier try already made the account <strong className="break-all text-foreground">@{unfinishedHandle}</strong>. Converting now finishes the job.
         </p>
       ) : (
-        <HandleField pick={pick} />
+        <HandleField pick={{ ...pick, edit }} />
       )}
       <HouseholdAccountDisclosure id="convert-account-disclosure" />
-      <Button type="submit" size="sm" className="self-start" aria-describedby="convert-account-disclosure" disabled={pending}>
+      <Button type="submit" size="sm" className="self-start" aria-describedby="convert-account-disclosure" pending={pending}>
         {pending ? <Spinner data-icon="inline-start" /> : <ArrowRight data-icon="inline-start" aria-hidden="true" />}
         {pending ? "Converting…" : "Convert to group"}
       </Button>

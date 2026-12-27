@@ -25,7 +25,8 @@ export function HandleField({ pick, size }: { pick: HandlePick; size?: "lg" }) {
         autoComplete="off"
         spellCheck={false}
         aria-invalid={invalid ? true : undefined}
-        aria-describedby={`${id}-preview ${id}-status ${id}-note`}
+        aria-required="true"
+        aria-describedby={`${label ? `${id}-preview ` : ""}${id}-status ${id}-note`}
       />
       <div className="flex flex-col gap-1 text-sm">
         {label ? (

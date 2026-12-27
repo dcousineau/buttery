@@ -58,8 +58,13 @@ function CreateAccountCard() {
         <p className="m-0 text-sm text-secondary-foreground">
           Buttery uses existing Atmosphere accounts rather than creating another password to remember. A free Bluesky account gives you a handle that works right away.
         </p>
-        <Button variant="outline" render={<a href="https://bsky.app" target="_blank" rel="noreferrer" />} nativeButton={false}>
-          Create an account on Bluesky
+        <Button
+          variant="outline"
+          className="h-auto min-h-(--control-h) max-w-full py-1 whitespace-normal"
+          render={<a href="https://bsky.app" target="_blank" rel="noreferrer" />}
+          nativeButton={false}
+        >
+          Create an account with Bluesky
           <ExternalLink data-icon="inline-end" aria-hidden="true" />
         </Button>
       </CardContent>
@@ -146,7 +151,8 @@ function SignInCard() {
                 value={handle}
                 onValueChange={setHandle}
                 aria-invalid={failureMessage ? true : undefined}
-                aria-describedby={failureMessage ? "atproto-handle-error" : "atproto-handle-hint"}
+                aria-describedby={failureMessage ? "atproto-handle-error atproto-handle-hint" : "atproto-handle-hint"}
+                aria-required="true"
               />
             </Field>
           </FieldGroup>
@@ -156,7 +162,7 @@ function SignInCard() {
           <p className="mt-2 mb-0 text-sm">
             <AtmosphereAccountLink />
           </p>
-          <Button type="submit" disabled={pending} className="mt-4">
+          <Button type="submit" pending={pending} className="mt-4">
             {pending ? <Spinner data-icon="inline-start" /> : null}
             {pending ? "Redirecting…" : "Sign in"}
           </Button>

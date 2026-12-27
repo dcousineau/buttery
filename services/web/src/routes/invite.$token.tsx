@@ -134,11 +134,11 @@ function ValidInvite({ token, preview }: { token: string; preview: InvitePreview
         ) : session ? (
           <div className="flex w-full flex-col gap-3">
             <div className="flex flex-wrap gap-2">
-              <Button onClick={onAccept} disabled={pending !== null}>
+              <Button onClick={onAccept} pending={pending === "accept"} disabled={pending !== null}>
                 {pending === "accept" ? <Spinner data-icon="inline-start" /> : null}
                 Accept invite
               </Button>
-              <Button variant="ghost" onClick={onDecline} disabled={pending !== null}>
+              <Button variant="ghost" onClick={onDecline} pending={pending === "decline"} disabled={pending !== null}>
                 {pending === "decline" ? <Spinner data-icon="inline-start" /> : null}
                 Decline
               </Button>

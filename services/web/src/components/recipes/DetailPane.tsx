@@ -407,7 +407,7 @@ export function DetailPane({
               event.preventDefault();
               router.history.back();
             }}
-            className="flex w-fit items-center gap-1 text-xs font-semibold text-muted-foreground no-underline hover:text-foreground @min-[45rem]/split:hidden"
+            className="flex min-h-6 w-fit items-center gap-1 text-xs font-semibold text-muted-foreground no-underline hover:text-foreground @min-[45rem]/split:hidden"
           >
             <ArrowLeft className="size-3.5" aria-hidden="true" />
             Back to the shelf

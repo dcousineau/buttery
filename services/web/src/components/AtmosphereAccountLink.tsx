@@ -9,7 +9,7 @@ export function AtmosphereAccountLink({ children = "What’s an Atmosphere accou
       href={ATMOSPHERE_ACCOUNT_URL}
       target="_blank"
       rel="noreferrer"
-      className="inline-flex items-center gap-1 font-semibold text-primary underline underline-offset-4 [&_svg]:size-3.5 [&_svg]:shrink-0"
+      className="inline-flex min-h-6 items-center gap-1 font-semibold text-primary underline underline-offset-4 [&_svg]:size-3.5 [&_svg]:shrink-0"
     >
       {children}
       <ExternalLink aria-hidden="true" />

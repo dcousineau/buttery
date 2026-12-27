@@ -1,6 +1,7 @@
 import { useRouterState } from "@tanstack/react-router";
 import { useHeightVar } from "#/lib/hooks/use-height-var";
 import { SidebarFloatingToggle, SidebarProvider, SidebarTrigger } from "#/components/ui/sidebar";
+import { Announcer } from "#/components/ui/announcer";
 import { TooltipProvider } from "#/components/ui/tooltip";
 import AppSidebar from "./AppSidebar";
 import Footer from "./Footer";
@@ -61,6 +62,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     return (
       <div className="flex min-h-dvh flex-col pt-[var(--header-height,4rem)]">
         <SkipLink />
+        <Announcer />
         <Header ref={headerRef} />
         <main id="main-content" tabIndex={-1} className="flex-1 focus-visible:outline-none">
           {children}
@@ -76,6 +78,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     <TooltipProvider>
       <SidebarProvider className="flex-col">
         <SkipLink />
+        <Announcer />
         <Header ref={headerRef} leftSlot={<SidebarTrigger className="md:hidden" />} />
         <div className="flex flex-1 pt-[var(--header-height,4rem)]">
           <AppSidebar />

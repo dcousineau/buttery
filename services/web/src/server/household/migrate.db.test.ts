@@ -401,9 +401,59 @@ describe.skipIf(!db)("migrating a household made before groups", () => {
       expect(handles()).toEqual(["smiths.fake.test"]);
     });
 
-    it("lets one of two at once through", async () => {
+    it("lets one of two at once through, and tells the other it is done, not to try again", async () => {
       const results = await Promise.allSettled([convert(), convert(ANN, "jones")]);
       expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+      const refused = results.find((result) => result.status === "rejected");
+      expect(String(refused?.reason)).toContain("has its account already");
+      expect(groups().size).toBe(1);
+      await written();
+    });
+
+    it("lets the second of two at once finish what the first could not", async () => {
+      let failed = false;
+      host.before = (call) => {
+        if (call === "com.atproto.space.createSpace" && !failed) {
+          failed = true;
+          throw new GroupHostError(500, "Broken", "broken");
+        }
+      };
+      const results = await Promise.allSettled([convert(), convert(ANN, "jones")]);
+      expect(results.map((result) => result.status).sort()).toEqual(["fulfilled", "rejected"]);
+      expect(groups().size).toBe(1);
+      expect(await groupRow()).toBeDefined();
+      await written();
+    });
+
+    it("keeps what a person could not read out of the refusal", async () => {
+      host.before = (call) => {
+        if (call === "com.atproto.space.createSpace") throw new Error('duplicate key value violates unique constraint "x"');
+      };
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      await expect(convert()).rejects.toThrow("Something went wrong while converting this household.");
+      expect(String(logged.mock.calls[0][1])).toContain("duplicate key");
+      logged.mockRestore();
+    });
+
+    it("says who has to finish what another owner started, when they are the only one in the group", async () => {
+      await db!.updateTable("household_member").set({ role: "owner" }).where("household_id", "=", hh).where("did", "=", BEN).execute();
+      host.before = (call) => {
+        if (call === "com.atproto.space.createSpace") throw new GroupHostError(500, "Broken", "broken");
+      };
+      await expect(convert(BEN)).rejects.toThrow("broken");
+      host.before = () => {};
+      host.unable.add(BEN);
+      await expect(convert(ANN)).rejects.toThrow("Another owner started converting this household");
+      host.unable.clear();
+      await convert(ANN);
+      expect((await groupRow())?.authorized_by_did).toBe(BEN);
+      expect(groups().size).toBe(1);
+      await written();
+    });
+
+    it("beside the script, makes one group, and neither fails", async () => {
+      const [, report] = await Promise.all([convert(), migrate()]);
+      expect(["finished", "unchanged"]).toContain(report.outcome);
       expect(groups().size).toBe(1);
       await written();
     });
@@ -521,6 +571,19 @@ describe.skipIf(!db)("migrating a household made before groups", () => {
     expect((await db!.selectFrom("household").select("name").where("id", "=", hh).executeTakeFirst())?.name).toBe(name);
   });
 
+  it("shortens a name that is over the host's limit in bytes", async () => {
+    const family = "👨‍👩‍👧‍👦";
+    await db!
+      .updateTable("household")
+      .set({ name: family.repeat(64) })
+      .where("id", "=", hh)
+      .execute();
+    await migrate();
+    const { name } = theGroup()!;
+    expect(name).toBe(`${family.repeat(25)}…`);
+    expect(Buffer.byteLength(name)).toBeLessThanOrEqual(640);
+  });
+
   it("leaves a disconnected household to its owner", async () => {
     await migrate();
     await db!.updateTable("household_group").set({ state: "needs_reauth" }).where("household_id", "=", hh).execute();
@@ -529,10 +592,21 @@ describe.skipIf(!db)("migrating a household made before groups", () => {
     expect(host.calls).toEqual(["describe"]);
   });
 
+  // The other run is stood in for by its lock, held on a connection of our own:
+  // two real runs started together race, and the first can finish before the
+  // second looks.
   it("does not run beside another run", async () => {
-    const theirs = migrate();
-    await expect(migrate()).rejects.toThrow("already migrating");
-    expect((await theirs).outcome).toBe("finished");
+    const { RUN_LOCK } = await import("./migrate");
+    await db!.connection().execute(async (theirs) => {
+      await sql`select pg_advisory_lock(${RUN_LOCK}::bigint)`.execute(theirs);
+      try {
+        await expect(migrate()).rejects.toThrow("already migrating");
+        expect(host.calls).toEqual([]);
+      } finally {
+        await sql`select pg_advisory_unlock(${RUN_LOCK}::bigint)`.execute(theirs);
+      }
+    });
+    expect((await migrate()).outcome).toBe("finished");
   });
 
   it("does not touch a deleted household", async () => {

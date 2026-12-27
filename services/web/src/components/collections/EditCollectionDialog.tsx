@@ -239,7 +239,7 @@ function EditCollectionForm({
 
   return (
     <form className="flex min-h-0 flex-1 flex-col" onSubmit={onSubmit}>
-      <header className="flex flex-none items-start gap-2 border-b-2 border-border px-5 py-4 md:px-6">
+      <div className="flex flex-none items-start gap-2 border-b-2 border-border px-5 py-4 md:px-6">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <DialogTitle>Edit collection</DialogTitle>
           <DialogDescription>Rename the collection, say what belongs in it, and take anything off that doesn’t.</DialogDescription>
@@ -253,7 +253,7 @@ function EditCollectionForm({
             <span className="sr-only">Close</span>
           </DialogClose>
         )}
-      </header>
+      </div>
 
       {/* The one scrolling region. Everything above and below it is pinned, so a
         long collection never pushes the Save button off a phone screen — and the

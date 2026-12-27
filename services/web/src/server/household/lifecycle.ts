@@ -1,4 +1,5 @@
-import { sql } from "kysely";
+import { type Kysely, sql } from "kysely";
+import type { DB } from "#/db/types";
 import { getDb } from "#/lib/db";
 import { assertPersonMayCall, authorizeGroupSession, callHostAsPerson, describeGroupHost } from "#/lib/atproto/group-host";
 import { GroupHostError } from "#/lib/atproto/group-host-errors";
@@ -6,7 +7,7 @@ import { AtprotoScopeError } from "#/lib/atproto/recipe-writes";
 import { assertMember } from "../authz";
 import { importMemberRecipes } from "./autoimport";
 import { flushHousehold } from "./box-sync";
-import { HandleTakenError, HouseholdAccountError } from "./errors";
+import { AlreadyInHouseholdError, HandleTakenError, HouseholdAccountError } from "./errors";
 import {
   type GroupRef,
   callAsHousehold,
@@ -33,6 +34,8 @@ interface Founder {
   sessionId: string;
   name: string;
   handle: string;
+  /** Refuse if they are in a household already. */
+  first?: boolean;
 }
 
 /**
@@ -45,7 +48,7 @@ export async function createHouseholdWithGroup(founder: Founder): Promise<{ id: 
   try {
     await setUpHousehold(id, founder);
   } catch (err) {
-    if (err instanceof AtprotoScopeError || err instanceof HandleTakenError) throw err;
+    if (err instanceof AtprotoScopeError || err instanceof HandleTakenError || err instanceof AlreadyInHouseholdError) throw err;
     const reason = err instanceof GroupHostError ? err.message : "Something went wrong while setting up its account.";
     throw new HouseholdAccountError(`Your household wasn’t created. ${reason}`, { cause: err });
   }
@@ -53,7 +56,21 @@ export async function createHouseholdWithGroup(founder: Founder): Promise<{ id: 
   return { id, name: founder.name, role: "owner" };
 }
 
-async function setUpHousehold(id: string, { did, sessionId, name, handle: label }: Founder): Promise<void> {
+async function assertInNoHousehold(db: Kysely<DB>, did: string): Promise<void> {
+  const membership = await db
+    .selectFrom("household_member as m")
+    .innerJoin("household as h", "h.id", "m.household_id")
+    .where("m.did", "=", did)
+    .where("m.deleted_at", "is", null)
+    .where("m.tombstoned", "=", false)
+    .where("h.deleted_at", "is", null)
+    .select("h.id")
+    .executeTakeFirst();
+  if (membership) throw new AlreadyInHouseholdError();
+}
+
+async function setUpHousehold(id: string, { did, sessionId, name, handle: label, first }: Founder): Promise<void> {
+  if (first) await assertInNoHousehold(getDb(), did);
   // Every permission this needs, clean-up included, before the group exists.
   await assertPersonMayCall(did, ["org.atgrp.internal.createGroup", "org.atgrp.internal.approveAuthorization", "org.atgrp.internal.deleteGroup"]);
   const handle = `${label}${(await describeGroupHost()).handleDomain}`;
@@ -66,6 +83,11 @@ async function setUpHousehold(id: string, { did, sessionId, name, handle: label 
     await getDb()
       .transaction()
       .execute(async (trx) => {
+        if (first) {
+          // Locked so that two tabs submitting at once can't both find no household.
+          await trx.selectFrom("user").select("id").where("did", "=", did).forUpdate().execute();
+          await assertInNoHousehold(trx, did);
+        }
         await trx.insertInto("household").values({ id, name, created_by_did: did, group_handle: handle }).execute();
         await trx.insertInto("household_member").values({ household_id: id, did, role: "owner", invited_by_did: null }).execute();
         await recordHouseholdGroup(trx, id, groupDid, did);

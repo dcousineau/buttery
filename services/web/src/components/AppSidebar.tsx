@@ -38,46 +38,48 @@ export default function AppSidebar() {
 
   return (
     <Sidebar>
-      <SidebarContent className="pt-2">
-        <SidebarGroup>
-          <SidebarGroupLabel>The pantry</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {NAV_ENTRIES.map((entry) => {
-                const Icon = entry.icon;
-                return (
-                  <SidebarMenuItem key={entry.label}>
-                    {entry.to ? (
-                      <SidebarMenuButton
-                        // Prefix match keeps a section active on its child routes
-                        // (e.g. /household/recipes stays active on
-                        // /household/recipes/{id}). Home is "/household", the
-                        // parent of every other section, so it opts out.
-                        isActive={pathname === entry.to || (!entry.exact && pathname.startsWith(`${entry.to}/`))}
-                        className="data-active:border-2 data-active:border-border data-active:shadow-pop-sm"
-                        render={<Link to={entry.to} onClick={() => setOpenMobile(false)} />}
-                      >
-                        <Icon />
-                        <span>{entry.label}</span>
-                      </SidebarMenuButton>
-                    ) : (
-                      <>
-                        <SidebarMenuButton aria-disabled="true" aria-label={`${entry.label} (coming soon)`}>
+      <nav aria-label="Main" className="contents">
+        <SidebarContent className="pt-2">
+          <SidebarGroup>
+            <SidebarGroupLabel>The pantry</SidebarGroupLabel>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {NAV_ENTRIES.map((entry) => {
+                  const Icon = entry.icon;
+                  return (
+                    <SidebarMenuItem key={entry.label}>
+                      {entry.to ? (
+                        <SidebarMenuButton
+                          // Prefix match keeps a section active on its child routes
+                          // (e.g. /household/recipes stays active on
+                          // /household/recipes/{id}). Home is "/household", the
+                          // parent of every other section, so it opts out.
+                          isActive={pathname === entry.to || (!entry.exact && pathname.startsWith(`${entry.to}/`))}
+                          className="data-active:border-2 data-active:border-border data-active:shadow-pop-sm"
+                          render={<Link to={entry.to} onClick={() => setOpenMobile(false)} />}
+                        >
                           <Icon />
                           <span>{entry.label}</span>
                         </SidebarMenuButton>
-                        <SidebarMenuBadge aria-hidden="true" className="text-[0.6rem] tracking-wide text-muted-foreground uppercase">
-                          soon
-                        </SidebarMenuBadge>
-                      </>
-                    )}
-                  </SidebarMenuItem>
-                );
-              })}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
-      </SidebarContent>
+                      ) : (
+                        <>
+                          <SidebarMenuButton aria-disabled="true" aria-label={`${entry.label} (coming soon)`}>
+                            <Icon />
+                            <span>{entry.label}</span>
+                          </SidebarMenuButton>
+                          <SidebarMenuBadge aria-hidden="true" className="text-[0.6rem] tracking-wide text-muted-foreground uppercase">
+                            soon
+                          </SidebarMenuBadge>
+                        </>
+                      )}
+                    </SidebarMenuItem>
+                  );
+                })}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        </SidebarContent>
+      </nav>
     </Sidebar>
   );
 }

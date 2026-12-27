@@ -193,7 +193,7 @@ export function CollectionsTree({ householdId, onNavigate, className }: { househ
       {/* Matches the ledger's filter-bar box exactly (same padding, same 30px
         control row) so the two column heads line up across the divider. */}
       <div className="flex flex-none items-center border-b-2 border-border bg-card px-2.5 py-2">
-        <h2 className="m-0 flex h-[30px] items-center text-[0.6875rem] font-bold tracking-[0.06em] text-muted-foreground uppercase">Collections</h2>
+        <h2 className="m-0 flex h-[30px] items-center touch:h-(--control-h-touch) text-[0.6875rem] font-bold tracking-[0.06em] text-muted-foreground uppercase">Collections</h2>
       </div>
 
       <nav aria-label="Recipe collections" className="min-h-0 flex-1 overflow-auto py-1">

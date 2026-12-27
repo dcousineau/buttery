@@ -267,7 +267,7 @@ export function RecipeForm({
       <div className="mx-auto flex w-full max-w-[72rem] flex-col gap-6 px-4 pt-8 pb-12">
         {/* Header */}
         <header className="flex flex-col items-start">
-          <button onClick={leaveTo} className="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-muted-foreground hover:text-foreground">
+          <button onClick={leaveTo} className="mb-4 inline-flex min-h-6 items-center gap-1.5 text-sm font-semibold text-muted-foreground hover:text-foreground">
             <ArrowLeft className="size-3.5" aria-hidden="true" />
             {edit ? "Back to the recipe" : "Back to the recipe box"}
           </button>
@@ -513,13 +513,18 @@ export function RecipeForm({
                   Preview
                 </Button>
                 {edit ? (
-                  <Button disabled={saveDisabled} onClick={() => void submitEdit(edit)}>
+                  <Button pending={pending === "save"} disabled={saveDisabled} onClick={() => void submitEdit(edit)}>
                     {pending === "save" ? <Spinner data-icon="inline-start" /> : <Check data-icon="inline-start" aria-hidden="true" />}
                     Save changes
                   </Button>
                 ) : (
                   <>
-                    <Button className="h-auto min-h-9 py-1.5 whitespace-normal" disabled={saveDisabled} onClick={() => void submit(false)}>
+                    <Button
+                      className="h-auto min-h-9 py-1.5 whitespace-normal touch:min-h-(--control-h-touch)"
+                      pending={pending === "save"}
+                      disabled={saveDisabled}
+                      onClick={() => void submit(false)}
+                    >
                       {pending === "save" ? <Spinner data-icon="inline-start" /> : <Check data-icon="inline-start" aria-hidden="true" />}
                       Save to {householdName}
                     </Button>

@@ -58,9 +58,15 @@ export const spaceOf = (h) => ({ group: h.group_did, space: `at:space/${h.group_
 
 /** The records of one collection in the household space, by key, read as `person`. */
 export async function recordsIn(household, collection, person) {
-  const { status, body } = await askHost(person, "org.atgrp.internal.listSpaceRecords", { ...spaceOf(household), collection });
-  if (status !== 200) throw new Error(`the host refused to list the space: ${JSON.stringify(body)}`);
-  return new Map(body.records.filter((r) => r.collection === collection || r.uri?.includes(collection)).map((r) => [r.rkey ?? r.uri.split("/").at(-1), r.value ?? r.record]));
+  const records = [];
+  let cursor;
+  do {
+    const { status, body } = await askHost(person, "org.atgrp.internal.listSpaceRecords", { ...spaceOf(household), collection, ...(cursor ? { cursor } : {}) });
+    if (status !== 200) throw new Error(`the host refused to list the space: ${JSON.stringify(body)}`);
+    records.push(...body.records);
+    cursor = body.records.length ? body.cursor : undefined;
+  } while (cursor);
+  return new Map(records.filter((r) => r.collection === collection || r.uri?.includes(collection)).map((r) => [r.rkey ?? r.uri.split("/").at(-1), r.value ?? r.record]));
 }
 
 /** What `holds` answers, once it answers something. */

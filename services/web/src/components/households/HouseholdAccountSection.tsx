@@ -90,7 +90,11 @@ function Converted({ result }: { result: ConvertedHousehold }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => ref.current?.focus(), []);
   return (
-    <div ref={ref} tabIndex={-1} className="flex flex-col gap-1 rounded-lg border-2 border-border bg-muted/40 p-3 text-pretty outline-none">
+    <div
+      ref={ref}
+      tabIndex={-1}
+      className="flex flex-col gap-1 rounded-lg border-2 border-border bg-muted/40 p-3 text-pretty outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+    >
       <p className="m-0 font-semibold text-foreground">Converted. This household is a group now.</p>
       <p className="m-0 text-muted-foreground">Its draft recipes are being turned into household recipes.</p>
       {result.waiting.length > 0 ? (
@@ -130,7 +134,7 @@ function Reconnect({ householdId, isOwner }: { householdId: string; isOwner: boo
         Buttery alone, until {isOwner ? "you reconnect it." : "an owner reconnects it."}
       </p>
       {isOwner ? (
-        <Button size="sm" className="self-start" disabled={pending} onClick={() => void onReconnect()}>
+        <Button size="sm" className="self-start" pending={pending} onClick={() => void onReconnect()}>
           {pending ? <Spinner data-icon="inline-start" /> : <RefreshCw data-icon="inline-start" aria-hidden="true" />}
           {pending ? "Reconnecting…" : "Reconnect household account"}
         </Button>

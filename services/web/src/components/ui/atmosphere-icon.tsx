@@ -6,10 +6,11 @@ import type { SVGProps } from "react";
  *
  * The path is https://atmosphereaccount.com/union.svg, unchanged; it is filled
  * with `currentColor` so it takes the text colour. Size it with a `size-*` class.
+ * Hidden from screen readers, because the words beside it say what it stands for.
  */
 export function AtmosphereIcon(props: SVGProps<SVGSVGElement>) {
   return (
-    <svg viewBox="0 0 32 32" fill="currentColor" xmlns="http://www.w3.org/2000/svg" {...props}>
+    <svg viewBox="0 0 32 32" fill="currentColor" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" {...props}>
       <path
         fillRule="evenodd"
         clipRule="evenodd"

@@ -150,26 +150,30 @@ function RecipesLayoutColumns({ householdId }: { householdId: string }) {
   const [query, setQuery] = useState("");
 
   return (
-    <SplitView
-      selected={hasSelection}
-      detailOnly={onForm}
-      rail={<CollectionsColumn id={COLLECTIONS_PANEL_ID} householdId={householdId} open={collectionsColumn.open} />}
-      list={
-        <RecipeLedger
-          recipes={recipes}
-          scope={scope}
-          selectedId={selectedId}
-          query={query}
-          onQueryChange={setQuery}
-          onAdd={openAddChooser}
-          collectionsOpen={collectionsColumn.open}
-          onToggleCollections={collectionsColumn.toggle}
-          collectionsPanelId={COLLECTIONS_PANEL_ID}
-          lead={notInBox ? <NotInBoxLedgerItem householdId={householdId} recipe={notInBox} replaces={replaces} /> : undefined}
-          className="min-h-0 w-full flex-1"
-        />
-      }
-      detail={<Outlet />}
-    />
+    <>
+      {/* On a recipe, the recipe is the heading. */}
+      {onForm || hasSelection ? null : <h1 className="sr-only">Recipes</h1>}
+      <SplitView
+        selected={hasSelection}
+        detailOnly={onForm}
+        rail={<CollectionsColumn id={COLLECTIONS_PANEL_ID} householdId={householdId} open={collectionsColumn.open} />}
+        list={
+          <RecipeLedger
+            recipes={recipes}
+            scope={scope}
+            selectedId={selectedId}
+            query={query}
+            onQueryChange={setQuery}
+            onAdd={openAddChooser}
+            collectionsOpen={collectionsColumn.open}
+            onToggleCollections={collectionsColumn.toggle}
+            collectionsPanelId={COLLECTIONS_PANEL_ID}
+            lead={notInBox ? <NotInBoxLedgerItem householdId={householdId} recipe={notInBox} replaces={replaces} /> : undefined}
+            className="min-h-0 w-full flex-1"
+          />
+        }
+        detail={<Outlet />}
+      />
+    </>
   );
 }

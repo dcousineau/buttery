@@ -123,6 +123,7 @@ export function LineEditor({
       {mode === "paste" ? (
         <div className="flex flex-col gap-2">
           <Textarea
+            aria-label={`All ${countNoun}, one per line`}
             rows={numbered ? 8 : 9}
             value={lines.join("\n")}
             onChange={(e) => onChange(e.target.value.split("\n"))}

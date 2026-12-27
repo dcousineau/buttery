@@ -1,9 +1,10 @@
 import { ListGroup, ListItem } from "#/components/ui/patterns";
 import { Page, Container, Stack, PageHeader } from "#/components/ui/layout";
-import { useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useId, useRef, useState } from "react";
 import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
 import { Check, Copy, Crown, Link2, LogOut, Mail, Pencil, Plus, Shield, Trash2, UserMinus, UserPlus, Users } from "lucide-react";
 import { useAnalytics } from "#/lib/analytics";
+import { announce } from "#/lib/announce";
 import { requireActiveHousehold, listHouseholdMembers } from "#/lib/api";
 import { listMyHouseholds, renameHousehold, deleteHousehold, createHousehold } from "#/lib/api";
 import { listInvites, createInvite, revokeInvite } from "#/lib/api";
@@ -46,6 +47,14 @@ function useAutoFocus<T extends HTMLElement>(active: boolean = true) {
     if (active) ref.current?.focus();
   }, [active]);
   return ref;
+}
+
+const SECTION_TITLE = "text-section-title flex items-center gap-2 rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
+
+/** After a row is taken off a list, along with the button that had focus: go to the list's heading, and say what happened. */
+function focusSection(heading: RefObject<HTMLElement | null>, news: string) {
+  heading.current?.focus();
+  announce(news);
 }
 
 /** Household management surface (§7/§10). The loader runs the §8 stale-active
@@ -112,6 +121,13 @@ function HouseholdHeader({ householdId, name, isOwner }: { householdId: string; 
   const [error, setError] = useState<string | null>(null);
   const { accepted, reauthDialog } = useHouseholdRefusals(setError);
   const focusRef = useAutoFocus<HTMLInputElement>(editing);
+  // The Rename button is not on the page while its form is, so it takes focus back as it returns.
+  const wasEditing = useRef(false);
+
+  function stopEditing() {
+    wasEditing.current = true;
+    setEditing(false);
+  }
 
   async function onSave(e: FormEvent) {
     e.preventDefault();
@@ -124,7 +140,7 @@ function HouseholdHeader({ householdId, name, isOwner }: { householdId: string; 
     try {
       if (!accepted(await renameHousehold({ householdId, name: value.trim() }))) return;
       posthog.capture("household_renamed", { household_id: householdId });
-      setEditing(false);
+      stopEditing();
       await router.invalidate();
     } catch (err) {
       setError(errorMessage(err));
@@ -136,6 +152,7 @@ function HouseholdHeader({ householdId, name, isOwner }: { householdId: string; 
   if (editing) {
     return (
       <form onSubmit={onSave} className="flex flex-col gap-2">
+        <h1 className="sr-only">{name}</h1>
         <FieldGroup>
           <Field data-invalid={error ? true : undefined}>
             <FieldLabel htmlFor="rename-household">Household name</FieldLabel>
@@ -145,12 +162,14 @@ function HouseholdHeader({ householdId, name, isOwner }: { householdId: string; 
               value={value}
               onChange={(e) => setValue(e.target.value)}
               maxLength={HOUSEHOLD_NAME_MAX}
+              aria-required="true"
               aria-invalid={error ? true : undefined}
+              aria-describedby={error ? "rename-household-error" : undefined}
             />
           </Field>
         </FieldGroup>
         <div className="flex gap-2">
-          <Button type="submit" size="sm" disabled={pending}>
+          <Button type="submit" size="sm" pending={pending}>
             {pending ? <Spinner data-icon="inline-start" /> : <Check data-icon="inline-start" aria-hidden="true" />}
             Save
           </Button>
@@ -161,7 +180,7 @@ function HouseholdHeader({ householdId, name, isOwner }: { householdId: string; 
             disabled={pending}
             onClick={() => {
               setValue(name);
-              setEditing(false);
+              stopEditing();
               setError(null);
             }}
           >
@@ -169,7 +188,7 @@ function HouseholdHeader({ householdId, name, isOwner }: { householdId: string; 
           </Button>
         </div>
         {error ? (
-          <p role="alert" className="m-0 text-sm font-semibold text-destructive">
+          <p id="rename-household-error" role="alert" className="m-0 text-sm font-semibold text-destructive">
             {error}
           </p>
         ) : null}
@@ -188,7 +207,16 @@ function HouseholdHeader({ householdId, name, isOwner }: { householdId: string; 
       }
       actions={
         isOwner ? (
-          <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
+          <Button
+            ref={(el: HTMLElement | null) => {
+              if (!el || !wasEditing.current) return;
+              wasEditing.current = false;
+              el.focus();
+            }}
+            variant="outline"
+            size="sm"
+            onClick={() => setEditing(true)}
+          >
             <Pencil data-icon="inline-start" aria-hidden="true" />
             Rename
           </Button>
@@ -201,24 +229,37 @@ function HouseholdHeader({ householdId, name, isOwner }: { householdId: string; 
 // --- Members --------------------------------------------------------------
 
 function MembersSection({ householdId, members, isOwner }: { householdId: string; members: HouseholdMemberView[]; isOwner: boolean }) {
+  const headingRef = useRef<HTMLDivElement>(null);
   return (
     <Card>
       <CardHeader>
-        <CardTitle role="heading" aria-level={2} className="text-section-title flex items-center gap-2">
+        <CardTitle ref={headingRef} tabIndex={-1} role="heading" aria-level={2} className={SECTION_TITLE}>
           <Users aria-hidden="true" className="size-5" />
           Members ({members.length})
         </CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-1">
         {members.map((m) => (
-          <MemberRow key={m.did} householdId={householdId} member={m} isOwner={isOwner} />
+          <MemberRow key={m.did} householdId={householdId} member={m} isOwner={isOwner} headingRef={headingRef} />
         ))}
       </CardContent>
     </Card>
   );
 }
 
-function MemberRow({ householdId, member, isOwner }: { householdId: string; member: HouseholdMemberView; isOwner: boolean }) {
+function MemberRow({
+  householdId,
+  member,
+  isOwner,
+  headingRef,
+}: {
+  householdId: string;
+  member: HouseholdMemberView;
+  isOwner: boolean;
+  /** Where focus goes when this row does. */
+  headingRef: RefObject<HTMLElement | null>;
+}) {
+  const nameId = useId();
   const router = useRouter();
   const { posthog } = useAnalytics();
   const [pending, setPending] = useState(false);
@@ -253,6 +294,7 @@ function MemberRow({ householdId, member, isOwner }: { householdId: string; memb
     const removed = await run(() => removeMember({ householdId, did: member.did }));
     if (removed) posthog.capture("household_member_removed", { household_id: householdId });
     setRemoveOpen(false);
+    if (removed) focusSection(headingRef, `Removed ${label}.`);
   }
 
   async function onAutoimportChange(enabled: boolean) {
@@ -299,7 +341,7 @@ function MemberRow({ householdId, member, isOwner }: { householdId: string; memb
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           {member.role === "owner" ? <Crown aria-hidden="true" className="size-4 shrink-0 text-primary" /> : null}
-          <span className="truncate text-sm font-semibold text-foreground" title={member.did}>
+          <span id={nameId} className="truncate text-sm font-semibold text-foreground" title={member.did}>
             {label}
           </span>
           {member.isSelf ? (
@@ -314,16 +356,28 @@ function MemberRow({ householdId, member, isOwner }: { householdId: string; memb
         {showControls ? (
           <div className="flex flex-wrap gap-1.5">
             {member.role === "member" ? (
-              <Button size="xs" variant="outline" disabled={pending} onClick={() => run(() => setMemberRole({ householdId, did: member.did, role: "owner" }))}>
+              <Button
+                size="xs"
+                variant="outline"
+                aria-describedby={nameId}
+                pending={pending}
+                onClick={() => run(() => setMemberRole({ householdId, did: member.did, role: "owner" }))}
+              >
                 <Shield aria-hidden="true" />
                 Make owner
               </Button>
             ) : (
-              <Button size="xs" variant="outline" disabled={pending} onClick={() => run(() => setMemberRole({ householdId, did: member.did, role: "member" }))}>
+              <Button
+                size="xs"
+                variant="outline"
+                aria-describedby={nameId}
+                pending={pending}
+                onClick={() => run(() => setMemberRole({ householdId, did: member.did, role: "member" }))}
+              >
                 Make member
               </Button>
             )}
-            <Button size="xs" variant="ghost" disabled={pending} onClick={() => setRemoveOpen(true)}>
+            <Button size="xs" variant="ghost" aria-describedby={nameId} disabled={pending} onClick={() => setRemoveOpen(true)}>
               <UserMinus aria-hidden="true" />
               Remove
             </Button>
@@ -332,7 +386,7 @@ function MemberRow({ householdId, member, isOwner }: { householdId: string; memb
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <label className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
+        <label className="flex min-h-6 min-w-0 items-center gap-2 text-sm text-muted-foreground touch:min-h-(--control-h-touch)">
           <Switch
             size="sm"
             checked={autoimportEnabled}
@@ -343,7 +397,7 @@ function MemberRow({ householdId, member, isOwner }: { householdId: string; memb
           <span className="truncate">Auto-import public recipes</span>
         </label>
         {canEditAutoimport ? (
-          <Button size="xs" variant="outline" disabled={backfillPending || autoimportPending} onClick={onBackfill}>
+          <Button size="xs" variant="outline" aria-describedby={nameId} pending={backfillPending} disabled={autoimportPending} onClick={onBackfill}>
             {backfillPending ? <Spinner data-icon="inline-start" /> : <Plus data-icon="inline-start" aria-hidden="true" />}
             Add all recipes
           </Button>
@@ -378,10 +432,11 @@ function MemberRow({ householdId, member, isOwner }: { householdId: string; memb
 // --- Invites (owners) -----------------------------------------------------
 
 function InvitesSection({ householdId, invites }: { householdId: string; invites: InviteSummary[] }) {
+  const headingRef = useRef<HTMLDivElement>(null);
   return (
     <Card>
       <CardHeader>
-        <CardTitle role="heading" aria-level={2} className="text-section-title flex items-center gap-2">
+        <CardTitle ref={headingRef} tabIndex={-1} role="heading" aria-level={2} className={SECTION_TITLE}>
           <Mail aria-hidden="true" className="size-5" />
           Invites
         </CardTitle>
@@ -394,7 +449,7 @@ function InvitesSection({ householdId, invites }: { householdId: string; invites
         ) : (
           <ListGroup>
             {invites.map((invite) => (
-              <InviteRow key={invite.id} invite={invite} />
+              <InviteRow key={invite.id} invite={invite} headingRef={headingRef} />
             ))}
           </ListGroup>
         )}
@@ -418,6 +473,7 @@ function CreateInviteForm({ householdId, invites }: { householdId: string; invit
   // was revoked) rather than dangling a dead link.
   const [created, setCreated] = useState<{ id: string; link: string } | null>(null);
   const [copied, setCopied] = useState(false);
+  const handleRef = useRef<HTMLInputElement>(null);
 
   // Only show the just-minted link while its invite still exists in the
   // (loader-refreshed) list — revoking it drops the box on the next render.
@@ -431,6 +487,7 @@ function CreateInviteForm({ householdId, invites }: { householdId: string; invit
     setCopied(false);
     if (mode === "bound" && !handle.trim()) {
       setError("Enter the handle to invite.");
+      handleRef.current?.focus();
       return;
     }
     setPending(true);
@@ -438,6 +495,7 @@ function CreateInviteForm({ householdId, invites }: { householdId: string; invit
       const expiresAt = new Date(Date.now() + expiryDays * 24 * 60 * 60 * 1000).toISOString();
       const result = await createInvite(mode === "bound" ? { householdId, role, boundHandle: handle.trim(), expiresAt } : { householdId, role, maxUses, expiresAt });
       setCreated({ id: result.id, link: result.link });
+      announce("The invite link is ready to copy.");
       posthog.capture("household_invite_created", { household_id: householdId, invite_type: mode, invite_role: role });
       if (mode === "bound") setHandle("");
       await router.invalidate();
@@ -453,6 +511,7 @@ function CreateInviteForm({ householdId, invites }: { householdId: string; invit
     try {
       await navigator.clipboard.writeText(activeCreated.link);
       setCopied(true);
+      announce("Copied the invite link.");
     } catch {
       setCopied(false);
     }
@@ -490,10 +549,14 @@ function CreateInviteForm({ householdId, invites }: { householdId: string; invit
       <div className="flex flex-wrap items-end gap-3">
         {mode === "bound" ? (
           <FieldGroup className="w-64 max-w-full">
-            <Field>
+            <Field data-invalid={error ? true : undefined}>
               <FieldLabel htmlFor="invite-handle">Handle to invite</FieldLabel>
               <Input
+                ref={handleRef}
                 id="invite-handle"
+                aria-required="true"
+                aria-invalid={error ? true : undefined}
+                aria-describedby={error ? "invite-error" : undefined}
                 value={handle}
                 onChange={(e) => setHandle(e.target.value)}
                 placeholder="alice.bsky.social"
@@ -528,14 +591,14 @@ function CreateInviteForm({ householdId, invites }: { householdId: string; invit
             </Select>
           </Field>
         </FieldGroup>
-        <Button type="submit" variant="secondary" disabled={pending}>
+        <Button type="submit" variant="secondary" pending={pending}>
           {pending ? <Spinner data-icon="inline-start" /> : <UserPlus data-icon="inline-start" aria-hidden="true" />}
           Create invite
         </Button>
       </div>
 
       {error ? (
-        <p role="alert" className="m-0 text-sm font-semibold text-destructive">
+        <p id="invite-error" role="alert" className="m-0 text-sm font-semibold text-destructive">
           {error}
         </p>
       ) : null}
@@ -547,7 +610,7 @@ function CreateInviteForm({ householdId, invites }: { householdId: string; invit
             Invite link
           </p>
           <div className="flex items-center gap-2">
-            <Input readOnly value={activeCreated.link} className="font-mono text-xs" onFocus={(e) => e.currentTarget.select()} />
+            <Input readOnly aria-label="Invite link" value={activeCreated.link} className="font-mono text-xs" onFocus={(e) => e.currentTarget.select()} />
             <Button type="button" size="sm" variant="outline" onClick={onCopy}>
               {copied ? <Check data-icon="inline-start" aria-hidden="true" /> : <Copy data-icon="inline-start" aria-hidden="true" />}
               {copied ? "Copied" : "Copy"}
@@ -560,7 +623,8 @@ function CreateInviteForm({ householdId, invites }: { householdId: string; invit
   );
 }
 
-function InviteRow({ invite }: { invite: InviteSummary }) {
+function InviteRow({ invite, headingRef }: { invite: InviteSummary; headingRef: RefObject<HTMLElement | null> }) {
+  const detailsId = useId();
   const router = useRouter();
   const { posthog } = useAnalytics();
   const [pending, setPending] = useState(false);
@@ -574,6 +638,7 @@ function InviteRow({ invite }: { invite: InviteSummary }) {
       await revokeInvite(invite.id);
       posthog.capture("household_invite_revoked", { invite_type: invite.boundToDid ? "bound" : "open", invite_role: invite.role });
       await router.invalidate();
+      focusSection(headingRef, "Invite revoked.");
     } catch (err) {
       setError(errorMessage(err));
       setPending(false);
@@ -584,7 +649,7 @@ function InviteRow({ invite }: { invite: InviteSummary }) {
   return (
     <ListItem
       title={
-        <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
+        <div id={detailsId} className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
           <Badge variant={invite.boundToDid ? "outline" : "secondary"} size="xs">
             {invite.boundToDid ? "handle" : "link"}
           </Badge>
@@ -598,7 +663,7 @@ function InviteRow({ invite }: { invite: InviteSummary }) {
         </div>
       }
       actions={
-        <Button size="xs" variant="ghost" disabled={pending} onClick={() => setRevokeOpen(true)}>
+        <Button size="xs" variant="ghost" aria-describedby={detailsId} disabled={pending} onClick={() => setRevokeOpen(true)}>
           {pending ? <Spinner data-icon="inline-start" /> : <Trash2 aria-hidden="true" />}
           Revoke
         </Button>
@@ -654,6 +719,7 @@ function CreateAnotherSection({ currentName, initialName, initialHandle }: { cur
     e.preventDefault();
     if (!name.trim()) {
       setError("Give the new household a name.");
+      focusRef.current?.focus();
       return;
     }
     setError(null);
@@ -694,7 +760,8 @@ function CreateAnotherSection({ currentName, initialName, initialHandle }: { cur
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    // Not closable while pending, as Cancel says: the household would still be made.
+    <Dialog open={open} onOpenChange={(next) => (pending ? undefined : onOpenChange(next))}>
       <section className="flex flex-col gap-1">
         <p className="m-0 text-sm text-muted-foreground">
           Most people only need one household. If you really need a separate space,{" "}
@@ -719,20 +786,22 @@ function CreateAnotherSection({ currentName, initialName, initialHandle }: { cur
                 onChange={(e) => setName(e.target.value)}
                 placeholder="The lake house"
                 maxLength={HOUSEHOLD_NAME_MAX}
+                aria-required="true"
                 aria-invalid={error && !name.trim() ? true : undefined}
+                aria-describedby={error ? "new-household-error" : undefined}
               />
             </Field>
             <HandleField pick={pick} />
           </FieldGroup>
           <HouseholdAccountDisclosure id="new-household-account-disclosure" />
           {error ? (
-            <p role="alert" className="m-0 text-sm font-semibold text-destructive">
+            <p id="new-household-error" role="alert" className="m-0 text-sm font-semibold text-destructive">
               {error}
             </p>
           ) : null}
           <DialogFooter className="mt-1">
             <DialogClose render={<Button type="button" variant="ghost" disabled={pending} />}>Cancel</DialogClose>
-            <Button type="submit" variant="outline" aria-describedby="new-household-account-disclosure" disabled={pending}>
+            <Button type="submit" variant="outline" aria-describedby="new-household-account-disclosure" pending={pending}>
               {pending ? <Spinner data-icon="inline-start" /> : <Plus data-icon="inline-start" aria-hidden="true" />}
               {pending ? "Creating…" : "Create another"}
             </Button>

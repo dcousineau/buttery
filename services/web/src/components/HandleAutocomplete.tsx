@@ -17,7 +17,7 @@ export function HandleAutocomplete({
   value,
   onValueChange,
   ...inputProps
-}: { value: string; onValueChange: (value: string) => void } & Pick<ComponentProps<"input">, "id" | "aria-invalid" | "aria-describedby">) {
+}: { value: string; onValueChange: (value: string) => void } & Pick<ComponentProps<"input">, "id" | "aria-invalid" | "aria-describedby" | "aria-required">) {
   const [suggestions, setSuggestions] = useState<HandleSuggestion[]>([]);
   const [wanted, setWanted] = useState(false);
   const highlighted = useRef<HandleSuggestion | undefined>(undefined);

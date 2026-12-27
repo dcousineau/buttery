@@ -11,7 +11,7 @@ import type { PersonHostMethod } from "#/lib/atproto/scopes";
 import { assertMember, loadLiveMembership } from "../authz";
 import { catchUp, markBoxStale } from "./box-sync";
 import { markCollectionsStale } from "./collection-sync";
-import { HandleTakenError, HouseholdAccountError, type Role } from "./errors";
+import { HandleTakenError, HouseholdAccountError, HouseholdError, type Role } from "./errors";
 import { type GroupRef, callAsHousehold, createHouseholdSpace, findUnfinishedGroup, loadHouseholdGroup, recordHouseholdGroup, startGroup } from "./group";
 import { MEMBERSHIP_NSID, membersSpaceRef } from "./group-mapping";
 import { findFreeHandle, isHandleFree } from "./handle";
@@ -47,7 +47,7 @@ const OWNER_CALLS = ["org.atgrp.internal.createGroup", "org.atgrp.internal.appro
 const MEMBER_CALLS = ["org.atgrp.requestJoin"] as const satisfies readonly PersonHostMethod[];
 
 /** Any number, as long as nothing else takes the same advisory lock. */
-const RUN_LOCK = 2_600_065;
+export const RUN_LOCK = 2_600_065;
 
 export interface MigrationOptions {
   /** Say what would happen, from Postgres alone. Writes nothing and calls no server. */
@@ -118,9 +118,28 @@ export async function migrateHouseholds({ dryRun, householdId, print }: Migratio
 /** Two runs at once would write the same records twice. */
 const aloneInPostgres = <T>(run: () => Promise<T>) => withLock("$1::bigint", [RUN_LOCK], new Error("Another run is already migrating households."), run);
 
-/** The script and an owner, or two owners, would each make this household a group. */
-const aloneWith = <T>(householdId: string, run: () => Promise<T>) =>
-  withLock("$1::int, hashtext($2)", [RUN_LOCK, householdId], new HouseholdAccountError("This household is being converted already. Try again in a minute."), run);
+/** How long to wait for someone else who is converting the same household, and how often to look. */
+const TURN_MS = 20_000;
+const LOOK_AGAIN_MS = 250;
+
+/**
+ * The script and an owner, or two owners, would each make this household a group.
+ * The second waits for the first, and `run` then finds what the first left. Refusing
+ * at once would leave an error on their screen that is out of date a second later.
+ */
+async function aloneWith<T>(householdId: string, run: () => Promise<T>): Promise<T> {
+  const busy = new HouseholdAccountError("This household is being converted already. Try again in a minute.");
+  const giveUpAt = Date.now() + TURN_MS;
+  for (;;) {
+    try {
+      return await withLock("$1::int, hashtext($2)", [RUN_LOCK, householdId], busy, run);
+    } catch (err) {
+      if (err !== busy || Date.now() > giveUpAt) throw err;
+    }
+    // No connection is held while waiting: the one being waited for needs some.
+    await new Promise((resolve) => setTimeout(resolve, LOOK_AGAIN_MS));
+  }
+}
 
 async function withLock<T>(key: string, args: unknown[], busy: Error, run: () => Promise<T>): Promise<T> {
   const client = await getPool().connect();
@@ -150,9 +169,9 @@ export async function convertHouseholdAs(did: string, householdId: string, label
   // Theirs is the session this is done with, so theirs is the one to ask about.
   await assertPersonMayCall(did, OWNER_CALLS);
 
-  return aloneWith(householdId, async () => {
+  const converted = aloneWith(householdId, async () => {
     if (await loadHouseholdGroup(householdId)) throw new HouseholdAccountError("This household has its account already. Reload the page to see it.");
-    const household = await getDb().selectFrom("household").select(["id", "name", "group_handle"]).where("id", "=", householdId).executeTakeFirstOrThrow();
+    const household = await readHousehold(householdId);
     // The others matter only for finishing a group one of them started.
     const owners = await usableOwners(householdId, did);
     const { group, handle } = await giveGroup(household, owners, label, () => {});
@@ -162,6 +181,12 @@ export async function convertHouseholdAs(did: string, householdId: string, label
 
     const { waiting, failed: notJoined } = await admitMembers(group, () => {});
     return { handle, waiting: waiting.map((person) => person.label), failed: notJoined.map((person) => person.label) };
+  });
+  return converted.catch((err: unknown) => {
+    if (err instanceof HouseholdError || err instanceof AtprotoScopeError || err instanceof GroupHostError) throw err;
+    // The rest, such as Postgres's own words, is for the log.
+    console.error(`[household] converting ${householdId} failed:`, err);
+    throw new HouseholdAccountError("Something went wrong while converting this household. Everything in it is still here. Try again.", { cause: err });
   });
 }
 
@@ -176,7 +201,13 @@ async function migrateOne(household: Household, print: Print): Promise<Household
     const existing = await loadHouseholdGroup(household.id);
     if (existing?.state === "needs_reauth") throw new NeedsAnOwner("its account is disconnected; an owner must press Reconnect in household settings");
 
-    const group = existing ?? (await aloneWith(household.id, async () => giveGroup(household, await usableOwners(household.id), null, print))).group;
+    const group =
+      existing ??
+      (await aloneWith(household.id, async () => {
+        // An owner may have converted it, or tried to, since this run read it.
+        const recorded = await loadHouseholdGroup(household.id);
+        return recorded ?? (await giveGroup(await readHousehold(household.id), await usableOwners(household.id), null, print)).group;
+      }));
     const admitted = await admitMembers(group, print);
     waiting.push(...admitted.waiting.map((person) => person.did));
     const written = await writeContent(household.id, print);
@@ -294,10 +325,17 @@ async function setHandle(householdId: string, handle: string | null): Promise<vo
   }
 }
 
+/** The host also limits a group's name in bytes, which an emoji can have 25 of. */
+const GROUP_NAME_MAX_BYTES = 640;
+
 /** Names could once be longer than a group's, which holds 64 graphemes. The household keeps its own. */
 function groupName(name: string): string {
+  const fits = (text: string) => Buffer.byteLength(text) <= GROUP_NAME_MAX_BYTES;
   const graphemes = Array.from(new Intl.Segmenter().segment(name), ({ segment }) => segment);
-  return graphemes.length <= HOUSEHOLD_NAME_MAX ? name : `${graphemes.slice(0, HOUSEHOLD_NAME_MAX - 1).join("")}…`;
+  if (graphemes.length <= HOUSEHOLD_NAME_MAX && fits(name)) return name;
+  const kept = graphemes.slice(0, HOUSEHOLD_NAME_MAX - 1);
+  while (!fits(`${kept.join("")}…`)) kept.pop();
+  return `${kept.join("")}…`;
 }
 
 /** A group an earlier run started has only its founder in it, who may not be the first owner now. */
@@ -310,7 +348,7 @@ async function signInToGroup(groupDid: string, owners: readonly Person[]): Promi
       if (!(err instanceof GroupHostError && err.status === 403)) throw err;
     }
   }
-  throw new Error(`The group ${groupDid} already has this household's handle, but none of its owners with a usable session is in it.`);
+  throw new HouseholdAccountError("Another owner started converting this household, and only they can finish it. Ask them to sign in to Buttery again and convert it here.");
 }
 
 /** Every row not yet in the space owes it a write. Locks rows in the order the app does. */
@@ -450,6 +488,8 @@ async function previewOne(household: Household, print: Print): Promise<Household
 // --- shared reads ---------------------------------------------------------
 
 const asRole = (role: string): Role => (role === "owner" ? "owner" : "member");
+
+const readHousehold = (id: string): Promise<Household> => getDb().selectFrom("household").select(["id", "name", "group_handle"]).where("id", "=", id).executeTakeFirstOrThrow();
 
 async function livePeople(householdId: string): Promise<Person[]> {
   const rows = await getDb()

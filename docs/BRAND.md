@@ -124,6 +124,11 @@ Button variant map: `default` = red (primary CTA), `secondary` = butter,
 `outline` = paper w/ ink border, `ghost`/`link` = flat, `destructive` = dark red
 fill.
 
+A button that is doing what it was pressed for takes `pending`, not `disabled`. It
+looks disabled and refuses a second press, but keeps keyboard focus, which a browser
+takes away from a disabled button. It also says its new label ("Creating…") to screen
+readers. `disabled` is for a button that cannot be used yet.
+
 Brand utilities in `src/styles.css`: `.display-title`, `.page-wrap`, `.gingham`,
 `.gingham-band`, `.rise-in`.
 
@@ -417,6 +422,11 @@ scroll animation. `prefers-reduced-motion` kills all of it.
   is for large text/borders/fills with cream text, not small body text.
 - Keyboard operability, labels/roles, and touch targets are strict-AA territory —
   no loose interpretation there.
+- Focus is never lost. When a row is removed along with its button, focus goes to the
+  heading of its list; when a form closes in place, to the button that opened it.
+- News with no words of its own on screen ("Copied", a removed row) goes through
+  `announce()` in `src/lib/announce.ts`. Errors stay `role="alert"`, named by the
+  field's `aria-describedby`.
 - Cooking mode: min 1.25rem body, high contrast, no hover-dependent controls.
 
 ## Don't

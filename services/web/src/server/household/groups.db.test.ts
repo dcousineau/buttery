@@ -2,7 +2,7 @@ import { sql } from "kysely";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { GroupForbiddenError, GroupHostError, GroupSessionLostError, LastAdminError } from "#/lib/atproto/group-host-errors";
 import { AtprotoScopeError } from "#/lib/atproto/recipe-writes";
-import { LastOwnerError } from "./errors";
+import { AlreadyInHouseholdError, LastOwnerError } from "./errors";
 import { ulid } from "./ids";
 
 /**
@@ -253,6 +253,17 @@ describe.skipIf(!db)("households as groups", () => {
 
       expect(host.groups.size).toBe(0);
       expect(await db!.selectFrom("household").select("id").where("created_by_did", "=", ANN).execute()).toEqual([]);
+    });
+
+    it("makes a first household only for someone in none", async () => {
+      const first = { did: ANN, sessionId: "no-session", name: "First kitchen", handle: "first", first: true };
+      const other = await groupless();
+      await expect(m.createHouseholdWithGroup(first)).rejects.toBeInstanceOf(AlreadyInHouseholdError);
+      expect(host.calls).toEqual([]);
+
+      await db!.updateTable("household").set({ deleted_at: new Date() }).where("id", "=", other).execute();
+      const { id } = await m.createHouseholdWithGroup(first);
+      expect(await members(id)).toEqual({ [ANN]: "owner" });
     });
 
     it("does not take a handle another household has been promised", async () => {

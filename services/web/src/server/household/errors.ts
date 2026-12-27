@@ -49,7 +49,8 @@ export type HouseholdErrorCode =
   | "autoimport_protected"
   | "household_needs_reauth"
   | "household_account_failed"
-  | "handle_taken";
+  | "handle_taken"
+  | "already_in_household";
 
 /** Base class for every typed household error. `instanceof`-discriminable. */
 export abstract class HouseholdError extends Error {
@@ -190,5 +191,14 @@ export class HandleTakenError extends HouseholdError {
   readonly httpStatus = 409;
   constructor(message = "That handle is taken. Pick another one.", options?: ErrorOptions) {
     super(message, options);
+  }
+}
+
+/** Someone making their first household turns out to be in one: they made or joined it in another tab. */
+export class AlreadyInHouseholdError extends HouseholdError {
+  readonly code = "already_in_household" as const;
+  readonly httpStatus = 409;
+  constructor(message = "You’re already in a household, so this one wasn’t created.") {
+    super(message);
   }
 }

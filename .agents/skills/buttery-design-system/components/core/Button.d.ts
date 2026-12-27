@@ -13,6 +13,8 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
    * tapped from a meter away. Use them only on cook-mode / kiosk surfaces.
    */
   size?: "xs" | "sm" | "default" | "lg" | "xl" | "2xl" | "icon" | "icon-xs" | "icon-sm" | "icon-lg" | "icon-xl" | "icon-2xl";
+  /** Doing what it was pressed for: looks disabled and refuses a press, but keeps keyboard focus. */
+  pending?: boolean;
   /** Render as another element/component (e.g. "a" for a link-styled button). */
   as?: React.ElementType;
   href?: string;

@@ -5,6 +5,7 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { householdRecipeQuery } from "#/lib/api";
 import { OfflineRouteError } from "#/components/offline/OfflineRouteError";
 import { Button } from "#/components/ui/button";
+import { seo } from "#/lib/seo";
 import { DetailPane } from "#/components/recipes/DetailPane";
 
 /**
@@ -58,6 +59,7 @@ export const Route = createFileRoute("/household/recipes/$id")({
    * before the query can even be looked up in IndexedDB.
    */
   loader: ({ context, params }) => context.queryClient.ensureQueryData(householdRecipeQuery(context.householdId, params.id)),
+  head: ({ loaderData }) => ({ meta: seo({ title: `${loaderData?.title ?? "Recipe"} · Buttery`, description: "A recipe in your household's box." }) }),
   errorComponent: OfflineRouteError,
   component: RecipeDetailRoute,
 });
@@ -102,7 +104,7 @@ function NotInBox() {
     <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
       <UtensilsCrossed className="size-10 text-muted-foreground" aria-hidden="true" />
       <div>
-        <h2 className="display-title m-0 text-lg text-foreground">Not in your box</h2>
+        <h1 className="display-title m-0 text-lg text-foreground">Not in your box</h1>
         <p className="mt-1 mb-0 text-sm text-muted-foreground">This recipe isn't on your household's shelf. Add it from the public collection to read it here.</p>
       </div>
       <Button size="sm" variant="outline" render={<Link to="/household/recipes" />} nativeButton={false}>

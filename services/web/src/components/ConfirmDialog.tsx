@@ -56,7 +56,7 @@ export function ConfirmDialog({
               `--control-h-lg` is 48px on a coarse pointer, so the pair that
               decides something irreversible sits a step above the floor. */}
           <DialogClose render={<Button variant="ghost" disabled={pending} className="touch:h-(--control-h-lg) touch:flex-1" />}>{cancelLabel}</DialogClose>
-          <Button variant={destructive ? "destructive" : "default"} disabled={pending} className="touch:h-(--control-h-lg) touch:flex-1" onClick={onConfirm}>
+          <Button variant={destructive ? "destructive" : "default"} pending={pending} className="touch:h-(--control-h-lg) touch:flex-1" onClick={onConfirm}>
             {confirmLabel}
           </Button>
         </DialogFooter>
