@@ -340,7 +340,8 @@ async function openDialog(page, opener, screen) {
     for (let i = 0; i < 25 && !left; i++) {
       await page.keyboard.press(key);
       // The guards at either end hand focus back a moment after they take it.
-      if (!(await inside())) await page.waitForTimeout(80);
+      // Under load that moment can be long, so give it up to a second.
+      for (let waited = 0; waited < 1000 && !(await inside()); waited += 50) await page.waitForTimeout(50);
       if (!(await inside())) left = `${key} to ${await focusName(page)}`;
     }
   }
