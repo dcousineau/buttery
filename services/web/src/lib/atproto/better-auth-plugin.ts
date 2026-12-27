@@ -7,6 +7,7 @@ import { getAtprotoOAuthClient } from "./oauth-node";
 import { safeReturnTo } from "./return-to";
 import { PERSONAL_SCOPE } from "./scopes";
 import type { BetterAuthPlugin } from "better-auth";
+import { SignInRefusal, signInFailureMessage } from "./sign-in-error";
 
 const APPVIEW = "https://public.api.bsky.app";
 
@@ -103,7 +104,7 @@ export const atprotoPlugin = () => {
         async (ctx) => {
           const client = getAtprotoOAuthClient();
           try {
-            if (await isHouseholdGroup(ctx.body.handle)) throw new Error("That handle belongs to a household. Sign in with your own.");
+            if (await isHouseholdGroup(ctx.body.handle)) throw new SignInRefusal("That handle belongs to a household. Sign in with your own.");
             const url = await client.authorize(ctx.body.handle, {
               scope: PERSONAL_SCOPE,
               state: safeReturnTo(ctx.body.returnTo),
@@ -112,7 +113,7 @@ export const atprotoPlugin = () => {
           } catch (err) {
             ctx.context.logger.error("atproto authorize failed", err);
             throw new APIError("BAD_REQUEST", {
-              message: err instanceof Error ? err.message : "Could not start sign-in",
+              message: signInFailureMessage(err),
             });
           }
         },
