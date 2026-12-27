@@ -177,6 +177,25 @@ describe("what is remembered", () => {
     expect(got).toEqual([{ handle: "alice.example", avatar: "https://cdn.example/a.jpg" }, { handle: "alicia.example" }, { handle: "alina.example" }]);
   });
 
+  it("shows no profile image for an account that carries any moderation label", async () => {
+    let got: HandleSuggestion[] = [];
+    reply = () => ({
+      body: {
+        actors: [
+          { handle: "alice.example", avatar: "https://cdn.example/a.jpg", labels: [{ val: "porn" }] },
+          { handle: "alicia.example", avatar: "https://cdn.example/b.jpg", labels: [{ val: "!no-unauthenticated" }] },
+          { handle: "alina.example", avatar: "https://cdn.example/c.jpg", labels: "odd" },
+          { handle: "alix.example", avatar: "https://cdn.example/d.jpg", labels: [] },
+        ],
+      },
+    });
+    typeahead.update("ali", (suggestions) => {
+      got = suggestions;
+    });
+    await wait(DEBOUNCE_MS);
+    expect(got).toEqual([{ handle: "alice.example" }, { handle: "alicia.example" }, { handle: "alina.example" }, { handle: "alix.example", avatar: "https://cdn.example/d.jpg" }]);
+  });
+
   it("asks again when the shorter answer was cut off", async () => {
     type("ali");
     await wait(MIN_INTERVAL_MS);

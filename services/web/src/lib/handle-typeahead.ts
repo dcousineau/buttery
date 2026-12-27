@@ -70,12 +70,16 @@ function readSuggestions(body: unknown): HandleSuggestion[] {
   const actors = (body as { actors?: unknown } | null)?.actors;
   if (!Array.isArray(actors)) throw new Error("Unexpected type-ahead response");
   const byHandle = new Map<string, HandleSuggestion>();
-  for (const actor of actors as ({ handle?: unknown; displayName?: unknown; avatar?: unknown } | null)[]) {
+  for (const actor of actors as ({ handle?: unknown; displayName?: unknown; avatar?: unknown; labels?: unknown } | null)[]) {
     // `handle.invalid` is the network's placeholder for a handle that no longer resolves.
     if (typeof actor?.handle !== "string" || actor.handle === "handle.invalid") continue;
     const handle = actor.handle.toLowerCase();
     const displayName = typeof actor.displayName === "string" ? actor.displayName.trim() : "";
-    const avatar = typeof actor.avatar === "string" && actor.avatar.startsWith("https://") ? actor.avatar : undefined;
+    // Any moderation label at all hides the image: this is a public, signed-out page,
+    // and the labels include adult and graphic media and "do not show to signed-out
+    // visitors". The handle and name still show, with the Atmosphere mark.
+    const labelled = Array.isArray(actor.labels) ? actor.labels.length > 0 : actor.labels != null;
+    const avatar = !labelled && typeof actor.avatar === "string" && actor.avatar.startsWith("https://") ? actor.avatar : undefined;
     byHandle.set(handle, { handle, ...(displayName && { displayName }), ...(avatar && { avatar }) });
   }
   return [...byHandle.values()].slice(0, RESULT_LIMIT);

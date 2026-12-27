@@ -149,9 +149,15 @@ function isStaticAsset(url: URL): boolean {
   return url.pathname === "/manifest.json" || url.pathname.startsWith("/fonts/") || url.pathname.startsWith("/sounds/") || /\.(?:png|svg|ico|woff2?)$/.test(url.pathname);
 }
 
-/** Recipe hero images, from the atproto CDN. */
+/**
+ * Recipe hero images, from the atproto CDN.
+ *
+ * Not profile pictures (`/img/avatar…`): the sign-in type-ahead shows those, the
+ * app itself never asks for one, and each would take one of the 48 slots from a
+ * recipe photo that is actually wanted offline.
+ */
 function isRecipeImage(url: URL): boolean {
-  return url.hostname === "cdn.bsky.app";
+  return url.hostname === "cdn.bsky.app" && !url.pathname.startsWith("/img/avatar");
 }
 
 async function cacheFirst(request: Request, cacheName: string): Promise<Response> {
