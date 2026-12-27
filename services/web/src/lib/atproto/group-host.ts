@@ -127,6 +127,17 @@ export async function authorizeGroupSession(groupDid: string, approverDid: strin
   }
 }
 
+/**
+ * Whether a new group may have this handle: nobody on the host has it, and the host
+ * does not hold it back. Anyone may ask. The host does not say whether the handle is
+ * well formed; `lib/household-handle.ts` does.
+ */
+export async function isAddressFree(address: string): Promise<boolean> {
+  const res = await hostFetch(xrpcPath("org.atgrp.internal.checkAddress", { address }));
+  if (!res.ok) throw personHostError(res.status, await res.text());
+  return (await readJson<{ available: boolean }>(res)).available;
+}
+
 /** The account on the host with this handle, or null when there is none. */
 export async function findGroupByHandle(handle: string): Promise<string | null> {
   const res = await hostFetch(xrpcPath("com.atproto.identity.resolveHandle", { handle }));

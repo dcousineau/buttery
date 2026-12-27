@@ -48,7 +48,8 @@ export type HouseholdErrorCode =
   | "last_owner"
   | "autoimport_protected"
   | "household_needs_reauth"
-  | "household_account_failed";
+  | "household_account_failed"
+  | "handle_taken";
 
 /** Base class for every typed household error. `instanceof`-discriminable. */
 export abstract class HouseholdError extends Error {
@@ -179,6 +180,15 @@ export class HouseholdAccountError extends HouseholdError {
   readonly code = "household_account_failed" as const;
   readonly httpStatus = 502;
   constructor(message: string, options?: ErrorOptions) {
+    super(message, options);
+  }
+}
+
+/** The handle picked for a household's account is somebody else's, or held back by the host. */
+export class HandleTakenError extends HouseholdError {
+  readonly code = "handle_taken" as const;
+  readonly httpStatus = 409;
+  constructor(message = "That handle is taken. Pick another one.", options?: ErrorOptions) {
     super(message, options);
   }
 }

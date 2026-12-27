@@ -19,7 +19,7 @@ import { ulid } from "./ids";
 
 // --- the fake host --------------------------------------------------------
 
-type Group = { members: Map<string, string[]>; asked: Set<string>; name: string; approver: string | null; space: boolean };
+type Group = { handle: string; members: Map<string, string[]>; asked: Set<string>; name: string; approver: string | null; space: boolean };
 
 const host = vi.hoisted(() => ({
   groups: new Map<string, unknown>(),
@@ -29,6 +29,8 @@ const host = vi.hoisted(() => ({
   failNext: new Map<string, Error>(),
   calls: [] as string[],
   nextDid: "",
+  /** Handles somebody outside Buttery has. */
+  taken: new Set<string>(),
 }));
 
 const group = (did: string): Group => {
@@ -49,11 +51,15 @@ function called(method: string): void {
   if (failure) throw failure;
 }
 
+const isFree = (handle: string) => !host.taken.has(handle) && ![...(host.groups as Map<string, Group>).values()].some((g) => g.handle === handle);
+
 function asPerson(did: string, method: string, input: Record<string, unknown>): unknown {
   if (host.unscoped.has(did)) throw new AtprotoScopeError(`rpc:${method}`);
   called(method);
   if (method === "org.atgrp.internal.createGroup") {
+    if (!isFree(input.handle as string)) throw new GroupHostError(400, "HandleTaken", "is taken");
     host.groups.set(host.nextDid, {
+      handle: input.handle as string,
       members: new Map([[did, ["admin", "member"]]]),
       asked: new Set(),
       name: input.displayName as string,
@@ -103,6 +109,8 @@ const later = <T>(run: () => unknown): Promise<T> => new Promise((resolve) => re
 vi.mock("#/lib/atproto/group-host", () => ({
   groupHostUrl: () => "http://fake.host",
   describeGroupHost: () => later(() => (called("describeServer"), { did: "did:web:fake.host", handleDomain: ".fake.test" })),
+  isAddressFree: (handle: string) => later(() => (called("checkAddress"), isFree(handle))),
+  findGroupByHandle: (handle: string) => later(() => [...(host.groups as Map<string, Group>)].find(([, g]) => g.handle === handle)?.[0] ?? null),
   assertPersonMayCall: (did: string) =>
     later(() => {
       if (host.unscoped.has(did)) throw new AtprotoScopeError("rpc:org.atgrp.internal.createGroup");
@@ -154,7 +162,7 @@ const CAT = `did:test:cat-${RUN}`;
 const PEOPLE = [ANN, BEN, CAT];
 
 describe.skipIf(!db)("households as groups", () => {
-  type Modules = typeof import("./lifecycle") & typeof import("./membership") & typeof import("./join") & typeof import("./group");
+  type Modules = typeof import("./lifecycle") & typeof import("./membership") & typeof import("./join") & typeof import("./group") & typeof import("./handle");
   let m: Modules;
 
   async function clean(): Promise<void> {
@@ -163,10 +171,11 @@ describe.skipIf(!db)("households as groups", () => {
   }
 
   beforeEach(async () => {
-    m = { ...(await import("./lifecycle")), ...(await import("./membership")), ...(await import("./join")), ...(await import("./group")) };
+    m = { ...(await import("./lifecycle")), ...(await import("./membership")), ...(await import("./join")), ...(await import("./group")), ...(await import("./handle")) };
     await clean();
     host.groups.clear();
     host.unscoped.clear();
+    host.taken.clear();
     host.failNext.clear();
     host.calls.length = 0;
     host.nextDid = `did:plc:${ulid()
@@ -179,7 +188,7 @@ describe.skipIf(!db)("households as groups", () => {
     if (db) await clean();
   });
 
-  const create = () => m.createHouseholdWithGroup({ did: ANN, sessionId: "no-session", name: "Test kitchen" });
+  const create = (handle = "test-kitchen") => m.createHouseholdWithGroup({ did: ANN, sessionId: "no-session", name: "Test kitchen", handle });
   const theGroup = () => group(host.nextDid);
   const groupRow = (householdId: string) => db!.selectFrom("household_group").selectAll().where("household_id", "=", householdId).executeTakeFirst();
   const leave = (did: string, householdId: string) => m.leaveHouseholdAs({ did, sessionId: "no-session", activeHouseholdId: null }, householdId);
@@ -226,6 +235,41 @@ describe.skipIf(!db)("households as groups", () => {
       expect(theGroup()).toMatchObject({ name: "Test kitchen", approver: ANN, space: true });
       expect(await members(id)).toEqual({ [ANN]: "owner" });
       expect(await groupRow(id)).toMatchObject({ group_did: host.nextDid, host: "http://fake.host", state: "active", authorized_by_did: ANN });
+    });
+
+    it("gives the group the handle that was picked, and shows it", async () => {
+      const { id } = await create("smiths");
+      expect(theGroup().handle).toBe("smiths.fake.test");
+      expect(await m.readHouseholdAccount(id)).toMatchObject({ state: "active", handle: "smiths.fake.test" });
+    });
+
+    it("makes nothing when the handle is taken, whether that shows before or only at the last moment", async () => {
+      host.taken.add("smiths.fake.test");
+      expect(await m.resolveRefusals(() => create("smiths"))).toEqual({ status: "handle_taken" });
+      expect(host.calls).not.toContain("org.atgrp.internal.createGroup");
+
+      host.failNext.set("org.atgrp.internal.createGroup", new GroupHostError(400, "HandleTaken", "is taken"));
+      expect(await m.resolveRefusals(() => create("jones"))).toEqual({ status: "handle_taken" });
+
+      expect(host.groups.size).toBe(0);
+      expect(await db!.selectFrom("household").select("id").where("created_by_did", "=", ANN).execute()).toEqual([]);
+    });
+
+    it("does not take a handle another household has been promised", async () => {
+      const other = await groupless();
+      await db!.updateTable("household").set({ group_handle: "smiths.fake.test" }).where("id", "=", other).execute();
+      expect(await m.resolveRefusals(() => create("smiths"))).toEqual({ status: "handle_taken" });
+      expect(await m.checkHandle("smiths", other)).toEqual({ label: "smiths", domain: ".fake.test", available: true });
+    });
+
+    it("finds a free handle like one that is taken", async () => {
+      for (const label of ["smiths", "smiths-2"]) host.taken.add(`${label}.fake.test`);
+      expect(await m.findFreeHandle("smiths")).toEqual({ label: "smiths-3", domain: ".fake.test", available: true });
+      for (const label of ["smiths-3", "smiths-4"]) host.taken.add(`${label}.fake.test`);
+      expect((await m.findFreeHandle("smiths")).label).toMatch(/^smiths-[0-9a-f]{4}$/);
+      const long = "l".repeat(63);
+      host.taken.add(`${long}.fake.test`);
+      expect((await m.findFreeHandle(long)).label).toBe(`${"l".repeat(61)}-2`);
     });
 
     it.each(["authorize", "com.atproto.space.createSpace"])("leaves no household and no group when %s fails", async (step) => {
@@ -360,6 +404,16 @@ describe.skipIf(!db)("households as groups", () => {
       expect((await groupRow(id))?.state).toBe("active");
     });
 
+    it("puts out someone who was let into the group while they were being removed", async () => {
+      const id = await pair("member");
+      host.failNext.set("com.atproto.space.deleteRecord org.atgrp.membership", new GroupHostError(500, "Broken", "x"));
+      await expect(m.removeMemberAs(ANN, id, BEN)).rejects.toThrow("x");
+      // Removed here, and still in the group: what losing that race leaves.
+      await db!.updateTable("household_member").set({ deleted_at: new Date() }).where("household_id", "=", id).where("did", "=", BEN).execute();
+      await m.undoAdmission(id, BEN);
+      await expectMirrored(id, { [ANN]: "owner" });
+    });
+
     it("finishes leaving when an earlier try only left the group", async () => {
       const id = await pair("member");
       theGroup().members.delete(BEN);
@@ -463,7 +517,6 @@ describe.skipIf(!db)("households as groups", () => {
     await m.removeMemberAs(BEN, id, CAT);
     await leave(ANN, id);
     expect(await members(id)).toEqual({ [BEN]: "owner" });
-    expect(await m.readHouseholdAccount(id)).toEqual({ state: "none" });
     await m.deleteHouseholdAs(BEN, id);
     expect(host.calls).toEqual([]);
   });

@@ -7,6 +7,7 @@ import { GroupHostError } from "#/lib/atproto/group-host-errors";
 import { type Membership, assertMember, loadLiveMembership } from "../authz";
 import { LastOwnerError, NotAMemberError, type Role } from "./errors";
 import { type GroupRef, deleteGroupMembership, forgetGroupSession, markNeedsReauth, putGroupMembership, reauthorizeGroup, requireActive, withHouseholdGroup } from "./group";
+import { undoAdmission } from "./join";
 import { wouldDropLastOwner } from "./owner-invariant";
 import { setActiveHousehold } from "./session";
 
@@ -96,6 +97,7 @@ export async function leaveHouseholdAs(
       await endMembership(trx, householdId, did);
       if (activeHouseholdId === householdId) await setActiveHousehold(sessionId, null, trx);
     });
+  await undoAdmission(householdId, did);
   return { householdId, left: true };
 }
 
@@ -116,6 +118,8 @@ export async function removeMemberAs(actorDid: string, householdId: string, targ
       await assertOwnerRemains(trx, await loadTarget(targetDid, householdId, trx), message);
       await endMembership(trx, householdId, targetDid);
     });
+
+  await undoAdmission(householdId, targetDid);
 
   // TODO(email): notify the removed member (§11).
   return { householdId, did: targetDid, removed: true };

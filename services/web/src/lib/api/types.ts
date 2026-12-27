@@ -442,11 +442,35 @@ export interface HouseholdMemberView {
 
 /**
  * The result of a change to a household that has an account on the group host.
- * Two refusals are results rather than errors, because each has its own remedy:
+ * Three refusals are results rather than errors, because each has its own remedy:
  * - `reauth_required` — the CALLER's atproto grant is too old. They reconnect.
  * - `needs_reauth` — the HOUSEHOLD's account must be reconnected by an owner.
+ * - `handle_taken` — the handle picked for a new account is not free. They pick another.
  */
-export type HouseholdActionResult<T extends object = object> = ({ status: "ok" } & T) | { status: "reauth_required"; missingScope: string | null } | { status: "needs_reauth" };
+export type HouseholdActionResult<T extends object = object> =
+  | ({ status: "ok" } & T)
+  | { status: "reauth_required"; missingScope: string | null }
+  | { status: "needs_reauth" }
+  | { status: "handle_taken" };
+
+/** Whether a household's account could be called `label` + `domain`. */
+export interface HandleCheck {
+  /** What was checked. When a free one was asked for, it may differ from what was sent. */
+  label: string;
+  /** The group host's suffix, with its leading dot. */
+  domain: string;
+  available: boolean;
+}
+
+/** What converting an old household to a group did. */
+export interface ConvertedHousehold {
+  /** The handle its account has. */
+  handle: string;
+  /** Members who join the group once they have signed in to Buttery again. */
+  waiting: string[];
+  /** Members who could not be joined just now. Buttery tries again when they next open the household. */
+  failed: string[];
+}
 
 /**
  * How far a change to the recipe box or a collection has got. In every case it is saved in Buttery.
@@ -477,9 +501,13 @@ export interface RecipeForEdit {
   imageUrl: string | null;
 }
 
-/** A household's account on the group host. `none` = created before accounts existed. */
+/** A household's account on the group host. `none` = created before accounts existed, and not converted since. */
 export type HouseholdAccountView =
-  | { state: "none" }
+  | {
+      state: "none";
+      /** An earlier conversion made an account with this handle and got no further. Converting finishes it. */
+      unfinishedHandle: string | null;
+    }
   | {
       state: "active" | "needs_reauth";
       did: string;

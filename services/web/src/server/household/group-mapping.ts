@@ -19,8 +19,12 @@ export function groupRolesFor(role: Role): string[] {
   return role === "owner" ? ["admin", "member"] : ["member"];
 }
 
-/** `domain` is the host's handle suffix, with its leading dot. */
-export function groupHandle(householdId: string, domain: string): string {
+/**
+ * The handle a group got before households could pick one. No new group is given
+ * it, but one that has it keeps it, and must still be found by it. `domain` is the
+ * host's handle suffix, with its leading dot.
+ */
+export function idHandle(householdId: string, domain: string): string {
   return `${householdId.toLowerCase()}${domain}`;
 }
 

@@ -2,13 +2,23 @@ import { HOUSEHOLD_SPACE_NSID, householdSpaceRef } from "@buttery/lexicons/house
 import type { Kysely } from "kysely";
 import type { DB } from "#/db/types";
 import { getDb } from "#/lib/db";
-import { type GroupCall, authorizeGroupSession, callAsGroup, callHostAsPerson, describeGroupHost, fetchAsGroup, groupHostUrl, revokeGroupSession } from "#/lib/atproto/group-host";
+import {
+  type GroupCall,
+  authorizeGroupSession,
+  callAsGroup,
+  callHostAsPerson,
+  describeGroupHost,
+  fetchAsGroup,
+  findGroupByHandle,
+  groupHostUrl,
+  revokeGroupSession,
+} from "#/lib/atproto/group-host";
 import { GroupForbiddenError, GroupHostError, GroupSessionLostError, LastAdminError } from "#/lib/atproto/group-host-errors";
 import { AtprotoScopeError } from "#/lib/atproto/recipe-writes";
 import type { HouseholdAccountView, HouseholdActionResult } from "#/lib/api/types";
 import { assertMember } from "../authz";
-import { HouseholdAccountError, HouseholdNeedsReauthError, LastOwnerError } from "./errors";
-import { HOUSEHOLD_SPACE_POLICY, MEMBERSHIP_NSID, groupHandle, membersSpaceRef, membershipRecord } from "./group-mapping";
+import { HandleTakenError, HouseholdAccountError, HouseholdNeedsReauthError, LastOwnerError } from "./errors";
+import { HOUSEHOLD_SPACE_POLICY, MEMBERSHIP_NSID, idHandle, membersSpaceRef, membershipRecord } from "./group-mapping";
 import type { Role } from "./errors";
 
 /**
@@ -42,16 +52,34 @@ export async function loadHouseholdGroup(householdId: string, db: Kysely<DB> = g
   };
 }
 
-/** Start a household's group on the host, with `founderDid` as its first admin. */
-export async function startGroup(householdId: string, founderDid: string, displayName: string): Promise<string> {
+/** Start a group on the host with this handle, and `founderDid` as its first admin. */
+export async function startGroup(handle: string, founderDid: string, displayName: string): Promise<string> {
+  try {
+    const { did } = await callHostAsPerson<{ did: string }>(founderDid, "org.atgrp.internal.createGroup", {
+      handle,
+      displayName,
+      joinPolicy: "approval",
+      metaPublicRead: false,
+    });
+    return did;
+  } catch (err) {
+    if (err instanceof GroupHostError && err.error === "HandleTaken") throw new HandleTakenError(undefined, { cause: err });
+    throw err;
+  }
+}
+
+/**
+ * A group that was made for this household but never recorded as its own, because
+ * the run that made it stopped. It has the handle that run wrote down first, or the
+ * one every group had before handles could be picked.
+ */
+export async function findUnfinishedGroup(household: { id: string; group_handle: string | null }): Promise<{ groupDid: string; handle: string } | null> {
   const { handleDomain } = await describeGroupHost();
-  const { did } = await callHostAsPerson<{ did: string }>(founderDid, "org.atgrp.internal.createGroup", {
-    handle: groupHandle(householdId, handleDomain),
-    displayName,
-    joinPolicy: "approval",
-    metaPublicRead: false,
-  });
-  return did;
+  for (const handle of [household.group_handle, idHandle(household.id, handleDomain)]) {
+    const groupDid = handle && (await findGroupByHandle(handle));
+    if (groupDid) return { groupDid, handle };
+  }
+  return null;
 }
 
 /** Create the household space. Buttery must be signed in as the group. */
@@ -147,13 +175,14 @@ export async function reconnectAs(did: string, householdId: string): Promise<obj
 /** The account as the settings page shows it. Works while the host is down. */
 export async function readHouseholdAccount(householdId: string): Promise<HouseholdAccountView> {
   const group = await loadHouseholdGroup(householdId);
-  if (!group) return { state: "none" };
-  const host = await describeGroupHost().catch(() => null);
+  const household = await getDb().selectFrom("household").select(["id", "group_handle"]).where("id", "=", householdId).executeTakeFirstOrThrow();
+  if (!group) return { state: "none", unfinishedHandle: (await findUnfinishedGroup(household).catch(() => null))?.handle ?? null };
+  const host = household.group_handle ? null : await describeGroupHost().catch(() => null);
   const connectedBy = await getDb().selectFrom("user").select("handle").where("did", "=", group.authorizedByDid).executeTakeFirst();
   return {
     state: group.state,
     did: group.groupDid,
-    handle: host && groupHandle(householdId, host.handleDomain),
+    handle: household.group_handle ?? (host && idHandle(householdId, host.handleDomain)),
     connectedByHandle: connectedBy?.handle ?? null,
   };
 }
@@ -174,8 +203,9 @@ export async function deleteGroupMembership(group: GroupRef, did: string): Promi
 
 /**
  * Run a household change and turn the refusals a person can act on into results:
- * their own grant is too old, or the household's is. A client cannot tell thrown
- * errors apart, only read their message, so these two must not be thrown at it.
+ * their own grant is too old, the household's is, or the handle they picked is gone.
+ * A client cannot tell thrown errors apart, only read their message, so these must
+ * not be thrown at it.
  */
 export async function resolveRefusals<T extends object>(change: () => Promise<T>): Promise<HouseholdActionResult<T>> {
   try {
@@ -183,6 +213,7 @@ export async function resolveRefusals<T extends object>(change: () => Promise<T>
   } catch (err) {
     if (err instanceof AtprotoScopeError) return { status: "reauth_required", missingScope: err.missingScope };
     if (err instanceof HouseholdNeedsReauthError) return { status: "needs_reauth" };
+    if (err instanceof HandleTakenError) return { status: "handle_taken" };
     if (err instanceof LastAdminError) throw new LastOwnerError(undefined, { cause: err });
     if (err instanceof GroupHostError) throw new HouseholdAccountError(err.message, { cause: err });
     throw err;

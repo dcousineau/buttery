@@ -1,39 +1,46 @@
 import { type Kysely, sql } from "kysely";
 import type { DB } from "#/db/types";
+import type { ConvertedHousehold } from "#/lib/api/types";
 import { getDb, getPool } from "#/lib/db";
+import { suggestHandleLabel } from "#/lib/household-handle";
 import { HOUSEHOLD_NAME_MAX } from "#/lib/household-name";
-import { assertPersonMayCall, authorizeGroupSession, callHostAsPerson, describeGroupHost, findGroupByHandle } from "#/lib/atproto/group-host";
+import { assertPersonMayCall, authorizeGroupSession, describeGroupHost } from "#/lib/atproto/group-host";
 import { GroupHostError } from "#/lib/atproto/group-host-errors";
 import { AtprotoScopeError } from "#/lib/atproto/recipe-writes";
 import type { PersonHostMethod } from "#/lib/atproto/scopes";
 import { assertMember, loadLiveMembership } from "../authz";
 import { catchUp, markBoxStale } from "./box-sync";
 import { markCollectionsStale } from "./collection-sync";
-import type { Role } from "./errors";
-import { type GroupRef, callAsHousehold, createHouseholdSpace, loadHouseholdGroup, putGroupMembership, recordHouseholdGroup, startGroup } from "./group";
-import { MEMBERSHIP_NSID, groupHandle, membersSpaceRef } from "./group-mapping";
+import { HandleTakenError, HouseholdAccountError, type Role } from "./errors";
+import { type GroupRef, callAsHousehold, createHouseholdSpace, findUnfinishedGroup, loadHouseholdGroup, recordHouseholdGroup, startGroup } from "./group";
+import { MEMBERSHIP_NSID, membersSpaceRef } from "./group-mapping";
+import { findFreeHandle, isHandleFree } from "./handle";
+import { admitMember, hasGranted } from "./join";
 
 /**
  * Give households made before groups existed what every newer one has: a group, a
  * household space, memberships, and records for the recipe box and collections
- * (spaces plan §6.5). Run by `scripts/migrate-households.ts`.
+ * (spaces plan §6.5). Two ways in: {@link migrateHouseholds}, run by
+ * `scripts/migrate-households.ts`, and {@link convertHouseholdAs}, for an owner who
+ * does it from the household's settings and picks the handle.
  *
  * It acts through the sessions Buttery already stores. An owner's starts the group
  * and signs Buttery in to it; the host admits only someone who asked, so each other
  * member's is needed to join them. Someone whose session cannot do that is
- * reported, never worked around, and a later run takes them.
+ * reported, never worked around, and joins when they next open the household with
+ * a session that can (`joinIfWaiting`), or in a later run.
  *
  * Nothing marks how far a run got, because every step can see for itself:
  * - No `household_group` row: the group may still exist, from a run that stopped
- *   before the row. Its handle follows from the household's id, so it is found
- *   and used, not made again.
+ *   before the row. The handle was written to `household.group_handle` before the
+ *   group was asked for, so it is found by that and used, not made again.
  * - The row and "these rows owe a write" commit together. From then on this is an
  *   ordinary household that is behind, and either the app or the next run writes
  *   what is still `stale`.
  * - Who has been admitted is read from the group.
  *
- * Of rows that were here before, only the space index columns change (`rkey`,
- * `publish_state` and the like).
+ * Of rows that were here before, only `group_handle` and the space index columns
+ * change (`rkey`, `publish_state` and the like).
  */
 
 const OWNER_CALLS = ["org.atgrp.internal.createGroup", "org.atgrp.internal.approveAuthorization"] as const satisfies readonly PersonHostMethod[];
@@ -71,6 +78,7 @@ class NeedsAnOwner extends Error {}
 interface Household {
   id: string;
   name: string;
+  group_handle: string | null;
 }
 
 interface Person {
@@ -82,7 +90,7 @@ interface Person {
 export async function migrateHouseholds({ dryRun, householdId, print }: MigrationOptions): Promise<HouseholdReport[]> {
   const households = await getDb()
     .selectFrom("household")
-    .select(["id", "name"])
+    .select(["id", "name", "group_handle"])
     .where("deleted_at", "is", null)
     .$if(householdId !== undefined, (qb) => qb.where("id", "=", householdId as string))
     .orderBy("created_at")
@@ -108,19 +116,53 @@ export async function migrateHouseholds({ dryRun, householdId, print }: Migratio
 }
 
 /** Two runs at once would write the same records twice. */
-async function aloneInPostgres<T>(run: () => Promise<T>): Promise<T> {
+const aloneInPostgres = <T>(run: () => Promise<T>) => withLock("$1::bigint", [RUN_LOCK], new Error("Another run is already migrating households."), run);
+
+/** The script and an owner, or two owners, would each make this household a group. */
+const aloneWith = <T>(householdId: string, run: () => Promise<T>) =>
+  withLock("$1::int, hashtext($2)", [RUN_LOCK, householdId], new HouseholdAccountError("This household is being converted already. Try again in a minute."), run);
+
+async function withLock<T>(key: string, args: unknown[], busy: Error, run: () => Promise<T>): Promise<T> {
   const client = await getPool().connect();
   try {
-    const { rows } = await client.query<{ locked: boolean }>("select pg_try_advisory_lock($1) as locked", [RUN_LOCK]);
-    if (!rows[0].locked) throw new Error("Another run is already migrating households.");
+    const { rows } = await client.query<{ locked: boolean }>(`select pg_try_advisory_lock(${key}) as locked`, args);
+    if (!rows[0].locked) throw busy;
     try {
       return await run();
     } finally {
-      await client.query("select pg_advisory_unlock($1)", [RUN_LOCK]);
+      await client.query(`select pg_advisory_unlock(${key})`, args);
     }
   } finally {
     client.release();
   }
+}
+
+// --- one household, by one of its owners ----------------------------------
+
+/**
+ * Convert one old household as `did`, one of its owners, under the handle label they
+ * picked. Uses the group an earlier try made, if there is one, whatever its handle.
+ * Returns once the household has its account and everyone who can join has; the
+ * recipe box and collections are written after that.
+ */
+export async function convertHouseholdAs(did: string, householdId: string, label: string): Promise<ConvertedHousehold> {
+  await assertMember(did, householdId, "owner");
+  // Theirs is the session this is done with, so theirs is the one to ask about.
+  await assertPersonMayCall(did, OWNER_CALLS);
+
+  return aloneWith(householdId, async () => {
+    if (await loadHouseholdGroup(householdId)) throw new HouseholdAccountError("This household has its account already. Reload the page to see it.");
+    const household = await getDb().selectFrom("household").select(["id", "name", "group_handle"]).where("id", "=", householdId).executeTakeFirstOrThrow();
+    // The others matter only for finishing a group one of them started.
+    const owners = await usableOwners(householdId, did);
+    const { group, handle } = await giveGroup(household, owners, label, () => {});
+
+    const failed = (err: unknown) => console.error(`[household] ${householdId} was converted, but not all of it is written yet:`, err);
+    void writeContent(householdId, () => {}).catch(failed);
+
+    const { waiting, failed: notJoined } = await admitMembers(group, () => {});
+    return { handle, waiting: waiting.map((person) => person.label), failed: notJoined.map((person) => person.label) };
+  });
 }
 
 // --- one household --------------------------------------------------------
@@ -134,11 +176,12 @@ async function migrateOne(household: Household, print: Print): Promise<Household
     const existing = await loadHouseholdGroup(household.id);
     if (existing?.state === "needs_reauth") throw new NeedsAnOwner("its account is disconnected; an owner must press Reconnect in household settings");
 
-    const group = existing ?? (await giveGroup(household, print));
-    const admitted = await admitMembers(group, waiting, print);
+    const group = existing ?? (await aloneWith(household.id, async () => giveGroup(household, await usableOwners(household.id), null, print))).group;
+    const admitted = await admitMembers(group, print);
+    waiting.push(...admitted.waiting.map((person) => person.did));
     const written = await writeContent(household.id, print);
 
-    if (!admitted.ok || !written.ok) return report("failed");
+    if (admitted.failed.length > 0 || !written.ok) return report("failed");
     const changed = !existing || admitted.count > 0 || written.count > 0;
     print(changed ? "done" : "nothing to do");
     return report(changed ? "finished" : "unchanged");
@@ -152,11 +195,11 @@ async function migrateOne(household: Household, print: Print): Promise<Household
   }
 }
 
-async function giveGroup(household: Household, print: Print): Promise<GroupRef> {
-  const owners = await usableOwners(household.id);
-  const { groupDid, isNew } = await findOrStartGroup(household, owners[0]);
+/** `label` is the handle an owner picked, or null to make one from the household's name. */
+async function giveGroup(household: Household, owners: readonly Person[], label: string | null, print: Print): Promise<{ group: GroupRef; handle: string }> {
+  const { groupDid, handle, isNew } = await findOrStartGroup(household, owners[0], label);
   const approver = await signInToGroup(groupDid, owners);
-  print(`${isNew ? "started" : "found the unfinished"} group ${groupDid}, signed in through ${approver.label}`);
+  print(`${isNew ? "started" : "found the unfinished"} group @${handle} (${groupDid}), signed in through ${approver.label}`);
 
   try {
     await createHouseholdSpace(groupDid);
@@ -170,16 +213,18 @@ async function giveGroup(household: Household, print: Print): Promise<GroupRef> 
     .execute(async (trx) => {
       await assertMember(approver.did, household.id, "owner", (did, id) => loadLiveMembership(did, id, trx));
       await recordHouseholdGroup(trx, household.id, groupDid, approver.did);
+      await trx.updateTable("household").set({ group_handle: handle }).where("id", "=", household.id).execute();
       await oweDrafts(trx, household.id);
     });
   const group = await loadHouseholdGroup(household.id);
   if (!group) throw new Error("The household's group was not recorded.");
-  return group;
+  return { group, handle };
 }
 
-/** The owners whose stored session can start a group and sign Buttery in to it. */
-async function usableOwners(householdId: string): Promise<Person[]> {
-  const owners = (await livePeople(householdId)).filter((person) => person.role === "owner");
+/** The owners whose stored session can start a group and sign Buttery in to it, `first` before the rest. */
+async function usableOwners(householdId: string, first?: string): Promise<Person[]> {
+  const all = (await livePeople(householdId)).filter((person) => person.role === "owner");
+  const owners = [...all.filter((owner) => owner.did === first), ...all.filter((owner) => owner.did !== first)];
   if (owners.length === 0) throw new NeedsAnOwner("it has no owner");
   const usable: Person[] = [];
   let failure: Error | undefined;
@@ -197,11 +242,56 @@ async function usableOwners(householdId: string): Promise<Person[]> {
   throw new NeedsAnOwner(noOwnerSession(owners));
 }
 
-async function findOrStartGroup(household: Household, founder: Person): Promise<{ groupDid: string; isNew: boolean }> {
+/** How often to look for another handle when someone takes the one just found. */
+const HANDLE_TRIES = 3;
+
+async function findOrStartGroup(household: Household, founder: Person, label: string | null): Promise<{ groupDid: string; handle: string; isNew: boolean }> {
+  const found = await findUnfinishedGroup(household);
+  if (found) return { ...found, isNew: false };
+
   const { handleDomain } = await describeGroupHost();
-  const found = await findGroupByHandle(groupHandle(household.id, handleDomain));
-  if (found) return { groupDid: found, isNew: false };
-  return { groupDid: await startGroup(household.id, founder.did, groupName(household.name)), isNew: true };
+  if (label !== null) {
+    const handle = `${label}${handleDomain}`;
+    if (!(await isHandleFree(handle, household.id))) throw new HandleTakenError();
+    return { groupDid: await startIntended(household, handle, founder), handle, isNew: true };
+  }
+  for (let attempt = 1; ; attempt++) {
+    const free = await findFreeHandle(suggestHandleLabel(household.name), household.id);
+    const handle = `${free.label}${free.domain}`;
+    try {
+      if (!free.available) throw new HandleTakenError(`No free handle was found for this household; the last one tried was @${handle}.`);
+      return { groupDid: await startIntended(household, handle, founder), handle, isNew: true };
+    } catch (err) {
+      if (!(err instanceof HandleTakenError) || attempt === HANDLE_TRIES) throw err;
+    }
+  }
+}
+
+/**
+ * Write down the handle, then make the group. In that order: a run that stops right
+ * after the host made it can then find it. When the host certainly made nothing, the
+ * handle is given up again, or a later run would take whoever has it for this
+ * household's group.
+ */
+async function startIntended(household: Household, handle: string, founder: Person): Promise<string> {
+  await setHandle(household.id, handle);
+  try {
+    return await startGroup(handle, founder.did, groupName(household.name));
+  } catch (err) {
+    const refused = err instanceof HandleTakenError || err instanceof AtprotoScopeError || (err instanceof GroupHostError && err.status >= 400 && err.status < 500);
+    if (refused) await setHandle(household.id, null);
+    throw err;
+  }
+}
+
+async function setHandle(householdId: string, handle: string | null): Promise<void> {
+  try {
+    await getDb().updateTable("household").set({ group_handle: handle }).where("id", "=", householdId).execute();
+  } catch (err) {
+    // Another household wrote it down since it was found free.
+    if ((err as { constraint?: string }).constraint === "household_group_handle_key") throw new HandleTakenError(undefined, { cause: err });
+    throw err;
+  }
 }
 
 /** Names could once be longer than a group's, which holds 64 graphemes. The household keeps its own. */
@@ -253,35 +343,33 @@ async function oweDrafts(trx: Kysely<DB>, householdId: string): Promise<void> {
 }
 
 /** Join everyone who is not in the group yet. One person's trouble does not hold up the rest. */
-async function admitMembers(group: GroupRef, waiting: string[], print: Print): Promise<{ ok: boolean; count: number }> {
+async function admitMembers(group: GroupRef, print: Print): Promise<{ count: number; waiting: Person[]; failed: Person[] }> {
   const { records } = await callAsHousehold<{ records: { rkey: string }[] }>(group, "com.atproto.space.listRecords", {
     params: { space: membersSpaceRef(group.groupDid), repo: group.groupDid, collection: MEMBERSHIP_NSID, limit: "1000" },
   });
   const inGroup = new Set(records.map((record) => record.rkey));
 
-  let ok = true;
   let count = 0;
+  const waiting: Person[] = [];
+  const failed: Person[] = [];
   for (const person of await livePeople(group.householdId)) {
     if (inGroup.has(person.did)) continue;
     try {
-      await callHostAsPerson(person.did, "org.atgrp.requestJoin", { group: group.groupDid });
-      // Read again: they may have left, or changed role, since the list was made.
-      const membership = await loadLiveMembership(person.did, group.householdId);
+      const membership = await admitMember(group, person.did);
       if (!membership) continue;
-      await putGroupMembership(group, person.did, asRole(membership.role), membership.joined_at);
       count++;
       print(`${person.label} joined the group as ${membership.role}`);
     } catch (err) {
       if (err instanceof AtprotoScopeError) {
-        waiting.push(person.did);
+        waiting.push(person);
         print(`WAITING: ${person.label} has to sign in to Buttery again before they can join the group; until then they are a member in Buttery only`);
       } else {
-        ok = false;
+        failed.push(person);
         print(`FAILED: ${person.label} could not join the group: ${reason(err)}`);
       }
     }
   }
-  return { ok, count };
+  return { count, waiting, failed };
 }
 
 /** Write what is owed, a round at a time, until it is all there or a round gets nowhere. */
@@ -331,18 +419,24 @@ async function previewOne(household: Household, print: Print): Promise<Household
   const people = await livePeople(household.id);
   const owners = people.filter((person) => person.role === "owner");
   const usable: Person[] = [];
-  for (const owner of owners) if (await looksAble(owner.did, OWNER_CALLS)) usable.push(owner);
+  for (const owner of owners) if (await hasGranted(owner.did, OWNER_CALLS)) usable.push(owner);
   if (usable.length === 0) {
     print(`would skip: ${owners.length === 0 ? "it has no owner" : noOwnerSession(owners)}`);
     return report("skipped");
   }
 
   print(`would start a group and its household space through ${usable[0].label}`);
+  // Only the host knows what is free, and whether an earlier run already made the group.
+  print(
+    household.group_handle
+      ? `would use the group an earlier run asked for as @${household.group_handle}, if the host has it`
+      : `would call it "${suggestHandleLabel(household.name)}" on the group host, or something like it if that is taken`,
+  );
   if (groupName(household.name) !== household.name) print(`would name the group "${groupName(household.name)}"; the household keeps its longer name`);
   const waiting: string[] = [];
   for (const person of people) {
     if (person.did === usable[0].did) continue;
-    if (await looksAble(person.did, MEMBER_CALLS)) {
+    if (await hasGranted(person.did, MEMBER_CALLS)) {
       print(`would join ${person.label} as ${person.role}`);
     } else {
       waiting.push(person.did);
@@ -351,18 +445,6 @@ async function previewOne(household: Household, print: Print): Promise<Household
   }
   print(`would write ${describe(left)}`);
   return report("finished", waiting);
-}
-
-/**
- * Whether the stored session was granted these calls. Only a real run can tell if
- * it still works: asking could refresh it, which is a write.
- */
-async function looksAble(did: string, methods: readonly PersonHostMethod[]): Promise<boolean> {
-  const row = await getDb().selectFrom("atproto_oauth_session").select("value").where("key", "=", did).executeTakeFirst();
-  if (!row) return false;
-  const { tokenSet } = JSON.parse(row.value) as { tokenSet?: { scope?: string } };
-  const granted = new Set(tokenSet?.scope?.split(" "));
-  return methods.every((method) => granted.has(`rpc:${method}?aud=*`));
 }
 
 // --- shared reads ---------------------------------------------------------

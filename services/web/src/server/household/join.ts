@@ -3,11 +3,12 @@ import { sql } from "kysely";
 import type { DB } from "#/db/types";
 import { getDb } from "#/lib/db";
 import { callHostAsPerson } from "#/lib/atproto/group-host";
-import { loadLiveMembership } from "../authz";
+import type { PersonHostMethod } from "#/lib/atproto/scopes";
+import { type Membership, loadLiveMembership } from "../authz";
 import { importMemberRecipes } from "./autoimport";
 import { flushHousehold } from "./box-sync";
 import { InvalidInvite, InviteHouseholdGone, InviteNotForYou, type Role } from "./errors";
-import { deleteGroupMembership, loadHouseholdGroup, putGroupMembership, requireActive, withHouseholdGroup } from "./group";
+import { type GroupRef, deleteGroupMembership, loadHouseholdGroup, putGroupMembership, requireActive, withHouseholdGroup } from "./group";
 import { type Invite, assessInviteForAcceptance } from "./invite-assess";
 import { setActiveHousehold } from "./session";
 
@@ -98,15 +99,69 @@ async function commitJoin(trx: Kysely<DB>, { did, sessionId }: { did: string; se
 }
 
 /**
- * The host admitted someone Buttery then turned away, for example because the
- * invite's last use went to somebody else in between. Best effort.
+ * Make sure nobody is in the group without a live membership here. The host may
+ * have admitted someone Buttery then turned away, for example because the invite's
+ * last use went to somebody else in between; or {@link joinIfWaiting} may have
+ * joined them while they were being removed. Best effort.
  */
-async function undoAdmission(householdId: string, did: string): Promise<void> {
+export async function undoAdmission(householdId: string, did: string): Promise<void> {
   try {
     if (await loadLiveMembership(did, householdId)) return;
     const group = await loadHouseholdGroup(householdId);
-    if (group) await deleteGroupMembership(group, did);
+    if (group?.state === "active") await deleteGroupMembership(group, did);
   } catch (err) {
     console.error(`[household] ${did} is in the group of household ${householdId} without a membership here:`, err);
+  }
+}
+
+// --- joining the group of a converted household ---------------------------
+
+/** Whether someone's stored session was granted these calls. Only making one tells if it still works. */
+export async function hasGranted(did: string, methods: readonly PersonHostMethod[]): Promise<boolean> {
+  const row = await getDb().selectFrom("atproto_oauth_session").select("value").where("key", "=", did).executeTakeFirst();
+  if (!row) return false;
+  const { tokenSet } = JSON.parse(row.value) as { tokenSet?: { scope?: string } };
+  const granted = new Set(tokenSet?.scope?.split(" "));
+  return methods.every((method) => granted.has(`rpc:${method}?aud=*`));
+}
+
+/**
+ * Put someone who is a member here in the household's group too: they ask, and
+ * Buttery admits them in the role they have now. Null, admitting nobody, when they
+ * are no longer a member.
+ */
+export async function admitMember(group: GroupRef, did: string): Promise<Membership | null> {
+  const { status } = await callHostAsPerson<{ status: string }>(did, "org.atgrp.requestJoin", { group: group.groupDid });
+  const membership = await loadLiveMembership(did, group.householdId);
+  if (!membership) return null;
+  if (status !== "admitted") {
+    await putGroupMembership(group, did, membership.role === "owner" ? "owner" : "member", membership.joined_at);
+    await undoAdmission(group.householdId, did);
+  }
+  return membership;
+}
+
+const RETRY_MS = 60_000;
+/** `<did> <household>` of people known to be in the group, and when to try the others again. */
+const inGroup = new Set<string>();
+const retryAt = new Map<string, number>();
+
+/**
+ * Join a member who was left out when their household was converted, because their
+ * session could not ask then. Run whenever they open the household, so it asks the
+ * host once per person and process, and nobody whose session still cannot. Never
+ * throws: they can use the household in Buttery meanwhile.
+ */
+export async function joinIfWaiting(did: string, householdId: string): Promise<void> {
+  const key = `${did} ${householdId}`;
+  if (inGroup.has(key) || (retryAt.get(key) ?? 0) > Date.now()) return;
+  try {
+    const group = await loadHouseholdGroup(householdId);
+    if (group?.state !== "active" || !(await hasGranted(did, ["org.atgrp.requestJoin"]))) return;
+    retryAt.set(key, Date.now() + RETRY_MS);
+    if (await admitMember(group, did)) inGroup.add(key);
+    retryAt.delete(key);
+  } catch (err) {
+    console.error(`[household] ${did} could not join the group of household ${householdId}:`, err);
   }
 }

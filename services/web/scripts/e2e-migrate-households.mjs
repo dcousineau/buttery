@@ -1,4 +1,4 @@
-/* global process, console, Buffer, URL */
+/* global console, URL */
 // End-to-end check of `migrate:households`: a household as it stood before groups is
 // put into Postgres, the real command is run on it, and Postgres, the group host and
 // the app are asked what they hold. LOCAL STACK ONLY.
@@ -8,20 +8,8 @@
 // Every run of the command names its household, so no other one is touched.
 // Re-runnable: it deletes its rows at the end; its group stays on the local host.
 import { execFile } from "node:child_process";
-import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
-import { APP, CHEF, SOUS, act, askHost, check, db, householdNamed, one, recordsIn, run, same, shot, signIn, spaceOf, title, until } from "./e2e-household-lib.mjs";
-
-const SAVED_RECIPE = "recipes.buttery.savedRecipe";
-const COLLECTION = "recipes.buttery.collection";
-const stamp = Date.now().toString(36);
-const NAME = `E2E old kitchen ${stamp}`;
-const [HH, ORPHAN, COLL] = ["hh", "orphan", "coll"].map((name) => `01E2EMIG${name}${stamp}`);
-const [PIE, SOUP, CAKE] = ["pie", "soup", "cake"].map((name) => `e2e-mig-${name}-${stamp}`);
-const RECIPES = [PIE, SOUP, CAKE];
-const PHOTO = `uploads/e2e-mig-${stamp}.png`;
-const ELSEWHERE = "did:plc:ewvi7nxzyoun6zhxrhs64oiz";
-const SOURCE = { uri: `at://${ELSEWHERE}/exchange.recipe.recipe/${PIE}`, cid: "bafyreie5737gdxlw5i64vzichcalba3z2v5n6icifvx5xytvske7mr3hpm" };
-const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+import { APP, CHEF, HOST, SOUS, act, check, db, householdNamed, one, recordsIn, run, same, shot, signIn, title, until, xrpc } from "./e2e-household-lib.mjs";
+import { CAKE, COLL, COLLECTION, HH, NAME, ORPHAN, PIE, RECIPES, SAVED_RECIPE, SOUP, SOURCE, membersOnHost, open, seed, stamp, states, unseed } from "./e2e-old-household.mjs";
 
 /** Run the command as an operator would, and show what it says. */
 function migrate(...flags) {
@@ -35,7 +23,7 @@ function migrate(...flags) {
   });
 }
 
-const INDEX_COLUMNS = ["rkey", "record_cid", "publish_state", "space_revision", "space_image", "space_cid"];
+const INDEX_COLUMNS = ["group_handle", "rkey", "record_cid", "publish_state", "space_revision", "space_image", "space_cid"];
 /** One hash per table of the household's rows, with or without the space index. */
 async function hashes({ index }) {
   const tables = {
@@ -62,66 +50,6 @@ async function hashes({ index }) {
   return found;
 }
 const sessions = async () => (await db.query('select key, md5(value) as hash, "updatedAt" from atproto_oauth_session order by key')).rows;
-const states = async () =>
-  (
-    await db.query("select publish_state from household_recipe where household_id = $1 union all select publish_state from recipe_collection where household_id = $1", [HH])
-  ).rows.map((row) => row.publish_state);
-const membersOnHost = async (home) => {
-  const { group } = spaceOf(home);
-  const { body } = await askHost(CHEF, "org.atgrp.internal.listSpaceRecords", { group, space: `at:space/${group}/org.atgrp.members/self`, collection: "org.atgrp.membership" });
-  return Object.fromEntries(body.records.map((r) => [r.rkey ?? r.uri.split("/").at(-1), (r.value ?? r.record)?.roles]));
-};
-
-/** Rows as they stood before groups: no record keys, no group, everything a draft. */
-async function seed() {
-  await db.query("insert into household (id, name, created_by_did) values ($1, $2, $3), ($4, $5, $6)", [HH, NAME, CHEF.did, ORPHAN, `${NAME} (away)`, ELSEWHERE]);
-  await db.query("insert into household_member (household_id, did, role) values ($1, $2, 'owner'), ($1, $3, 'member'), ($4, $5, 'owner')", [
-    HH,
-    CHEF.did,
-    SOUS.did,
-    ORPHAN,
-    ELSEWHERE,
-  ]);
-  await db.query("insert into recipe (id, origin, visibility, name, did, rkey, uri, cid) values ($1, 'sync', 'public', $1, $2, $1, $3, $4)", [
-    PIE,
-    ELSEWHERE,
-    SOURCE.uri,
-    SOURCE.cid,
-  ]);
-  for (const id of [SOUP, CAKE]) {
-    await db.query("insert into recipe (id, origin, visibility, name) values ($1, 'local', 'draft', $1)", [id]);
-    await db.query("insert into recipe_ingredient (recipe_id, ordinal, text) values ($1, 0, 'water')", [id]);
-    await db.query("insert into recipe_instruction (recipe_id, ordinal, text) values ($1, 0, 'Heat.')", [id]);
-  }
-  const bucket = new S3Client({
-    endpoint: process.env.BLOB_S3_ENDPOINT,
-    region: process.env.BLOB_S3_REGION,
-    forcePathStyle: true,
-    credentials: { accessKeyId: process.env.BLOB_S3_ACCESS_KEY_ID, secretAccessKey: process.env.BLOB_S3_SECRET_ACCESS_KEY },
-  });
-  await bucket.send(new PutObjectCommand({ Bucket: process.env.BLOB_S3_BUCKET, Key: PHOTO, Body: PNG, ContentType: "image/png" }));
-  await db.query("insert into recipe_pending_image (recipe_id, object_key, mime, alt) values ($1, $2, 'image/png', 'A cake')", [CAKE, PHOTO]);
-  for (const id of RECIPES)
-    await db.query("insert into household_recipe (household_id, recipe_id, added_by_did, favorite) values ($1, $2, $3, $4)", [HH, id, SOUS.did, id === SOUP]);
-  await db.query("insert into household_recipe_note (household_id, recipe_id, author_did, body) values ($1, $2, $3, 'More salt')", [HH, SOUP, SOUS.did]);
-  await db.query("insert into recipe_collection (id, household_id, name, position, created_by_did) values ($1, $2, $3, 0, $4)", [COLL, HH, `Weeknights ${stamp}`, CHEF.did]);
-  for (const [position, id] of [CAKE, PIE].entries()) {
-    await db.query("insert into recipe_collection_entry (collection_id, household_id, recipe_id, position, added_by_did) values ($1, $2, $3, $4, $5)", [
-      COLL,
-      HH,
-      id,
-      position,
-      CHEF.did,
-    ]);
-  }
-}
-
-/** Open the seeded household, whichever one signing in chose. */
-async function open(page, person) {
-  await db.query('update session set active_household_id = $1 where "userId" = (select id from "user" where did = $2)', [HH, person.did]);
-  await page.goto(`${APP}/household/recipes`, { waitUntil: "networkidle" });
-}
-
 await run(async () => {
   console.log("\n== a household from before groups ==");
   const chef = await signIn(CHEF);
@@ -153,6 +81,8 @@ await run(async () => {
   check("exits 0, and says sous is waiting", first.code === 0 && first.out.includes("WAITING: sous.test"), first);
   const home = await householdNamed(NAME);
   check("it has a group, through chef", home.state === "active" && home.authorized_by_did === CHEF.did, home);
+  const named = await xrpc(HOST, "com.atproto.identity.resolveHandle", { params: { handle: `e2e-old-kitchen-${stamp}.household.test` } });
+  check("its handle was made from the household's name", named.body.did === home.group_did, named);
   check("only chef is in the group", same(await membersOnHost(home), { [CHEF.did]: ["admin", "member"] }), await membersOnHost(home));
   check("every row says it is written", (await states()).every((state) => state === "synced") && (await states()).length === 4, await states());
   check("no row's content changed", same(await hashes({ index: false }), content));
@@ -212,6 +142,5 @@ await run(async () => {
   await chef.getByRole("button", { name: "Delete household" }).click();
   await chef.getByRole("dialog").getByRole("button", { name: "Delete household" }).click();
   await until("the household to go", async () => (await householdNamed(NAME)).deleted_at);
-  await db.query("delete from household where id = any($1)", [[HH, ORPHAN]]);
-  await db.query("delete from recipe where id = any($1)", [RECIPES]);
+  await unseed();
 });

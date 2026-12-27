@@ -20,6 +20,8 @@ export function useHouseholdRefusals(onError: (message: string) => void, returnT
     if (result.status === "ok") return true;
     if (result.status === "reauth_required") {
       setReauthOpen(true);
+    } else if (result.status === "handle_taken") {
+      onError("Someone else just took that handle. Pick another one.");
     } else {
       onError(HOUSEHOLD_NEEDS_RECONNECTING);
       // The account section may still be showing it as connected.

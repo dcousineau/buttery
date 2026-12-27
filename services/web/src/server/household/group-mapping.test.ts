@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { groupHandle, groupRolesFor, HOUSEHOLD_SPACE_POLICY, membershipRecord } from "./group-mapping";
+import { HOUSEHOLD_SPACE_POLICY, groupRolesFor, idHandle, membershipRecord } from "./group-mapping";
 import { ulid } from "./ids";
 
 describe("household to group mapping", () => {
@@ -8,9 +8,9 @@ describe("household to group mapping", () => {
     expect(groupRolesFor("member")).toEqual(["member"]);
   });
 
-  it("makes the handle from the household id: one lowercase label under the host's domain", () => {
-    expect(groupHandle("01KABCDEFGHJKMNPQRSTVWXYZ0", ".household.test")).toBe("01kabcdefghjkmnpqrstvwxyz0.household.test");
-    expect(groupHandle(ulid(), ".household.test")).toMatch(/^[0-9a-z]{26}\.household\.test$/);
+  it("spells the old handle from the household id as one lowercase label under the host's domain", () => {
+    expect(idHandle("01KABCDEFGHJKMNPQRSTVWXYZ0", ".household.test")).toBe("01kabcdefghjkmnpqrstvwxyz0.household.test");
+    expect(idHandle(ulid(), ".household.test")).toMatch(/^[0-9a-z]{26}\.household\.test$/);
   });
 
   it("dates a membership from when the person joined", () => {

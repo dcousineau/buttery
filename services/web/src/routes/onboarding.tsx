@@ -8,7 +8,9 @@ import { createHousehold } from "#/lib/api";
 import { errorMessage } from "#/lib/api";
 import { useHydratedSession } from "#/lib/auth-client";
 import { formatPublished } from "#/lib/format";
+import { HandleField } from "#/components/households/HandleField";
 import { HouseholdAccountDisclosure } from "#/components/households/HouseholdAccountDisclosure";
+import { useHandlePick } from "#/components/households/use-handle-pick";
 import { useHouseholdRefusals } from "#/components/households/use-household-refusals";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
@@ -16,6 +18,7 @@ import { Card, CardContent } from "#/components/ui/card";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "#/components/ui/field";
 import { Input } from "#/components/ui/input";
 import { Spinner } from "#/components/ui/spinner";
+import { householdFormPath, readHouseholdFormSearch } from "#/lib/household-form-search";
 import { HOUSEHOLD_NAME_MAX } from "#/lib/household-name";
 import { seo } from "#/lib/seo";
 import type { PendingInvite } from "#/lib/api";
@@ -34,14 +37,12 @@ import { refreshSession } from "#/lib/auth-client";
  *
  * Two ways in, presented as two chips rather than a stack: **join** (the pending
  * invites, the handle to hand out, and the paste-a-link field) and **create**
- * (one name). Neither is demoted — reaching either panel is already a deliberate
+ * (a name and a handle). Neither is demoted — reaching either panel is already a deliberate
  * choice, so the create form gets the default button variant, not the outline it
  * used to wear when it sat below a separator.
  */
 export const Route = createFileRoute("/onboarding")({
-  // `create` carries a half-made household’s name through re-authorization. Sent
-  // as a JSON string, or the router would read a household called "123" as a number.
-  validateSearch: (search: Record<string, unknown>): { create?: string } => (typeof search.create === "string" ? { create: search.create } : {}),
+  validateSearch: readHouseholdFormSearch,
   loader: async () => {
     const verdict = await resolveOnboarding();
     if (verdict.kind === "active") throw redirect({ to: "/household" });
@@ -65,7 +66,7 @@ const HAIRLINE = "h-px bg-border/60";
 
 function OnboardingPage() {
   const { pendingInvites } = Route.useLoaderData();
-  const { create } = Route.useSearch();
+  const { create, handle } = Route.useSearch();
   // Invites waiting means the answer is almost certainly "join", so the tab
   // opens there. With nothing waiting we deliberately choose NOTHING: the
   // no-tab panel is what explains the two ways in, and pre-selecting create
@@ -147,7 +148,7 @@ function OnboardingPage() {
 
           {tab === "create" ? (
             <div id={CREATE_PANEL_ID} role="region" aria-labelledby={CREATE_CHIP_ID}>
-              <CreateHouseholdCard initialName={create ?? ""} />
+              <CreateHouseholdCard initialName={create ?? ""} initialHandle={handle} />
             </div>
           ) : null}
         </Stack>
@@ -180,8 +181,8 @@ function NoChoiceYetCard({ onChooseCreate }: { onChooseCreate: () => void }) {
         <div className="flex items-start gap-3">
           <House aria-hidden="true" className="mt-0.5 size-5 flex-none" />
           <div>
-            <p className="m-0 text-[0.9375rem] font-semibold text-foreground">Starting fresh</p>
-            <p className="mt-1 mb-0 text-sm text-pretty text-muted-foreground">Give your household a name now and invite everyone else once you&rsquo;re inside.</p>
+            <p className="m-0 text-[0.9375rem] font-semibold text-foreground">Nobody&rsquo;s invited you yet</p>
+            <p className="mt-1 mb-0 text-sm text-pretty text-muted-foreground">Give your household a name now and invite everyone else once it&rsquo;s created.</p>
             <div className="mt-3">
               <Button size="sm" variant="secondary" onClick={onChooseCreate}>
                 <Plus data-icon="inline-start" aria-hidden="true" />
@@ -458,13 +459,14 @@ function PasteInviteRow() {
  * On this screen the caller has zero memberships, so no second-household confirm
  * is needed here (that lives on the management surface).
  */
-function CreateHouseholdCard({ initialName }: { initialName: string }) {
+function CreateHouseholdCard({ initialName, initialHandle }: { initialName: string; initialHandle?: string }) {
   const navigate = useNavigate();
   const { posthog } = useAnalytics();
   const [name, setName] = useState(initialName);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { accepted, reauthDialog } = useHouseholdRefusals(setError, `/onboarding?create=${encodeURIComponent(JSON.stringify(name.trim()))}`);
+  const pick = useHandlePick({ name, initial: initialHandle });
+  const { accepted, reauthDialog } = useHouseholdRefusals(setError, householdFormPath("/onboarding", { create: name.trim(), handle: pick.label }));
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -475,7 +477,10 @@ function CreateHouseholdCard({ initialName }: { initialName: string }) {
     setError(null);
     setPending(true);
     try {
-      if (!accepted(await createHousehold(name.trim()))) {
+      const handle = await pick.confirm();
+      const result = handle && (await createHousehold({ name: name.trim(), handle }));
+      if (!result || !accepted(result)) {
+        if (result && result.status === "handle_taken") pick.refused(handle);
         setPending(false);
         return;
       }
@@ -505,7 +510,7 @@ function CreateHouseholdCard({ initialName }: { initialName: string }) {
 
         <form onSubmit={onSubmit}>
           <FieldGroup>
-            <Field data-invalid={error ? true : undefined}>
+            <Field data-invalid={error && !name.trim() ? true : undefined}>
               <FieldLabel htmlFor="household-name">Household name</FieldLabel>
               <Input
                 id="household-name"
@@ -515,11 +520,12 @@ function CreateHouseholdCard({ initialName }: { initialName: string }) {
                 onChange={(e) => setName(e.target.value)}
                 placeholder="The Cousineau kitchen"
                 maxLength={HOUSEHOLD_NAME_MAX}
-                aria-invalid={error ? true : undefined}
+                aria-invalid={error && !name.trim() ? true : undefined}
                 aria-describedby={error ? "household-name-error" : undefined}
               />
               <FieldDescription>You can rename your household anytime.</FieldDescription>
             </Field>
+            <HandleField pick={pick} size="lg" />
           </FieldGroup>
 
           <div className="mt-4">

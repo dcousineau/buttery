@@ -82,7 +82,13 @@ import {
   resolveOnboarding as resolveOnboardingFn,
   switchActiveHousehold as switchActiveHouseholdFn,
 } from "#/server/household/onboarding";
-import { getHouseholdAccount as getHouseholdAccountFn, reconnectHouseholdAccount as reconnectHouseholdAccountFn } from "#/server/household/account";
+import {
+  checkHouseholdHandle as checkHouseholdHandleFn,
+  convertHousehold as convertHouseholdFn,
+  getHandleDomain as getHandleDomainFn,
+  getHouseholdAccount as getHouseholdAccountFn,
+  reconnectHouseholdAccount as reconnectHouseholdAccountFn,
+} from "#/server/household/account";
 import {
   createHousehold as createHouseholdFn,
   deleteHousehold as deleteHouseholdFn,
@@ -146,6 +152,7 @@ import type {
   GroceryItemPatch,
   GroceryPreview,
   GroceryPreviewInput,
+  HandleCheck,
   HouseholdAccountView,
   RecipeForEdit,
   HouseholdMemberView,
@@ -421,8 +428,8 @@ export function listHouseholdMembers(householdId: string): Promise<HouseholdMemb
   return listHouseholdMembersFn({ data: { householdId } });
 }
 
-export function createHousehold(name: string) {
-  return createHouseholdFn({ data: { name } });
+export function createHousehold(input: { name: string; handle: string }) {
+  return createHouseholdFn({ data: input });
 }
 
 export function renameHousehold(input: { householdId: string; name: string }) {
@@ -439,6 +446,18 @@ export function getHouseholdAccount(householdId: string): Promise<HouseholdAccou
 
 export function reconnectHouseholdAccount(householdId: string) {
   return reconnectHouseholdAccountFn({ data: { householdId } });
+}
+
+export function getHandleDomain(): Promise<string> {
+  return getHandleDomainFn();
+}
+
+export function checkHouseholdHandle(input: { handle: string; orSimilar: boolean; householdId?: string }): Promise<HandleCheck> {
+  return checkHouseholdHandleFn({ data: input });
+}
+
+export function convertHousehold(input: { householdId: string; handle: string }) {
+  return convertHouseholdFn({ data: input });
 }
 
 export function leaveHousehold(householdId: string) {

@@ -132,6 +132,7 @@ export interface Household {
   created_at: Generated<Timestamp>;
   created_by_did: string;
   deleted_at: Timestamp | null;
+  group_handle: string | null;
   id: string;
   name: string;
   settings: Generated<Json>;

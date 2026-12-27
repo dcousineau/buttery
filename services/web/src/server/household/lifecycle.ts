@@ -1,12 +1,12 @@
 import { sql } from "kysely";
 import { getDb } from "#/lib/db";
-import { assertPersonMayCall, authorizeGroupSession, callHostAsPerson } from "#/lib/atproto/group-host";
+import { assertPersonMayCall, authorizeGroupSession, callHostAsPerson, describeGroupHost } from "#/lib/atproto/group-host";
 import { GroupHostError } from "#/lib/atproto/group-host-errors";
 import { AtprotoScopeError } from "#/lib/atproto/recipe-writes";
 import { assertMember } from "../authz";
 import { importMemberRecipes } from "./autoimport";
 import { flushHousehold } from "./box-sync";
-import { HouseholdAccountError } from "./errors";
+import { HandleTakenError, HouseholdAccountError } from "./errors";
 import {
   type GroupRef,
   callAsHousehold,
@@ -19,6 +19,7 @@ import {
   withHouseholdGroup,
 } from "./group";
 import { ABOUT_NSID, metaSpaceRef } from "./group-mapping";
+import { isHandleFree } from "./handle";
 import { ulid } from "./ids";
 import { setActiveHousehold } from "./session";
 
@@ -27,16 +28,24 @@ import { setActiveHousehold } from "./session";
  * Session-free bodies of the server functions in `households.ts`.
  */
 
+interface Founder {
+  did: string;
+  sessionId: string;
+  name: string;
+  handle: string;
+}
+
 /**
  * Create a household: its group, Buttery's sign-in as that group, the household
  * space, then the rows. All or nothing — a failure anywhere deletes the group.
+ * `handle` is the label they picked, as `parseHandleLabel` gives it.
  */
-export async function createHouseholdWithGroup(founder: { did: string; sessionId: string; name: string }): Promise<{ id: string; name: string; role: "owner" }> {
+export async function createHouseholdWithGroup(founder: Founder): Promise<{ id: string; name: string; role: "owner" }> {
   const id = ulid();
   try {
     await setUpHousehold(id, founder);
   } catch (err) {
-    if (err instanceof AtprotoScopeError) throw err;
+    if (err instanceof AtprotoScopeError || err instanceof HandleTakenError) throw err;
     const reason = err instanceof GroupHostError ? err.message : "Something went wrong while setting up its account.";
     throw new HouseholdAccountError(`Your household wasn’t created. ${reason}`, { cause: err });
   }
@@ -44,10 +53,12 @@ export async function createHouseholdWithGroup(founder: { did: string; sessionId
   return { id, name: founder.name, role: "owner" };
 }
 
-async function setUpHousehold(id: string, { did, sessionId, name }: { did: string; sessionId: string; name: string }): Promise<void> {
+async function setUpHousehold(id: string, { did, sessionId, name, handle: label }: Founder): Promise<void> {
   // Every permission this needs, clean-up included, before the group exists.
   await assertPersonMayCall(did, ["org.atgrp.internal.createGroup", "org.atgrp.internal.approveAuthorization", "org.atgrp.internal.deleteGroup"]);
-  const groupDid = await startGroup(id, did, name);
+  const handle = `${label}${(await describeGroupHost()).handleDomain}`;
+  if (!(await isHandleFree(handle))) throw new HandleTakenError();
+  const groupDid = await startGroup(handle, did, name);
 
   try {
     await authorizeGroupSession(groupDid, did);
@@ -55,7 +66,7 @@ async function setUpHousehold(id: string, { did, sessionId, name }: { did: strin
     await getDb()
       .transaction()
       .execute(async (trx) => {
-        await trx.insertInto("household").values({ id, name, created_by_did: did }).execute();
+        await trx.insertInto("household").values({ id, name, created_by_did: did, group_handle: handle }).execute();
         await trx.insertInto("household_member").values({ household_id: id, did, role: "owner", invited_by_did: null }).execute();
         await recordHouseholdGroup(trx, id, groupDid, did);
         // Put the creator straight into their new household's context.

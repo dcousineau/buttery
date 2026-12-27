@@ -10,7 +10,28 @@
 // deleting a household does not delete its group.
 import { requestLocalLock } from "@atproto/oauth-client";
 import { NodeOAuthClient } from "@atproto/oauth-client-node";
-import { APP, CHEF, PDS, SOUS, act, askHost, browser, check, db, householdNamed, one, passPds, run, same, section, shot, signIn, spaceOf } from "./e2e-household-lib.mjs";
+import {
+  APP,
+  CHEF,
+  HOST,
+  PDS,
+  SOUS,
+  act,
+  askHost,
+  browser,
+  check,
+  db,
+  householdNamed,
+  one,
+  passPds,
+  run,
+  same,
+  section,
+  shot,
+  signIn,
+  spaceOf,
+  xrpc,
+} from "./e2e-household-lib.mjs";
 
 const PLC = "http://localhost:2582";
 const CALLBACK = `${APP}/api/auth/atproto/callback`;
@@ -21,6 +42,28 @@ const stamp = Date.now().toString(36);
 const NAME = `E2E kitchen ${stamp}`;
 const RENAMED = `E2E lake house ${stamp}`;
 const SECOND = `E2E second ${stamp}`;
+/** Picked by hand, and not what the name would give. */
+const [HANDLE, SECOND_HANDLE] = [`e2e-chosen-${stamp}`, `e2e-other-${stamp}`];
+const DOMAIN = ".household.test";
+
+/** Whose handle this is, as the host says, or null. */
+const handleHolder = async (label) => (await xrpc(HOST, "com.atproto.identity.resolveHandle", { params: { handle: `${label}${DOMAIN}` } })).body.did ?? null;
+/** The form follows the name, then the person takes the handle over. */
+async function pickHandle(page, nameLabel, suffix) {
+  const handle = page.getByLabel("Groups handle");
+  await page.getByText("Available", { exact: true }).waitFor();
+  check("the form suggests a handle from the name", (await handle.inputValue()) === `e2e-kitchen-${stamp}`, await handle.inputValue());
+  check("…and shows it in full", await page.getByText(`@e2e-kitchen-${stamp}${DOMAIN}`, { exact: true }).isVisible());
+  await handle.fill("a_b");
+  await page.getByRole("status").filter({ hasText: "Not allowed" }).waitFor();
+  check("a handle the host would refuse is called out", (await handle.getAttribute("aria-invalid")) === "true");
+  await handle.fill(HANDLE);
+  await page.getByLabel(nameLabel).fill(`${NAME} x`);
+  await page.getByLabel(nameLabel).fill(NAME);
+  await page.getByText("Available", { exact: true }).waitFor();
+  check("a handle typed by hand is not overwritten from the name", (await handle.inputValue()) === HANDLE, await handle.inputValue());
+  await shot(page, suffix);
+}
 
 /** { chef: "admin,member", … } as the host lists them. */
 async function hostRoles(group) {
@@ -91,7 +134,7 @@ await run(async () => {
     await chef.getByRole("button", { name: "Create a household" }).first().click();
     await chef.getByLabel("Household name").fill(NAME);
     check("the create form says what a household account is", await chef.getByText("private but not encrypted").isVisible());
-    await shot(chef, "create-onboarding");
+    await pickHandle(chef, "Household name", "create-onboarding");
     await chef.locator("form").getByRole("button", { name: "Create a household" }).click();
     await chef.waitForURL(`${APP}/household`);
   } else {
@@ -103,13 +146,14 @@ await run(async () => {
     await chef.getByRole("button", { name: "create another" }).click();
     await chef.getByLabel("New household name").fill(NAME);
     check("the create form says what a household account is", await chef.getByText("private but not encrypted").isVisible());
-    await shot(chef, "create-dialog");
+    await pickHandle(chef, "New household name", "create-dialog");
     await act(chef.getByRole("button", { name: "Create another" }), chef.getByRole("heading", { level: 1, name: NAME }));
   }
   const home = await householdNamed(NAME);
   check("Postgres has an active household_group row authorised by chef", home?.state === "active" && home.authorized_by_did === CHEF.did, home);
   const group = await askHost(CHEF, "org.atgrp.internal.getGroup", { group: home.group_did });
   check("the group exists on the host, named after the household", group.status === 200 && JSON.stringify(group.body).includes(NAME), group);
+  check("the group has the handle chef picked", (await handleHolder(HANDLE)) === home.group_did, await handleHolder(HANDLE));
   const space = await askHost(CHEF, "org.atgrp.internal.listSpaceRecords", spaceOf(home));
   check("the household space exists and chef may read it", space.status === 200, space);
   const outsider = await askHost(SOUS, "org.atgrp.internal.listSpaceRecords", spaceOf(home));
@@ -119,7 +163,9 @@ await run(async () => {
   console.log("\n== sous joins by link, with a grant that predates the new scopes ==");
   await openHousehold(chef);
   check("the settings page shows the account connected", await section(chef, "Household account").getByText("Connected", { exact: true }).isVisible());
-  check("…and its handle", await section(chef, "Household account").getByText(`@${home.id.toLowerCase()}.household.test`).isVisible());
+  check("…and its handle", await section(chef, "Household account").getByText(`@${HANDLE}${DOMAIN}`).isVisible());
+  const groups = section(chef, "Household account").getByRole("link", { name: "Atmosphere Groups (opens in a new tab)" });
+  check("…with a link to Atmosphere Groups", (await groups.getAttribute("href")) === "https://www.atmospheregroups.org/" && (await groups.getAttribute("rel")) === "noreferrer");
   await shot(chef, "settings-active");
   await chef.getByRole("radio", { name: /Shareable link/ }).check({ force: true });
   await chef.getByRole("button", { name: "Create invite" }).click();
@@ -198,7 +244,14 @@ await run(async () => {
   await plantOldGrant(CHEF);
   await openHousehold(chef);
   await chef.getByRole("button", { name: "create another" }).click();
+  await chef.getByLabel("New household name").fill(RENAMED);
+  await chef.getByLabel("Groups handle").fill(HANDLE);
+  await chef.getByRole("status").filter({ hasText: "Taken" }).waitFor();
+  await chef.getByRole("button", { name: "Create another" }).click();
+  check("a taken handle is refused in the form, with focus on it", await chef.getByLabel("Groups handle").evaluate((input) => input === input.ownerDocument.activeElement));
+  await shot(chef, "create-taken");
   await chef.getByLabel("New household name").fill(SECOND);
+  await chef.getByLabel("Groups handle").fill(SECOND_HANDLE);
   await act(chef.getByRole("button", { name: "Create another" }), chef.getByRole("heading", { name: "Buttery needs new permissions" }));
   check("nothing was made", (await groupsOf()) === before && !(await householdNamed(SECOND)));
   await chef.getByRole("button", { name: "Reconnect account" }).click();
@@ -207,9 +260,21 @@ await run(async () => {
   await chef.waitForLoadState("networkidle");
   const kept = await chef.getByLabel("New household name").inputValue();
   check("reconnecting returns chef to the form, name kept", kept === SECOND, kept);
+  const keptHandle = await chef.getByLabel("Groups handle").inputValue();
+  check("…and handle kept", keptHandle === SECOND_HANDLE, keptHandle);
   await act(chef.getByRole("button", { name: "Create another" }), chef.getByRole("heading", { level: 1, name: SECOND }));
   const second = await householdNamed(SECOND);
   await checkRoles("the second household", second, "owner", null);
+  check("its group has that handle", (await handleHolder(SECOND_HANDLE)) === second.group_did);
+
+  console.log("\n== a name whose handle is taken ==");
+  await openHousehold(chef);
+  await chef.getByRole("button", { name: "create another" }).click();
+  await chef.getByLabel("New household name").fill(HANDLE);
+  await chef.getByRole("status").filter({ hasText: "was taken" }).waitFor();
+  const near = await chef.getByLabel("Groups handle").inputValue();
+  check("the form suggests a free one like it", near === `${HANDLE}-2`, near);
+  await shot(chef, "create-suggestion-taken");
 
   console.log("\n== delete ==");
   for (const [name, household] of [

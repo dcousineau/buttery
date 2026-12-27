@@ -27,6 +27,8 @@ const host = vi.hoisted(() => ({
   calls: [] as string[],
   /** Called before each host call; throws to make it fail. */
   before: (_call: string): void => {},
+  /** Handles somebody else has. */
+  taken: new Set<string>(),
 }));
 
 const RECIPE_NSID = "recipes.buttery.savedRecipe";
@@ -48,12 +50,13 @@ function asPerson(did: string, method: string, input: Record<string, string>): u
   if (host.unable.has(did)) throw new AtprotoScopeError(`rpc:${method}`);
   called(method);
   if (method === "org.atgrp.internal.createGroup") {
-    if (groups().has(input.handle)) throw new GroupHostError(400, "HandleTaken", "is taken");
+    if (groups().has(input.handle) || host.taken.has(input.handle)) throw new GroupHostError(400, "HandleTaken", "is taken");
     const made: Group = { did: newDid(), name: input.displayName, members: new Map([[did, ["admin", "member"]]]), asked: new Set(), approver: null, space: false };
     groups().set(input.handle, made);
     return { did: made.did };
   }
   if (method !== "org.atgrp.requestJoin") throw new Error(`unexpected ${method}`);
+  if (groupByDid(input.group).members.has(did)) return { status: "admitted" };
   groupByDid(input.group).asked.add(did);
   return { status: "pending" };
 }
@@ -84,6 +87,7 @@ vi.mock("#/lib/atproto/group-host", () => ({
   groupHostUrl: () => "http://fake.host",
   describeGroupHost: () => later(() => (called("describe"), { did: "did:web:fake.host", handleDomain: ".fake.test" })),
   findGroupByHandle: (handle: string) => later(() => (called("resolveHandle"), groups().get(handle)?.did ?? null)),
+  isAddressFree: (handle: string) => later(() => (called("checkAddress"), !groups().has(handle) && !host.taken.has(handle))),
   assertPersonMayCall: (did: string) =>
     later(() => {
       if (host.unable.has(did)) throw new AtprotoScopeError(null);
@@ -144,6 +148,7 @@ describe.skipIf(!db)("migrating a household made before groups", () => {
     host.groups.clear();
     host.records.clear();
     host.unable.clear();
+    host.taken.clear();
     host.calls.length = 0;
     host.before = () => {};
     printed = [];
@@ -195,13 +200,16 @@ describe.skipIf(!db)("migrating a household made before groups", () => {
     const [report] = await migrateHouseholds({ dryRun, householdId: hh, print: (line) => printed.push(line) });
     return report;
   };
-  const theGroup = () => groups().get(`${hh.toLowerCase()}.fake.test`);
+  /** The only one there is, whatever its handle. */
+  const theGroup = () => [...groups().values()][0] as Group | undefined;
+  const handles = () => [...groups().keys()];
+  const intended = async () => (await db!.selectFrom("household").select("group_handle").where("id", "=", hh).executeTakeFirstOrThrow()).group_handle;
   const groupRow = () => db!.selectFrom("household_group").selectAll().where("household_id", "=", hh).executeTakeFirst();
   const boxRows = () => db!.selectFrom("household_recipe").select(["recipe_id", "rkey", "publish_state"]).where("household_id", "=", hh).orderBy("recipe_id").execute();
   const rkeyOf = async (recipeId: string) => (await boxRows()).find((row) => row.recipe_id === recipeId)?.rkey;
   const puts = () => host.calls.filter((call) => call.startsWith("com.atproto.space.putRecord recipes.")).length;
 
-  const INDEX_COLUMNS = ["rkey", "record_cid", "publish_state", "space_revision", "space_image", "space_cid"];
+  const INDEX_COLUMNS = ["group_handle", "rkey", "record_cid", "publish_state", "space_revision", "space_image", "space_cid"];
   /** Every row of the household as text: all columns, or without the space index. */
   async function snapshot({ index }: { index: boolean }): Promise<Record<string, string[]>> {
     const ours: Record<string, ReturnType<typeof sql>> = {
@@ -264,13 +272,15 @@ describe.skipIf(!db)("migrating a household made before groups", () => {
   });
 
   it("uses the group of a run that stopped before recording it", async () => {
-    const before = await snapshot({ index: true });
+    const before = await snapshot({ index: false });
     for (const step of ["authorize", "com.atproto.space.createSpace"]) {
       host.before = (call) => {
         if (call === step) throw new GroupHostError(0, "Unreachable", "down");
       };
       expect((await migrate()).outcome).toBe("failed");
-      expect(await snapshot({ index: true })).toEqual(before);
+      expect(await snapshot({ index: false })).toEqual(before);
+      expect(await groupRow()).toBeUndefined();
+      expect(await intended()).toBe("old-kitchen.fake.test");
     }
     // And one that got as far as the space.
     theGroup()!.space = true;
@@ -280,6 +290,164 @@ describe.skipIf(!db)("migrating a household made before groups", () => {
     expect((await migrate()).outcome).toBe("finished");
     expect((await groupRow())?.group_did).toBe(did);
     expect(host.calls.filter((call) => call.endsWith("createGroup"))).toHaveLength(1);
+  });
+
+  it("still finds a group made under the old handle, from the household's id", async () => {
+    const handle = `${hh.toLowerCase()}.fake.test`;
+    asPerson(ANN, "org.atgrp.internal.createGroup", { handle, displayName: "Old kitchen" });
+    host.calls.length = 0;
+
+    expect((await migrate()).outcome).toBe("finished");
+    expect(host.calls).not.toContain("org.atgrp.internal.createGroup");
+    expect((await groupRow())?.group_did).toBe(theGroup()!.did);
+    expect(await intended()).toBe(handle);
+  });
+
+  it("makes the handle from the name, and steps aside when it is taken", async () => {
+    host.taken.add("old-kitchen.fake.test");
+    // Free when it is looked up, and gone when the group is asked for.
+    let raced = false;
+    host.before = (call) => {
+      if (call.endsWith("createGroup") && !raced) {
+        raced = true;
+        host.taken.add("old-kitchen-2.fake.test");
+      }
+    };
+    expect((await migrate()).outcome).toBe("finished");
+    expect(handles()).toEqual(["old-kitchen-3.fake.test"]);
+    expect(await intended()).toBe("old-kitchen-3.fake.test");
+  });
+
+  it("gives up a handle the host refused, so nobody else's group is taken for this one's", async () => {
+    host.before = (call) => {
+      if (call.endsWith("createGroup")) throw new GroupHostError(403, "NotAllowed", "by invite only");
+    };
+    expect((await migrate()).outcome).toBe("failed");
+    expect(await intended()).toBeNull();
+    // It may have been made if the host only failed to answer.
+    host.before = (call) => {
+      if (call.endsWith("createGroup")) throw new GroupHostError(0, "Unreachable", "down");
+    };
+    expect((await migrate()).outcome).toBe("failed");
+    expect(await intended()).toBe("old-kitchen.fake.test");
+  });
+
+  describe("by an owner, from settings", () => {
+    const convert = async (did = ANN, label = "smiths") => (await import("./migrate")).convertHouseholdAs(did, hh, label);
+    const written = () => vi.waitFor(async () => expect((await boxRows()).map((row) => row.publish_state)).toEqual(["synced", "synced", "synced"]));
+
+    it("does what the script does, under the handle they picked", async () => {
+      const before = await snapshot({ index: false });
+      expect(await convert()).toEqual({ handle: "smiths.fake.test", waiting: [], failed: [] });
+      expect(handles()).toEqual(["smiths.fake.test"]);
+      expect(Object.fromEntries(theGroup()!.members)).toEqual({ [ANN]: ["admin", "member"], [BEN]: ["member"] });
+      expect(await groupRow()).toMatchObject({ group_did: theGroup()!.did, state: "active", authorized_by_did: ANN });
+      await written();
+      await vi.waitFor(() => expect(host.records.size).toBe(4));
+      expect(await snapshot({ index: false })).toEqual(before);
+      await vi.waitFor(async () => expect(await migrate()).toEqual({ id: hh, outcome: "unchanged", waiting: [] }));
+    });
+
+    it("is refused for a member, and for someone outside", async () => {
+      await expect(convert(BEN)).rejects.toMatchObject({ code: "insufficient_role" });
+      await expect(convert("did:test:nobody")).rejects.toMatchObject({ code: "not_a_member" });
+      expect(host.calls).toEqual([]);
+    });
+
+    it("runs on the owner who asked, not the first one", async () => {
+      await db!.updateTable("household_member").set({ role: "owner" }).where("household_id", "=", hh).where("did", "=", BEN).execute();
+      await convert(BEN);
+      expect((await groupRow())?.authorized_by_did).toBe(BEN);
+      await written();
+    });
+
+    it("asks the owner to sign in again before anything is made", async () => {
+      host.unable.add(ANN);
+      const { resolveRefusals } = await import("./group");
+      expect(await resolveRefusals(() => convert())).toMatchObject({ status: "reauth_required" });
+      expect(host.calls).toEqual([]);
+      expect(await intended()).toBeNull();
+    });
+
+    it("says so when the handle is taken, and can be tried again with another", async () => {
+      host.taken.add("smiths.fake.test");
+      const { resolveRefusals } = await import("./group");
+      expect(await resolveRefusals(() => convert())).toEqual({ status: "handle_taken" });
+      expect(await intended()).toBeNull();
+      expect((await convert(ANN, "jones")).handle).toBe("jones.fake.test");
+      await written();
+    });
+
+    it("finishes the group an earlier try made, whatever is picked now, and so does the script", async () => {
+      host.before = (call) => {
+        if (call === "authorize") throw new GroupHostError(0, "Unreachable", "down");
+      };
+      await expect(convert()).rejects.toThrow("down");
+      host.before = () => {};
+      const { readHouseholdAccount } = await import("./group");
+      expect(await readHouseholdAccount(hh)).toEqual({ state: "none", unfinishedHandle: "smiths.fake.test" });
+      expect((await convert(ANN, "jones")).handle).toBe("smiths.fake.test");
+      expect(handles()).toEqual(["smiths.fake.test"]);
+      await written();
+    });
+
+    it("leaves the handle picked in settings to the script", async () => {
+      host.before = (call) => {
+        if (call === "authorize") throw new GroupHostError(0, "Unreachable", "down");
+      };
+      await expect(convert()).rejects.toThrow("down");
+      host.before = () => {};
+      expect((await migrate()).outcome).toBe("finished");
+      expect(handles()).toEqual(["smiths.fake.test"]);
+    });
+
+    it("lets one of two at once through", async () => {
+      const results = await Promise.allSettled([convert(), convert(ANN, "jones")]);
+      expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+      expect(groups().size).toBe(1);
+      await written();
+    });
+
+    it("reports a waiting member by name, who joins on opening the household once they can", async () => {
+      const { joinIfWaiting } = await import("./join");
+      const scope = (value: string) =>
+        db!
+          .updateTable("atproto_oauth_session")
+          .set({ value: JSON.stringify({ tokenSet: { scope: value } }) })
+          .where("key", "=", BEN)
+          .execute();
+      await scope("atproto");
+      host.unable.add(BEN);
+      expect(await convert()).toMatchObject({ waiting: [BEN], failed: [] });
+      await written();
+
+      host.calls.length = 0;
+      await joinIfWaiting(BEN, hh);
+      expect(host.calls).toEqual([]);
+
+      await scope(PERSONAL_SCOPE);
+      host.unable.clear();
+      await joinIfWaiting(BEN, hh);
+      expect(theGroup()!.members.get(BEN)).toEqual(["member"]);
+
+      host.calls.length = 0;
+      await joinIfWaiting(BEN, hh);
+      expect(host.calls).toEqual([]);
+    });
+
+    it("does not let in someone who has left, or anyone while the account is disconnected", async () => {
+      const { joinIfWaiting } = await import("./join");
+      host.unable.add(BEN);
+      await convert();
+      await written();
+      host.unable.clear();
+      await db!.updateTable("household_group").set({ state: "needs_reauth" }).where("household_id", "=", hh).execute();
+      await joinIfWaiting(BEN, hh);
+      await db!.updateTable("household_group").set({ state: "active" }).where("household_id", "=", hh).execute();
+      await db!.updateTable("household_member").set({ deleted_at: new Date() }).where("household_id", "=", hh).where("did", "=", BEN).execute();
+      await joinIfWaiting(BEN, hh);
+      expect([...theGroup()!.members.keys()]).toEqual([ANN]);
+    });
   });
 
   it("carries on with the records a stopped run left, and does not send the others again", async () => {

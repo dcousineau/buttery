@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { redirect } from "@tanstack/react-router";
 import type { Role } from "./errors";
 import type { HouseholdActionResult, HouseholdSummary } from "#/lib/api/types";
+import { parseHandleLabel } from "#/lib/household-handle";
 import { HOUSEHOLD_NAME_MAX } from "#/lib/household-name";
 
 /**
@@ -41,13 +42,13 @@ function validateName(name: unknown): string {
 
 /**
  * Create a household and make the caller its first `owner`, then set it as the
- * caller's active household. The household is a group on the group host, so this
- * can be refused; nothing is left behind when it is (`lifecycle.ts`). Any authed
- * user may call this; whether to warn "you're already in a household" is a UI
- * concern — the server just creates.
+ * caller's active household. The household is a group on the group host, under the
+ * handle the caller picked, so this can be refused; nothing is left behind when it
+ * is (`lifecycle.ts`). Any authed user may call this; whether to warn "you're
+ * already in a household" is a UI concern — the server just creates.
  */
 export const createHousehold = createServerFn({ method: "POST" })
-  .validator((data: { name: string }) => ({ name: validateName(data?.name) }))
+  .validator((data: { name: string; handle: string }) => ({ name: validateName(data?.name), handle: parseHandleLabel(data?.handle) }))
   .handler(async ({ data }): Promise<HouseholdActionResult<{ id: string; name: string; role: "owner" }>> => {
     const { getServerSession } = await import("./session");
     const { resolveRefusals } = await import("./group");
@@ -56,7 +57,7 @@ export const createHousehold = createServerFn({ method: "POST" })
     const session = await getServerSession();
     const did = session?.user.did;
     if (!did) throw redirect({ to: "/login" });
-    return resolveRefusals(() => createHouseholdWithGroup({ did, sessionId: session.session.id, name: data.name }));
+    return resolveRefusals(() => createHouseholdWithGroup({ did, sessionId: session.session.id, ...data }));
   });
 
 /** Rename a household and its group (owners only), bumping `updated_at`. */

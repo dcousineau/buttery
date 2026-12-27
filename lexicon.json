@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "concepts": [
+    {
+      "name": "Groups handle",
+      "definition": "The atproto handle of a household's group on the group host. A household has none until it is created with a group or converted; one intended for a conversion that has not finished is already stored"
+    }
+  ]
+}

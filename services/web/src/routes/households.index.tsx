@@ -9,8 +9,10 @@ import { listMyHouseholds, renameHousehold, deleteHousehold, createHousehold } f
 import { listInvites, createInvite, revokeInvite } from "#/lib/api";
 import { removeMember, setMemberRole, leaveHousehold, setHouseholdMemberAutoimport, backfillAutoimportRecipes } from "#/lib/api";
 import { errorMessage, getHouseholdAccount } from "#/lib/api";
+import { HandleField } from "#/components/households/HandleField";
 import { HouseholdAccountDisclosure } from "#/components/households/HouseholdAccountDisclosure";
 import { HouseholdAccountSection } from "#/components/households/HouseholdAccountSection";
+import { useHandlePick } from "#/components/households/use-handle-pick";
 import { useHouseholdRefusals } from "#/components/households/use-household-refusals";
 import { ConfirmDialog } from "#/components/ConfirmDialog";
 import { Badge } from "#/components/ui/badge";
@@ -24,6 +26,7 @@ import { Select } from "#/components/ui/select";
 import { Separator } from "#/components/ui/separator";
 import { Spinner } from "#/components/ui/spinner";
 import { Switch } from "#/components/ui/switch";
+import { householdFormPath, readHouseholdFormSearch } from "#/lib/household-form-search";
 import { HOUSEHOLD_NAME_MAX } from "#/lib/household-name";
 import { seo } from "#/lib/seo";
 import type { HouseholdActionResult, Role } from "#/lib/api";
@@ -50,9 +53,7 @@ function useAutoFocus<T extends HTMLElement>(active: boolean = true) {
  * household; owner-only data + controls are gated on the caller's server-derived
  * role — the client never decides authorization. */
 export const Route = createFileRoute("/households/")({
-  // `create` carries a half-made household’s name through re-authorization. Sent
-  // as a JSON string, or the router would read a household called "123" as a number.
-  validateSearch: (search: Record<string, unknown>): { create?: string } => (typeof search.create === "string" ? { create: search.create } : {}),
+  validateSearch: readHouseholdFormSearch,
   loader: async () => {
     const active = await requireActiveHousehold();
     const [members, mine, account] = await Promise.all([listHouseholdMembers(active.householdId), listMyHouseholds(), getHouseholdAccount(active.householdId)]);
@@ -67,7 +68,7 @@ export const Route = createFileRoute("/households/")({
 
 function HouseholdPage() {
   const data = Route.useLoaderData();
-  const { create } = Route.useSearch();
+  const { create, handle } = Route.useSearch();
   const isOwner = data.myRole === "owner";
   return (
     <Page>
@@ -76,7 +77,14 @@ function HouseholdPage() {
           {/* Keyed: creating another household swaps this page's household in place. */}
           <HouseholdHeader key={data.householdId} householdId={data.householdId} name={data.name} isOwner={isOwner} />
 
-          <HouseholdAccountSection householdId={data.householdId} account={data.account} isOwner={isOwner} />
+          <HouseholdAccountSection
+            key={`account-${data.householdId}`}
+            householdId={data.householdId}
+            name={data.name}
+            account={data.account}
+            isOwner={isOwner}
+            initialHandle={create === undefined ? handle : undefined}
+          />
 
           <MembersSection householdId={data.householdId} members={data.members} isOwner={isOwner} />
 
@@ -84,7 +92,7 @@ function HouseholdPage() {
 
           <Separator />
 
-          <CreateAnotherSection currentName={data.name} initialName={create} />
+          <CreateAnotherSection currentName={data.name} initialName={create} initialHandle={handle} />
 
           <DangerZone householdId={data.householdId} isOwner={isOwner} memberCount={data.members.length} />
         </Stack>
@@ -631,14 +639,15 @@ function InviteRow({ invite }: { invite: InviteSummary }) {
  * form. The link opens a modal that carries the friction copy AND the name input,
  * so the whole flow (nudge → name → confirm) lives behind one deliberate click.
  */
-function CreateAnotherSection({ currentName, initialName }: { currentName: string; initialName?: string }) {
+function CreateAnotherSection({ currentName, initialName, initialHandle }: { currentName: string; initialName?: string; initialHandle?: string }) {
   const navigate = useNavigate();
   const router = useRouter();
   const [open, setOpen] = useState(initialName !== undefined);
   const [name, setName] = useState(initialName ?? "");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { accepted, reauthDialog } = useHouseholdRefusals(setError, `/households?create=${encodeURIComponent(JSON.stringify(name.trim()))}`);
+  const pick = useHandlePick({ name, initial: initialName === undefined ? undefined : initialHandle });
+  const { accepted, reauthDialog } = useHouseholdRefusals(setError, householdFormPath("/households", { create: name.trim(), handle: pick.label }));
   const focusRef = useAutoFocus<HTMLInputElement>(open);
 
   async function onSubmit(e: FormEvent) {
@@ -650,7 +659,10 @@ function CreateAnotherSection({ currentName, initialName }: { currentName: strin
     setError(null);
     setPending(true);
     try {
-      if (!accepted(await createHousehold(name.trim()))) {
+      const handle = await pick.confirm();
+      const result = handle && (await createHousehold({ name: name.trim(), handle }));
+      if (!result || !accepted(result)) {
+        if (result && result.status === "handle_taken") pick.refused(handle);
         setPending(false);
         return;
       }
@@ -675,6 +687,7 @@ function CreateAnotherSection({ currentName, initialName }: { currentName: strin
     setOpen(next);
     if (!next) {
       setName("");
+      pick.reset();
       setError(null);
       setPending(false);
     }
@@ -697,7 +710,7 @@ function CreateAnotherSection({ currentName, initialName }: { currentName: strin
         </DialogDescription>
         <form onSubmit={onSubmit} className="mt-1 flex flex-col gap-3">
           <FieldGroup>
-            <Field data-invalid={error ? true : undefined}>
+            <Field data-invalid={error && !name.trim() ? true : undefined}>
               <FieldLabel htmlFor="new-household-name">New household name</FieldLabel>
               <Input
                 ref={focusRef}
@@ -706,9 +719,10 @@ function CreateAnotherSection({ currentName, initialName }: { currentName: strin
                 onChange={(e) => setName(e.target.value)}
                 placeholder="The lake house"
                 maxLength={HOUSEHOLD_NAME_MAX}
-                aria-invalid={error ? true : undefined}
+                aria-invalid={error && !name.trim() ? true : undefined}
               />
             </Field>
+            <HandleField pick={pick} />
           </FieldGroup>
           <HouseholdAccountDisclosure id="new-household-account-disclosure" />
           {error ? (
