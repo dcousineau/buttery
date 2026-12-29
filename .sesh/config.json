@@ -1,0 +1,7 @@
+{
+  "setup": "mise trust -q && mise install && CI=true pnpm install && pnpm --filter @buttery/lexicons build",
+  "copy": ["services/web/.env", "services/pipeline/.env", ".mcp.json", ".claude/settings.local.json"],
+  "sessionSetup": "mise trust -q && printf 'COMPOSE_PROJECT_NAME=%s\\n' \"$(printf 'buttery-sesh-%s' \"$SESH_SESSION_ID\" | tr '[:upper:]' '[:lower:]')\" > .env",
+  "teardown": "docker compose -p \"$(printf 'buttery-sesh-%s' \"$SESH_SESSION_ID\" | tr '[:upper:]' '[:lower:]')\" down -v --remove-orphans",
+  "ports": 0
+}
