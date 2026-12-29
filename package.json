@@ -28,7 +28,7 @@
     "oxfmt": "^0.81.0",
     "oxlint": "^1.97.0",
     "oxlint-tsgolint": "^7.0.2009",
-    "railway": "^3.22.0",
+    "railway": "^3.26.0",
     "typescript": "^7.0.2"
   },
   "lint-staged": {

@@ -1,6 +1,54 @@
+/// <reference types="node" />
 import { bucket, defineRailway, github, postgres, preserve, project, redis, ref, service, type VariableValue } from "railway/iac";
 
+// One file, every environment. `railway config plan|apply --environment <name>`
+// evaluates it once per environment, and everything that differs between them
+// is a lookup in this table or a branch on `production` below — there is no
+// second file and no override layer.
+//
+// Adding an environment: `railway environment new <name>` (EMPTY, never
+// `--duplicate` — a duplicate copies production's variables and stages its
+// services, which this file then has to fight), add a row here, plan, apply.
+// Each environment gets its own Postgres, Redis, bucket and generated secrets;
+// nothing is shared but the code. See docs/STAGING.md.
+const ENVIRONMENTS = {
+  production: { host: "buttery.recipes", branch: "main" },
+  // Staging tracks `main` until there is something to stage; point `branch` at
+  // a long-lived branch (and push it first) to hold work back from production.
+  staging: { host: "staging.buttery.recipes", branch: "main" },
+} as const;
+
 export default defineRailway((ctx) => {
+  // An environment with no row has no origin, and an origin is not something to
+  // guess: it is the OAuth client_id, the CORS rule and every canonical URL.
+  const environmentName = ctx.environment ?? "";
+  if (!Object.hasOwn(ENVIRONMENTS, environmentName)) {
+    throw new Error(`.railway/railway.ts has no entry for environment "${environmentName}". Add it to ENVIRONMENTS, or pass --environment.`);
+  }
+  const environment = ENVIRONMENTS[environmentName as keyof typeof ENVIRONMENTS];
+
+  // The one switch for "this is the real site". Everything keyed on it is an
+  // allowlist: a new environment is non-production until this line says so, and
+  // so gets no analytics, no public datastore proxies and no shared secrets.
+  const production = environmentName === "production";
+
+  // Set ONLY for the first apply into a brand-new environment. Three things
+  // cannot be created in the same apply as the resource they hang off — the web
+  // service's custom domain, the edge cache in front of it, and the uploads
+  // bucket's CORS rule — so the first apply leaves them out and the second
+  // adds them:
+  //
+  //   BUTTERY_IAC_BOOTSTRAP=1 railway config apply --environment <name>
+  //   railway domain <host> --service buttery --environment <name>
+  //   railway config apply --environment <name>
+  //
+  // Never set it against an environment that already serves traffic — the plan
+  // it produces removes the domain, switches the cache off and leaves the
+  // bucket's CORS rule unmanaged.
+  const bootstrap = process.env.BUTTERY_IAC_BOOTSTRAP === "1";
+
+  const source = github("dcousineau/buttery", { branch: environment.branch });
+
   const db = postgres("postgres");
 
   // Redis — backs the scrape rate limiter (SET NX PX per-account key) and a
@@ -50,8 +98,13 @@ export default defineRailway((ctx) => {
   // snapshot reads networking back as null, so it can never see that the
   // proxies already exist. The apply is idempotent (verified: postgres kept its
   // existing proxy id and port), so treat that pair of lines as noise.
-  db.networking = { tcpProxies: { "5432": {} } };
-  cache.networking = { tcpProxies: { "6379": {} } };
+  //
+  // Production only. Every other environment keeps its datastores on private
+  // networking, which is where production's belong too.
+  if (production) {
+    db.networking = { tcpProxies: { "5432": {} } };
+    cache.networking = { tcpProxies: { "6379": {} } };
+  }
 
   // S3-compatible object storage for Buttery-owned uploads (pre-publish recipe
   // images). Buckets are per-environment with isolated credentials. Railway
@@ -72,41 +125,73 @@ export default defineRailway((ctx) => {
   //
   //   * **CORS has to allow the app's origin**, for `POST` and `GET`, or every
   //     upload fails in the browser (`net::ERR_FAILED`, no response headers) with
-  //     no server-side trace. THIS FILE CANNOT DECLARE IT: `bucket()` takes only
-  //     name + region, and Railway documents CORS solely as an S3 API call
-  //     (docs.railway.com/storage-buckets/uploading-serving). So it lives outside
-  //     `railway config apply` and a plan/apply will never show or fix drift.
-  //     Apply it with:
-  //
-  //       railway run --service buttery -- node services/web/scripts/create-bucket.mjs --cors-only
-  //
-  //     (same script and rule local dev applies on every boot). RE-RUN IT when:
-  //     the bucket is created or recreated (a new bucket has NO rule), the
-  //     environment is duplicated or a PR environment is enabled (each gets its
-  //     own bucket), `publicOrigin` below changes or a custom domain is added
-  //     (the rule is keyed on that origin), or the browser starts using another
-  //     method or header against the bucket. Verify with an OPTIONS request
+  //     no server-side trace. `corsRules` below declares it, keyed on this
+  //     environment's `publicOrigin`, so a new environment's bucket gets its
+  //     rule from the same apply that creates it and a changed origin shows up
+  //     in the plan. The list is the bucket's WHOLE rule set — a rule added by
+  //     hand is drift and the next apply removes it. It mirrors the rule local
+  //     dev applies in services/web/scripts/create-bucket.mjs; change both.
+  //     `PUT`/`DELETE` are absent on purpose: the browser only ever POSTs a
+  //     presigned form and GETs a presigned URL. Verify with an OPTIONS request
   //     carrying `Origin` + `Access-Control-Request-Method: POST` and look for
   //     `access-control-allow-origin`.
   //   * **One prefix, `uploads/<hashed did>/<ulid>`.** The object never moves:
   //     the browser writes it, the recipe row points at it, publish reads it
   //     back for the PDS blob and deletes it. An upload whose save never arrived
   //     is garbage; ULIDs sort by time, so an expiry lifecycle rule on the prefix
-  //     is the cleanup, not a sweeper. Railway buckets do not expose lifecycle
-  //     rules through IaC either, so that is not declared here.
-  const uploads = bucket("buttery-uploads", { region: "iad" });
+  //     is the cleanup, not a sweeper. `expiryRules` can declare that; none
+  //     is set yet.
 
-  // Public origin for this environment. Single source of truth: feeds both
-  // better-auth (`BETTER_AUTH_URL`) and the client bundle (`VITE_APP_URL`, which
+  // Public origin for this environment. Single source of truth: feeds
+  // better-auth (`BETTER_AUTH_URL`), the client bundle (`VITE_APP_URL`, which
   // Vite inlines at build time for og:image / og:url / canonical — see
-  // services/web/src/lib/seo.ts).
-  // @todo If multiple environments are introduced, this should be dynamic.
-  const publicOrigin = "https://buttery.recipes";
+  // services/web/src/lib/seo.ts), the web service's custom domain and the
+  // bucket's CORS rule.
+  const publicOrigin = `https://${environment.host}`;
+
+  const uploads = bucket("buttery-uploads", {
+    region: "iad",
+    // Not on an environment's first apply: a bucket that is not deployed there
+    // yet has no rules to change, and the apply fails. See `bootstrap`.
+    ...(bootstrap
+      ? {}
+      : {
+          corsRules: [
+            {
+              origins: [publicOrigin],
+              methods: ["GET" as const, "POST" as const],
+              allowedHeaders: ["*"],
+              exposedHeaders: ["ETag"],
+              maxAgeSeconds: 3000,
+            },
+          ],
+        }),
+  });
 
   // The SDK types `ctx.shared` with an `any` index signature (it can't know a
   // project's shared variables), so pin the type once here rather than letting
   // `any` spread through the env maps below.
   const posthogProjectToken = ctx.shared.POSTHOG_PROJECT_TOKEN as VariableValue;
+
+  // THE analytics gate, for all three services. PostHog is production-only: it
+  // captures nothing and writes nothing anywhere else, so dev/test/staging can
+  // never dirty the project (services/web/src/lib/analytics.ts,
+  // lib/posthog-server.ts, services/pipeline/src/plugins/posthog.ts). Every
+  // reader is a strict allowlist on the string "true".
+  //
+  // Do NOT lift it into a shared variable: shared variables are what
+  // `railway run` hands a developer's laptop, which is precisely the leak this
+  // closes. It belongs to the deployed service and nothing else.
+  //
+  // The project token rides with it. Shared variables are per-environment and a
+  // new environment has none, so a non-production service must not reference
+  // one — and with the gate off nothing would read the token anyway.
+  const posthogEnabled = production ? "true" : "false";
+  const posthogServerEnv = {
+    POSTHOG_ENABLED: posthogEnabled,
+    POSTHOG_HOST: "https://us.i.posthog.com",
+    ...(production ? { POSTHOG_PROJECT_TOKEN: posthogProjectToken } : {}),
+  };
 
   // GitHub-triggered deploys: pushes to the repo build & deploy automatically.
   //
@@ -116,7 +201,29 @@ export default defineRailway((ctx) => {
   // pulls in @buttery/lexicons and builds it first). watchPatterns keep pushes
   // that only touch other future services from rebuilding web.
   const web = service("buttery", {
-    source: github("dcousineau/buttery"),
+    source,
+    // The custom domain and the edge cache in front of it. Neither can be part
+    // of an environment's FIRST apply: Railway registers a custom domain only
+    // through `railway domain` (an apply that names an unregistered one is
+    // rejected), `railway domain` needs the service to exist, and the cache
+    // refuses to switch on for a service with no public domain. `bootstrap`
+    // at the top of this file breaks the cycle.
+    //
+    // The cdn values are the platform defaults written out, because an
+    // undeclared `cdn` block is one `railway config apply` switches off.
+    // `railway cdn status --service buttery` reads the live settings back.
+    ...(bootstrap
+      ? {}
+      : {
+          domains: [environment.host],
+          cdn: {
+            enabled: true,
+            htmlCaching: "auto" as const,
+            defaultTtlSeconds: 7200,
+            staleWhileRevalidate: true,
+            purgeOnDeploy: "html" as const,
+          },
+        }),
     build: {
       buildCommand: "pnpm install --frozen-lockfile && pnpm --filter @buttery/web... build",
       watchPatterns: ["services/web/**", "packages/food/**", "packages/lexicons/**", "packages/pipeline-contract/**", "pnpm-lock.yaml"],
@@ -143,34 +250,25 @@ export default defineRailway((ctx) => {
       // Generated by Railway on first apply in each environment (better-auth
       // wants 32+ chars); preserveExisting keeps the current value thereafter.
       BETTER_AUTH_SECRET: { generator: "secret(44)", preserveExisting: true },
-      // THE analytics gate. PostHog is production-only: it captures nothing and
-      // writes nothing anywhere else, so dev/test/staging can never dirty the
-      // project (services/web/src/lib/analytics.ts + lib/posthog-server.ts).
-      // Both halves are strict allowlists on the string "true" — unset is OFF.
-      // The VITE_ one is inlined at BUILD time, the bare one read at RUNTIME.
-      //
-      // Do NOT lift these into a shared variable: shared variables are what
-      // `railway run` hands a developer's laptop, which is precisely the leak
-      // this closes. They belong to the deployed service and nothing else.
-      // If a second environment is ever added, this must become conditional on
-      // it — a staging deploy gets "false".
-      VITE_PUBLIC_POSTHOG_ENABLED: "true",
-      POSTHOG_ENABLED: "true",
-      // PostHog project token (a public `phc_` client key). Kept out of this
-      // open-source repo: imported from a Railway project shared variable, whose
-      // value is managed in the dashboard under the project's shared variables.
-      // It's referenced twice — inlined into the client bundle at BUILD time
-      // (VITE_, see services/web/src/routes/__root.tsx) and read at RUNTIME by
-      // posthog-node (below). Railway injects the resolved reference into both
-      // the build and runtime environments, so the VITE_ inline works.
-      VITE_PUBLIC_POSTHOG_PROJECT_TOKEN: posthogProjectToken,
+      // Analytics gate (see `posthogEnabled` above). The VITE_ half is inlined
+      // into the client bundle at BUILD time, the bare half is read at RUNTIME
+      // by posthog-node (services/web/src/lib/posthog-server.ts), which talks
+      // to PostHog's ingestion host directly rather than the client
+      // reverse-proxy. The token is a public `phc_` client key, kept out of
+      // this open-source repo in a Railway shared variable; Railway injects the
+      // resolved reference into both the build and runtime environments.
+      VITE_PUBLIC_POSTHOG_ENABLED: posthogEnabled,
       VITE_PUBLIC_POSTHOG_HOST: "https://event.buttery.recipes",
-      // PostHog server config — read at RUNTIME by posthog-node to evaluate the
-      // `invited` access flag server-side and identify people by handle (see
-      // services/web/src/lib/posthog-server.ts). Server-to-server, so it talks to
-      // PostHog's ingestion host directly, not the client reverse-proxy.
-      POSTHOG_PROJECT_TOKEN: posthogProjectToken,
-      POSTHOG_HOST: "https://us.i.posthog.com",
+      ...(production ? { VITE_PUBLIC_POSTHOG_PROJECT_TOKEN: posthogProjectToken } : {}),
+      ...posthogServerEnv,
+      // The atproto publish gate's override (lib/posthog-server.ts). Production
+      // leaves it unset and asks the PostHog flag. Anywhere else there is no
+      // PostHog, so the gate FAILS CLOSED and nothing reaches a PDS until an
+      // operator sets this to "true" in the dashboard — a deliberate act,
+      // because a record published from staging is a real record on the real
+      // network that production's sweep will index. preserve() keeps that
+      // hand-set value (or its absence) across applies.
+      ATPROTO_PUBLISH_ENABLED: preserve(),
       // Object storage (buttery-uploads bucket) — S3-compatible, virtual-hosted.
       BLOB_S3_ENDPOINT: ref(uploads, "ENDPOINT"),
       BLOB_S3_REGION: ref(uploads, "REGION"),
@@ -179,12 +277,6 @@ export default defineRailway((ctx) => {
       BLOB_S3_SECRET_ACCESS_KEY: ref(uploads, "SECRET_ACCESS_KEY"),
     },
   });
-  // CDN caching is enabled for this service but is not expressible in the IaC
-  // DSL (as of railway@3.6.0 / CLI 5.28); it is managed via `railway cdn`:
-  //   railway cdn status --service buttery
-  // Current settings: enabled, html-caching=auto, default-ttl=2h, swr honored,
-  // purge-on-deploy=html.
-
   // Future services live in this same monorepo and are added as sibling
   // service() entries, each with its own narrow watchPatterns so they build
   // independently of web:
@@ -223,7 +315,7 @@ export default defineRailway((ctx) => {
   // (or add a custom subdomain to `domains:` here once its DNS exists). The board
   // is behind basic auth either way — see PIPELINE_AUTH_PASSWORD below.
   const pipeline = service("pipeline", {
-    source: github("dcousineau/buttery"),
+    source,
     build: pipelineBuild,
     start: "pnpm --filter @buttery/pipeline start",
     // Gates zero-downtime deploys, and matters more here than usual: the
@@ -284,14 +376,15 @@ export default defineRailway((ctx) => {
       // the same set is on `pipeline` so a job triggered from that container
       // behaves identically instead of silently skipping.
       //
-      // FAIL-CLOSED. `LLM_ENRICHMENT_ENABLED` is the whole gate now (it used to
-      // defer to a PostHog flag) and it is left UNDECLARED here on purpose,
-      // exactly like the API keys below: a declared value would overwrite the
-      // operator's Railway-UI setting on the next apply, which is the one thing
-      // a kill switch must never do. Unset means disabled — `plugins/env.ts`
-      // defaults it to "false" — so landing this deploy spends nothing, and
-      // turning the LLM on or off is a dashboard edit plus a restart, not a
-      // commit.
+      // FAIL-CLOSED. `LLM_ENRICHMENT_ENABLED` is the whole gate, and this file
+      // does not own its value: preserve() keeps whatever the operator set in
+      // the Railway UI, because an apply overwriting a kill switch is the one
+      // thing a kill switch must never suffer — and leaving it undeclared is
+      // no better, since an undeclared variable is one apply DELETES. Unset
+      // means disabled (`plugins/env.ts` defaults it to "false"), so a new
+      // environment spends nothing, and turning the LLM on or off is a
+      // dashboard edit plus a restart, not a commit.
+      LLM_ENRICHMENT_ENABLED: preserve(),
       LLM_ENRICHMENT_PROVIDER: "openrouter",
       // OpenRouter is a gateway, so switching MODELS is this one line rather
       // than a new registry entry, dependency and secret. No default in code
@@ -301,13 +394,10 @@ export default defineRailway((ctx) => {
       LLM_ENRICHMENT_MODEL: "google/gemini-2.5-flash-lite",
       OPENROUTER_BASE_URL: "https://openrouter.ai/api/v1",
 
-      // PostHog, for the flag, the prompt and `$ai_generation` capture. Same
-      // project as web's — the gate and the ingestion host are the same
-      // variables, read by the pipeline's own posthog-node client
-      // (llm/posthog.ts, which copies services/web/src/lib/posthog-server.ts).
-      POSTHOG_ENABLED: "true",
-      POSTHOG_PROJECT_TOKEN: posthogProjectToken,
-      POSTHOG_HOST: "https://us.i.posthog.com",
+      // PostHog, for the prompt and `$ai_generation` capture. Same project as
+      // web's — the gate and the ingestion host are the same variables, read by
+      // the pipeline's own posthog-node client (plugins/posthog.ts).
+      ...posthogServerEnv,
       // The prompts API is the odd one out: @posthog/ai's `Prompts` client
       // authenticates with a PERSONAL api key against the APP host, and uses
       // the project TOKEN above to select the project — not the project token
@@ -378,7 +468,7 @@ export default defineRailway((ctx) => {
   // No healthcheck either: there is no server to probe. Railway treats a
   // long-running process with no healthcheck path as healthy once it starts.
   const pipelineWorker = service("pipeline-worker", {
-    source: github("dcousineau/buttery"),
+    source,
     build: pipelineBuild,
     start: "pnpm --filter @buttery/pipeline start:worker",
     env: {
@@ -399,14 +489,15 @@ export default defineRailway((ctx) => {
       // the same set is on `pipeline` so a job triggered from that container
       // behaves identically instead of silently skipping.
       //
-      // FAIL-CLOSED. `LLM_ENRICHMENT_ENABLED` is the whole gate now (it used to
-      // defer to a PostHog flag) and it is left UNDECLARED here on purpose,
-      // exactly like the API keys below: a declared value would overwrite the
-      // operator's Railway-UI setting on the next apply, which is the one thing
-      // a kill switch must never do. Unset means disabled — `plugins/env.ts`
-      // defaults it to "false" — so landing this deploy spends nothing, and
-      // turning the LLM on or off is a dashboard edit plus a restart, not a
-      // commit.
+      // FAIL-CLOSED. `LLM_ENRICHMENT_ENABLED` is the whole gate, and this file
+      // does not own its value: preserve() keeps whatever the operator set in
+      // the Railway UI, because an apply overwriting a kill switch is the one
+      // thing a kill switch must never suffer — and leaving it undeclared is
+      // no better, since an undeclared variable is one apply DELETES. Unset
+      // means disabled (`plugins/env.ts` defaults it to "false"), so a new
+      // environment spends nothing, and turning the LLM on or off is a
+      // dashboard edit plus a restart, not a commit.
+      LLM_ENRICHMENT_ENABLED: preserve(),
       LLM_ENRICHMENT_PROVIDER: "openrouter",
       // OpenRouter is a gateway, so switching MODELS is this one line rather
       // than a new registry entry, dependency and secret. No default in code
@@ -416,13 +507,10 @@ export default defineRailway((ctx) => {
       LLM_ENRICHMENT_MODEL: "google/gemini-2.5-flash-lite",
       OPENROUTER_BASE_URL: "https://openrouter.ai/api/v1",
 
-      // PostHog, for the flag, the prompt and `$ai_generation` capture. Same
-      // project as web's — the gate and the ingestion host are the same
-      // variables, read by the pipeline's own posthog-node client
-      // (llm/posthog.ts, which copies services/web/src/lib/posthog-server.ts).
-      POSTHOG_ENABLED: "true",
-      POSTHOG_PROJECT_TOKEN: posthogProjectToken,
-      POSTHOG_HOST: "https://us.i.posthog.com",
+      // PostHog, for the prompt and `$ai_generation` capture. Same project as
+      // web's — the gate and the ingestion host are the same variables, read by
+      // the pipeline's own posthog-node client (plugins/posthog.ts).
+      ...posthogServerEnv,
       // The prompts API is the odd one out: @posthog/ai's `Prompts` client
       // authenticates with a PERSONAL api key against the APP host, and uses
       // the project TOKEN above to select the project — not the project token

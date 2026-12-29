@@ -37,8 +37,10 @@
 // Usage:
 //   pnpm --filter @buttery/web dev:bucket
 //
-// Production (CORS only, never creates a bucket; see .railway/railway.ts):
-//   railway run --service buttery -- node services/web/scripts/create-bucket.mjs --cors-only
+// Local dev only. Deployed environments get their bucket and its CORS rule from
+// `corsRules` in .railway/railway.ts, so nothing here runs against them. Keep
+// that rule and the one below in sync. `--cors-only` (apply the rule, never
+// create a bucket) is kept for manual repair of a bucket you own.
 
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -103,10 +105,10 @@ const client = new S3Client({
   forcePathStyle: (cfg("BLOB_S3_FORCE_PATH_STYLE") || "").toLowerCase() === "true",
 });
 
-// `--cors-only` is the production mode: Railway owns the bucket's existence (the
-// IaC declares it), so this must never try to create one — it only applies the
-// CORS rule, which Railway's IaC cannot express. See the bucket block in
-// .railway/railway.ts for when and how to run it.
+// `--cors-only` skips the create and only applies the CORS rule, for manual
+// repair of a bucket something else owns. Deployed environments do not need it:
+// `corsRules` in .railway/railway.ts declares their rule. See the bucket block
+// there.
 const corsOnly = process.argv.includes("--cors-only");
 
 let exists = corsOnly;
