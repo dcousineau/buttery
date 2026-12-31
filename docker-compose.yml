@@ -205,6 +205,10 @@ services:
       DNS_SERVERS: 127.0.0.1:1
       INVITE_REQUIRED: "false"
       RATE_LIMITS: "off"
+      # Labels no household may take. Same list as production (`.railway/railway.ts`),
+      # so a reserved handle is refused locally the way it will be there. Change both.
+      RESERVED_ADDRESSES: >-
+        docs,event,groups,lexicon,www,web,app,api,auth,oauth,login,account,accounts,admin,dashboard,status,cdn,assets,static,img,images,media,files,uploads,blog,m,mobile,group,household,households,invite,pds,plc,relay,pipeline,worker,dev,test,staging,preview,beta,demo,mail,email,smtp,imap,pop,mx,webmail,autodiscover,autoconfig,ftp,ns1,ns2,localhost,buttery,official,team,staff,help,support,contact,security,abuse,postmaster,hostmaster,webmaster,noreply,legal,privacy,terms,billing,about
       # Buttery's loopback OAuth client id carries its redirect uri and scope in
       # the query string, so it cannot be listed verbatim.
       PROVISIONING_CLIENTS: "*"

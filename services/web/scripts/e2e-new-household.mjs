@@ -366,6 +366,9 @@ async function steps() {
     [LONG, /at most 63/],
     ["", /Pick a handle/],
     [HOME_HANDLE, /Taken/],
+    // Reserved by the host (RESERVED_ADDRESSES), which answers as for a taken one.
+    ["admin", /Taken/],
+    ["Buttery", /Taken/, "buttery"],
     [` @${HOME_HANDLE.toUpperCase()} `, /Taken/, HOME_HANDLE],
   ]) {
     await name.fill(named("refused"));
@@ -400,6 +403,8 @@ async function steps() {
   }
   const taken = await call(sous, "createHousehold", { name: named("direct"), handle: HOME_HANDLE });
   check("the server refuses a taken handle", taken.status === "handle_taken", taken);
+  const reserved = await call(sous, "createHousehold", { name: named("direct"), handle: "admin" });
+  check("the server refuses a reserved handle", reserved.status === "handle_taken", reserved);
   for (const bad of ["", "   ", "n".repeat(65), null]) {
     const answer = await call(sous, "createHousehold", { name: bad, handle: label("free") });
     check(`the server refuses the name ${JSON.stringify(bad).slice(0, 10)}`, refused(answer, /Household name/), answer);
