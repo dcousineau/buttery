@@ -2,219 +2,165 @@
 ail: 4
 title: schema.org/Recipe
 sidebar_position: 2
-description: The vocabulary that every recipe site on earth emits — where Recipe sits in the schema.org hierarchy, what each property holds, and what the markup looks like in the wild.
+description: Reference for schema.org/Recipe — its type hierarchy, direct and inherited properties, and how recipe markup behaves in the wild.
 ---
 
 # schema.org/Recipe
 
-When a recipe app takes a URL and returns a title, an ingredient list, a cook
-time and a photo, [`schema.org/Recipe`](https://schema.org/Recipe) is usually
-the source. It is the most widely deployed structured description of food on the
-web, adopted at scale because the major search engines consume it.
+When you paste a recipe URL into Buttery and get back a title, ingredients, steps, cook time, and photo, [`schema.org/Recipe`](https://schema.org/Recipe) is almost always where that data came from. Because major search engines use it to render rich recipe cards, nearly every food blog and recipe publisher on the web emits it.
 
-This page is a reference for the type itself: its place in the hierarchy, every
-property it defines, the inherited ones that appear on recipes, and what the
-markup looks like in practice. For what Microdata, RDFa and JSON-LD _are_ as
-syntaxes, and how schema.org came to exist at all, start with
-[the introduction](./intro.md). For the older, HTML-class-based approach to the
-same problem, see [hRecipe](./hrecipe.md).
+This page covers the `Recipe` type hierarchy, its direct and inherited properties, and the real-world quirks parsers run into. For background on JSON-LD, Microdata, and RDFa, see [the semantic web introduction](./intro.md). For the HTML-class alternative, see [hRecipe](./hrecipe.md).
 
 ## About this reference
 
-|                                   |                                                                 |
-| --------------------------------- | --------------------------------------------------------------- |
-| **Canonical URL**                 | [`https://schema.org/Recipe`](https://schema.org/Recipe)        |
-| **Hierarchy**                     | `Thing` → `CreativeWork` → `HowTo` → `Recipe`                   |
-| **Published by**                  | [schema.org](https://schema.org) — Bing, Google, Yahoo!, Yandex |
-| **Typical syntaxes**              | JSON-LD (dominant), Microdata, RDFa                             |
-| **Reflects the vocabulary as of** | schema.org version 30.0                                         |
-
-The property lists below were built from the schema.org vocabulary dump rather
-than transcribed by hand, so the ranges are the ranges the vocabulary actually
-declares — which is not always what the tutorials say.
+|                        |                                                                 |
+| ---------------------- | --------------------------------------------------------------- |
+| **Canonical URL**      | [`https://schema.org/Recipe`](https://schema.org/Recipe)        |
+| **Type hierarchy**     | `Thing` → `CreativeWork` → `HowTo` → `Recipe`                   |
+| **Published by**       | [schema.org](https://schema.org) (Bing, Google, Yahoo!, Yandex) |
+| **Supported syntaxes** | JSON-LD (most common), Microdata, RDFa                          |
+| **Vocabulary version** | schema.org 30.0                                                 |
 
 ---
 
-## Where Recipe sits {#hierarchy}
+## Type hierarchy {#hierarchy}
 
-A recipe, in schema.org's model, is **a kind of instruction set that happens to
-produce food**. The full chain is:
+In schema.org, `Recipe` sits four levels deep:
 
-| Level | Type           | What it contributes                                                 |
+| Level | Type           | Properties contributed                                              |
 | ----- | -------------- | ------------------------------------------------------------------- |
 | 1     | `Thing`        | `name`, `description`, `image`, `url`, `identifier`, `sameAs`.      |
-| 2     | `CreativeWork` | Authorship, dates, licensing, ratings, video, keywords.             |
+| 2     | `CreativeWork` | Authorship, publication dates, licensing, ratings, video, keywords. |
 | 3     | `HowTo`        | Steps, supplies, tools, durations, yield, estimated cost.           |
-| 4     | `Recipe`       | The food-specific narrowing: ingredients, cuisine, nutrition, diet. |
+| 4     | `Recipe`       | Food-specific properties: ingredients, cuisine, nutrition, diet.    |
 
-That ordering post-dates the types themselves. `Recipe` is the older type;
-`HowTo` arrived later and was slotted in _above_ it. Schema.org's release notes
-for **version 3.3 (14 August 2017)** describe adding "a `HowTo` type, building
-upon and generalizing the existing `Recipe` vocabulary" — that release
-introduced `estimatedCost`, `steps`, `supply` and `tool`, and generalized
-`recipeYield` into `yield` and `cookTime` into `performTime`.
+Historically, `Recipe` existed before `HowTo`. When schema.org **version 3.3 (14 August 2017)** introduced `HowTo`, it generalized `Recipe` and slotted `HowTo` above it in the hierarchy. As a result, several `Recipe` properties are formal sub-properties of `HowTo` fields:
 
-This is why several Recipe properties are formally _sub-properties_ of HowTo
-ones, and why you will meet near-duplicate pairs:
+| `Recipe` property    | `HowTo` super-property | Meaning                           |
+| -------------------- | ---------------------- | --------------------------------- |
+| `cookTime`           | `performTime`          | Active cooking or execution time. |
+| `recipeYield`        | `yield`                | Quantity or servings produced.    |
+| `recipeIngredient`   | `supply`               | Items consumed while making it.   |
+| `recipeInstructions` | `step`                 | Ordered preparation steps.        |
 
-| Recipe property      | Sub-property of | Meaning of the pair                  |
-| -------------------- | --------------- | ------------------------------------ |
-| `cookTime`           | `performTime`   | Time spent actually doing the thing. |
-| `recipeYield`        | `yield`         | What comes out the other end.        |
-| `recipeIngredient`   | `supply`        | Things consumed by the process.      |
-| `recipeInstructions` | `step`          | The ordered procedure.               |
+Both forms are valid. Publishers almost always emit the `recipe*` names, and parsers should accept both.
 
-Both members of each pair are valid. In practice publishers use the `recipe*`
-form and consumers should read both.
+## Syntaxes in the wild {#publishing}
 
-## How it is published {#publishing}
-
-Two syntaxes carry essentially all Recipe markup in the wild. JSON-LD sits in a
-`<script type="application/ld+json">` block in the document, structurally
-independent of the visible HTML. Microdata annotates the visible HTML itself
-with `itemscope` / `itemtype` / `itemprop` attributes. RDFa Lite is legal and
-almost unused for recipes. All three are described in detail on the
-[JSON-LD, Microdata and RDFa](./intro.md#syntaxes) section of the intro page.
-
-JSON-LD decouples the markup from the template: a CMS plugin can emit the block
-without a theme author touching a single `<div>`. The trade-off is that the
-structured data and the human-visible page are separate documents, and the two
-can differ.
+Most sites publish `Recipe` data as a `<script type="application/ld+json">` block in `<head>`, which CMS plugins can output without touching page templates. Older or hand-coded templates often use Microdata (`itemscope`, `itemtype`, `itemprop`) directly on the HTML elements. See [Three syntaxes, one vocabulary](./intro.md#syntaxes) for examples of each.
 
 ---
 
-## Properties defined on Recipe {#recipe-properties}
+## Properties defined on `Recipe` {#recipe-properties}
 
-These nine are declared directly on `Recipe`. Everything else you see on a
-recipe in the wild is inherited.
+`Recipe` defines nine properties of its own:
 
-| Property             | Type                                | What it holds                                                                                                                          |
-| -------------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `recipeIngredient`   | `ItemList`, `PropertyValue`, `Text` | An ingredient, or an ordered list of them, with quantities. Free text like `"2 slices sourdough"` is the overwhelming norm.            |
-| `recipeInstructions` | `CreativeWork`, `ItemList`, `Text`  | The procedure — a single item, or an ordered list of `HowToStep` and/or `HowToSection` items. See [the shapes it takes](#in-practice). |
-| `recipeYield`        | `QuantitativeValue`, `Text`         | What the recipe produces: `"4 servings"`, `"one 9-inch loaf"`, `"12"`.                                                                 |
-| `cookTime`           | `Duration`                          | Time the dish is actually cooking, as an ISO-8601 duration (`PT30M`).                                                                  |
-| `recipeCategory`     | `Text`                              | The course or role — `"appetizer"`, `"entree"`, `"dessert"`. Uncontrolled vocabulary.                                                  |
-| `recipeCuisine`      | `Text`                              | The culinary tradition — `"French"`, `"Ethiopian"`. Also uncontrolled.                                                                 |
-| `cookingMethod`      | `Text`                              | How it is cooked — `"Frying"`, `"Steaming"`. Uncontrolled, and rarely emitted.                                                         |
-| `nutrition`          | `NutritionInformation`              | A structured nutrition block. See [nutrition](#nutrition).                                                                             |
-| `suitableForDiet`    | `RestrictedDiet`, `Diet`            | A dietary restriction the dish satisfies. `RestrictedDiet` is an enumeration; `Diet` comes from the health-lifesci extension.          |
+| Property             | Expected type                       | Description                                                                                                                  |
+| -------------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `recipeIngredient`   | `ItemList`, `PropertyValue`, `Text` | Ingredient lines with quantities. In practice, almost always an array of strings (`"2 slices sourdough"`).                   |
+| `recipeInstructions` | `CreativeWork`, `ItemList`, `Text`  | Preparation steps — a string, an array of strings, or `HowToStep` / `HowToSection` objects. See [in practice](#in-practice). |
+| `recipeYield`        | `QuantitativeValue`, `Text`         | Amount produced: `"4 servings"`, `"one 9-inch loaf"`, `"12"`.                                                                |
+| `cookTime`           | `Duration`                          | Active cooking time as an ISO-8601 duration (`PT30M`).                                                                       |
+| `recipeCategory`     | `Text`                              | Course or dish type (`"appetizer"`, `"entree"`, `"dessert"`). Uncontrolled text.                                             |
+| `recipeCuisine`      | `Text`                              | Culinary tradition (`"French"`, `"Ethiopian"`). Uncontrolled text.                                                           |
+| `cookingMethod`      | `Text`                              | Cooking technique (`"Frying"`, `"Steaming"`). Uncontrolled text, rarely populated.                                           |
+| `nutrition`          | `NutritionInformation`              | Structured per-serving nutrition facts. See [nutrition](#nutrition).                                                         |
+| `suitableForDiet`    | `RestrictedDiet`, `Diet`            | Dietary restriction met by the recipe.                                                                                       |
 
-### Superseded on Recipe {#superseded}
+### Superseded on `Recipe` {#superseded}
 
-| Property      | Type   | Status                                                                                                    |
-| ------------- | ------ | --------------------------------------------------------------------------------------------------------- |
-| `ingredients` | `Text` | **Superseded by `recipeIngredient`.** Defined as a _single_ ingredient. Still emitted by aging templates. |
-
-Superseded, in schema.org's model, does not mean removed. `ingredients` still
-resolves, still validates, and still shows up in real documents served today. A
-parser that ignores it will silently lose ingredient lists on older sites.
+| Property      | Expected type | Status                                                                                                    |
+| ------------- | ------------- | --------------------------------------------------------------------------------------------------------- |
+| `ingredients` | `Text`        | **Superseded by `recipeIngredient`.** Still valid and emitted by older templates; parsers must read both. |
 
 ### The `RestrictedDiet` enumeration {#restricted-diet}
 
-`suitableForDiet` is one of the few places `Recipe` reaches for a controlled
-vocabulary rather than free text. The members are:
+`suitableForDiet` is the only `Recipe` property with a controlled enumeration:
 
-`DiabeticDiet`, `GlutenFreeDiet`, `HalalDiet`, `HinduDiet`, `KosherDiet`,
-`LowCalorieDiet`, `LowFatDiet`, `LowLactoseDiet`, `LowSaltDiet`, `VeganDiet`,
-`VegetarianDiet`.
+`DiabeticDiet`, `GlutenFreeDiet`, `HalalDiet`, `HinduDiet`, `KosherDiet`, `LowCalorieDiet`, `LowFatDiet`, `LowLactoseDiet`, `LowSaltDiet`, `VeganDiet`, `VegetarianDiet` (typically written as full URLs like `https://schema.org/VeganDiet`).
 
-Eleven values, expressed as URLs (`https://schema.org/VeganDiet`). Several
-restrictions in common use are absent — dairy-free, nut-free, keto, pescatarian.
-Schema.org's own note on `Recipe` directs publishers to `keywords` for dietary
-detail the enumeration does not cover.
+Common tags like dairy-free, nut-free, keto, and pescatarian are not in `RestrictedDiet`; publishers usually put those in `keywords` instead.
 
 ---
 
-## Inherited from HowTo {#howto-properties}
+## Inherited from `HowTo` {#howto-properties}
 
-These are declared on `HowTo` and available on every `Recipe`. Several of them
-are the _general_ form of a Recipe-specific property; a few have no
-Recipe-specific counterpart at all and are the only way to express the concept.
+| Property        | Expected type                                       | Description                                                              |
+| --------------- | --------------------------------------------------- | ------------------------------------------------------------------------ |
+| `prepTime`      | `Duration`                                          | Preparation time before cooking starts (ISO-8601).                       |
+| `totalTime`     | `Duration`                                          | Total time including prep and cooking (ISO-8601).                        |
+| `performTime`   | `Duration`                                          | General form of `cookTime`.                                              |
+| `yield`         | `QuantitativeValue`, `Text`                         | General form of `recipeYield`.                                           |
+| `step`          | `CreativeWork`, `HowToSection`, `HowToStep`, `Text` | General form of `recipeInstructions`.                                    |
+| `supply`        | `HowToSupply`, `Text`                               | General form of `recipeIngredient` (items consumed).                     |
+| `tool`          | `HowToTool`, `Text`                                 | Kitchen equipment used but not consumed (e.g. a skillet or thermometer). |
+| `estimatedCost` | `MonetaryAmount`, `Text`                            | Estimated ingredient cost.                                               |
 
-| Property        | Type                                                | What it holds                                                                            |
-| --------------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `prepTime`      | `Duration`                                          | Time to prepare the supplies before the cooking starts. ISO-8601.                        |
-| `totalTime`     | `Duration`                                          | Total time, preparation included. ISO-8601.                                              |
-| `performTime`   | `Duration`                                          | The general form of `cookTime` — time spent performing the instructions.                 |
-| `yield`         | `QuantitativeValue`, `Text`                         | The general form of `recipeYield`.                                                       |
-| `step`          | `CreativeWork`, `HowToSection`, `HowToStep`, `Text` | The general form of `recipeInstructions`.                                                |
-| `supply`        | `HowToSupply`, `Text`                               | Something consumed by the process — the general form of `recipeIngredient`.              |
-| `tool`          | `HowToTool`, `Text`                                 | Something _used but not consumed_: a skillet, a spatula. The nearest thing to equipment. |
-| `estimatedCost` | `MonetaryAmount`, `Text`                            | Estimated cost of the supplies.                                                          |
+| Superseded | Expected type                      | Status                                                            |
+| ---------- | ---------------------------------- | ----------------------------------------------------------------- |
+| `steps`    | `CreativeWork`, `ItemList`, `Text` | **Superseded by `step`.** Introduced in v3.3 and quickly renamed. |
 
-| Superseded | Type                               | Status                                                                                                                                  |
-| ---------- | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `steps`    | `CreativeWork`, `ItemList`, `Text` | **Superseded by `step`.** Introduced in v3.3 and renamed almost immediately — the vocabulary itself notes it was "originally misnamed". |
+Note that schema.org has no `recipeEquipment` property; kitchen gear uses `tool`.
 
-There is **no `recipeEquipment` property**. Equipment is expressed with the
-inherited `tool`, which the vocabulary distinguishes from `supply` by
-consumption: supplies are consumed by the process, tools are not.
+### Step and supply types {#step-types}
 
-### The step types {#step-types}
+| Type           | Description                                                                   |
+| -------------- | ----------------------------------------------------------------------------- |
+| `HowToStep`    | A single instruction step (`text`, optional `name`, `url`, `image`, `video`). |
+| `HowToSection` | A named group of steps (`name` + `itemListElement` array of `HowToStep`s).    |
+| `HowToSupply`  | A structured ingredient or supply with an optional `requiredQuantity`.        |
+| `HowToTool`    | A structured piece of equipment.                                              |
 
-| Type           | What it holds                                                                               |
-| -------------- | ------------------------------------------------------------------------------------------- |
-| `HowToStep`    | One step. Simultaneously a `CreativeWork`, an `ItemList` and a `ListItem` — so it can nest. |
-| `HowToSection` | A named group of steps, e.g. "For the crust" inside a pie recipe.                           |
-| `HowToSupply`  | A structured supply, with a `requiredQuantity`.                                             |
-| `HowToTool`    | A structured tool.                                                                          |
+## Inherited from `CreativeWork` and `Thing` {#inherited}
 
-## Inherited from CreativeWork and Thing {#inherited}
+Of the hundred-plus properties on `CreativeWork` and `Thing`, these are the ones commonly found on recipes:
 
-`CreativeWork` alone contributes well over a hundred properties, most of which
-have nothing to do with food. These are the ones that actually appear on
-recipes.
-
-| Property           | From           | Type                             | What it holds                                                    |
-| ------------------ | -------------- | -------------------------------- | ---------------------------------------------------------------- |
-| `name`             | `Thing`        | `Text`                           | The dish's name. Effectively mandatory in practice.              |
-| `description`      | `Thing`        | `Text`, `TextObject`             | The headnote — the paragraph before the ingredients.             |
-| `image`            | `Thing`        | `ImageObject`, `URL`             | A photo of the finished dish.                                    |
-| `url`              | `Thing`        | `URL`                            | Canonical URL for the recipe.                                    |
-| `sameAs`           | `Thing`        | `URL`                            | A URL unambiguously identifying the same thing elsewhere.        |
-| `author`           | `CreativeWork` | `Person`, `Organization`         | Who wrote it.                                                    |
-| `publisher`        | `CreativeWork` | `Person`, `Organization`         | Who published it.                                                |
-| `datePublished`    | `CreativeWork` | `Date`, `DateTime`               | First publication date.                                          |
-| `dateModified`     | `CreativeWork` | `Date`, `DateTime`               | Last revision date.                                              |
-| `keywords`         | `CreativeWork` | `DefinedTerm`, `Text`, `URL`     | Free tags. Carries the load `suitableForDiet` cannot.            |
-| `aggregateRating`  | `CreativeWork` | `AggregateRating`                | Average star rating plus a count.                                |
-| `review`           | `CreativeWork` | `Review`                         | Individual reviews.                                              |
-| `video`            | `CreativeWork` | `Clip`, `VideoObject`            | An embedded how-to video.                                        |
-| `inLanguage`       | `CreativeWork` | `Language`, `Text`               | BCP 47 language tag.                                             |
-| `license`          | `CreativeWork` | `CreativeWork`, `URL`            | The licence the recipe is published under. Almost never present. |
-| `isBasedOn`        | `CreativeWork` | `CreativeWork`, `Product`, `URL` | Adapted-from: the work this recipe is derived from.              |
-| `mainEntityOfPage` | `Thing`        | `CreativeWork`, `URL`            | Says this recipe is what the page is _about_.                    |
+| Property           | Defined on     | Expected type                    | Description                                                   |
+| ------------------ | -------------- | -------------------------------- | ------------------------------------------------------------- |
+| `name`             | `Thing`        | `Text`                           | Recipe title.                                                 |
+| `description`      | `Thing`        | `Text`, `TextObject`             | Summary or headnote.                                          |
+| `image`            | `Thing`        | `ImageObject`, `URL`             | Dish photo (string URL, array of URLs, or `ImageObject`).     |
+| `url`              | `Thing`        | `URL`                            | Canonical URL of the recipe page.                             |
+| `sameAs`           | `Thing`        | `URL`                            | Equivalent URL identifying the same recipe elsewhere.         |
+| `author`           | `CreativeWork` | `Person`, `Organization`         | Recipe author.                                                |
+| `publisher`        | `CreativeWork` | `Person`, `Organization`         | Site or publication name.                                     |
+| `datePublished`    | `CreativeWork` | `Date`, `DateTime`               | Original publication date.                                    |
+| `dateModified`     | `CreativeWork` | `Date`, `DateTime`               | Last modified date.                                           |
+| `keywords`         | `CreativeWork` | `DefinedTerm`, `Text`, `URL`     | Tags (often a comma-separated string rather than an array).   |
+| `aggregateRating`  | `CreativeWork` | `AggregateRating`                | Average star rating and review count.                         |
+| `review`           | `CreativeWork` | `Review`                         | User reviews.                                                 |
+| `video`            | `CreativeWork` | `Clip`, `VideoObject`            | Embedded video.                                               |
+| `inLanguage`       | `CreativeWork` | `Language`, `Text`               | BCP 47 language code.                                         |
+| `license`          | `CreativeWork` | `CreativeWork`, `URL`            | Content license.                                              |
+| `isBasedOn`        | `CreativeWork` | `CreativeWork`, `Product`, `URL` | Source recipe this one was adapted from.                      |
+| `mainEntityOfPage` | `Thing`        | `CreativeWork`, `URL`            | Indicates that the recipe is the primary subject of the page. |
 
 ## Nutrition {#nutrition}
 
-`nutrition` takes a `NutritionInformation` (`Thing` → `Intangible` →
-`StructuredValue` → `NutritionInformation`), which declares twelve properties.
+`nutrition` takes a `NutritionInformation` object with up to twelve properties:
 
-| Property                | Type     | What it holds                     |
-| ----------------------- | -------- | --------------------------------- |
-| `servingSize`           | `Text`   | The serving this block describes. |
-| `calories`              | `Energy` | Calorie count.                    |
-| `fatContent`            | `Mass`   | Grams of fat.                     |
-| `saturatedFatContent`   | `Mass`   | Grams of saturated fat.           |
-| `unsaturatedFatContent` | `Mass`   | Grams of unsaturated fat.         |
-| `transFatContent`       | `Mass`   | Grams of trans fat.               |
-| `cholesterolContent`    | `Mass`   | Milligrams of cholesterol.        |
-| `carbohydrateContent`   | `Mass`   | Grams of carbohydrate.            |
-| `fiberContent`          | `Mass`   | Grams of fibre.                   |
-| `sugarContent`          | `Mass`   | Grams of sugar.                   |
-| `proteinContent`        | `Mass`   | Grams of protein.                 |
-| `sodiumContent`         | `Mass`   | Milligrams of sodium.             |
+| Property                | Expected type | Description               |
+| ----------------------- | ------------- | ------------------------- |
+| `servingSize`           | `Text`        | Serving size description. |
+| `calories`              | `Energy`      | Calories per serving.     |
+| `fatContent`            | `Mass`        | Total fat.                |
+| `saturatedFatContent`   | `Mass`        | Saturated fat.            |
+| `unsaturatedFatContent` | `Mass`        | Unsaturated fat.          |
+| `transFatContent`       | `Mass`        | Trans fat.                |
+| `cholesterolContent`    | `Mass`        | Cholesterol.              |
+| `carbohydrateContent`   | `Mass`        | Total carbohydrates.      |
+| `fiberContent`          | `Mass`        | Dietary fiber.            |
+| `sugarContent`          | `Mass`        | Sugars.                   |
+| `proteinContent`        | `Mass`        | Protein.                  |
+| `sodiumContent`         | `Mass`        | Sodium.                   |
 
-`Energy` and `Mass` are both quantity types serialised as text with a unit —
-`"240 calories"`, `"9 g"`. The unit lives inside the string, which means every
-consumer writes the same small unit-parsing routine.
+`Energy` and `Mass` values are strings that include their units (`"240 calories"`, `"9 g"`), so consumers must parse the numeric value out of the text.
 
 ---
 
-## A grilled cheese, marked up {#example}
+## Example markup {#example}
 
-The minimum viable Recipe, as JSON-LD:
+A minimal `Recipe` in JSON-LD:
 
 ```html
 <script type="application/ld+json">
@@ -234,7 +180,7 @@ The minimum viable Recipe, as JSON-LD:
 </script>
 ```
 
-The same recipe as Microdata, annotating markup a human actually reads:
+The same recipe annotated inline with Microdata:
 
 ```html
 <div itemscope itemtype="https://schema.org/Recipe">
@@ -253,70 +199,26 @@ The same recipe as Microdata, annotating markup a human actually reads:
 </div>
 ```
 
-Note the `<meta>` element in the Microdata version. `cookTime` takes an ISO-8601
-duration and the visible text reads "6 minutes", so the machine value is carried
-in an empty element next to the human-readable one. JSON-LD does not have this
-problem because it does not share the DOM with the rendered page.
+Because `cookTime` expects an ISO-8601 duration (`PT6M`) while the visible text reads "6 minutes", the Microdata example has to hide the machine value on an empty `<meta>` tag.
 
 ---
 
-## What the markup looks like in practice {#in-practice}
+## What parsers encounter in the wild {#in-practice}
 
-The vocabulary permits more variation than most publishers exercise, and real
-documents diverge from the specification in consistent ways. What follows is
-description of the deployed web, not of the standard.
+Real-world recipe markup varies widely. If you are writing a parser, expect all of the following:
 
-**`recipeInstructions` arrives in four shapes.** Its declared range is `Text`,
-`ItemList` or `CreativeWork`, and because `HowToStep` and `HowToSection` are
-both subclasses of `CreativeWork`, a conforming parser has to handle all of: a
-single string containing the whole method; an array of strings; an array of
-`HowToStep` objects; and an array of `HowToSection` objects each wrapping its
-own array of steps. All four are valid and all four are common. The
-single-string case carries no step boundaries, so splitting it is heuristic.
-
-**`recipeYield` is free text in practice.** `"4 servings"`, `"4-6"`,
-`"Serves 4"`, `"12 cookies"`, `"1 loaf"` and bare `"4"` all appear. The
-`QuantitativeValue` range is available and rarely used, so numeric scaling
-requires parsing the string.
-
-**Durations are frequently malformed.** `cookTime`, `prepTime` and `totalTime`
-take ISO-8601 (`PT30M`). Production markup also contains `"30 min"`, `"PT30"`,
-`"P30M"` (which parses as thirty _months_), `"0:30"` and bare `"30"`.
-
-**Three descriptive properties are uncontrolled.** `recipeCategory`,
-`recipeCuisine` and `cookingMethod` are plain `Text` with example values in the
-documentation and no enumeration, so `"dessert"`, `"Dessert"`, `"Desserts"` and
-`"Sweets"` are four distinct values to an aggregator. `suitableForDiet` is the
-one property with a controlled list, and it has eleven members.
-
-**Search-engine requirements shape what gets emitted.** Google's recipe
-rich-result documentation lists two required properties — `name` and `image` —
-with everything else recommended. Markup in the wild reflects those incentives:
-`aggregateRating` and a hero image are near-universal, and the JSON-LD block and
-the visible page can carry different values for the same field.
-
-**Superseded properties remain in circulation.** Supersession in schema.org is
-advisory, so `ingredients` and `steps` are still valid, still resolve, and are
-still emitted by long-untouched templates. Parsers that drop them lose data on
-older sites.
-
-**Nutrition units are inside the strings.** `"9 g"`, `"240 calories"` — every
-consumer parses the unit out of the value.
+- **`recipeInstructions` arrives in four shapes:** a single block of text, an array of strings, an array of `HowToStep` objects, or an array of `HowToSection` objects each containing its own `itemListElement` array of steps.
+- **`recipeYield` is unstructured text:** `"4 servings"`, `"4-6"`, `"Serves 4"`, `"12 cookies"`, and `"4"` all appear in the wild. Sometimes an array of two strings (`["4", "4 servings"]`) is emitted.
+- **Durations are often malformed:** alongside valid ISO-8601 strings (`"PT30M"`), sites emit `"30 min"`, `"PT30"`, `"0:30"`, bare numbers, or `"P30M"` (which technically means 30 months, not 30 minutes).
+- **Keywords are usually a single comma-separated string** (`"quick, dinner, vegetarian"`) even when consumers expect an array.
+- **HTML entities and tags leak into JSON-LD strings:** CMS plugins frequently dump raw HTML (`&amp;`, `&#8217;`, `<p>`) inside JSON-LD `text` and `description` fields.
+- **`@graph` wrappers and type arrays:** WordPress SEO plugins typically wrap the page's entities in a top-level `@graph` array, and `@type` may be an array (`["Recipe", "NewsArticle"]`) rather than a string.
 
 ---
 
 ## Further reading {#further-reading}
 
-- [`schema.org/Recipe`](https://schema.org/Recipe) — the canonical type page,
-  with live examples in all three syntaxes.
-- [`schema.org/HowTo`](https://schema.org/HowTo) — the parent type, and the
-  source of the step, supply, tool and duration vocabulary.
-- [schema.org](https://schema.org) itself, and its
-  [release history](https://schema.org/docs/releases.html) — every version, with
-  the types and properties each one added, changed or superseded.
-- [hRecipe](./hrecipe.md) — the microformats recipe vocabulary, released in 2008
-  and built on HTML class names instead of a parallel document.
-
-> **Two vocabularies, one dish.** schema.org puts the description in a parallel
-> data structure; microformats puts it in the HTML a person is already reading.
-> Both are emitted on the web today, and Buttery reads both.
+- [`schema.org/Recipe`](https://schema.org/Recipe) — Official type definition and examples.
+- [`schema.org/HowTo`](https://schema.org/HowTo) — Parent type defining steps, supplies, tools, and durations.
+- [schema.org release history](https://schema.org/docs/releases.html) — Changelog of vocabulary versions.
+- [hRecipe](./hrecipe.md) — The microformats recipe vocabulary.

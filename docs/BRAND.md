@@ -268,23 +268,33 @@ separator and `—` in prose.
 
 ## Voice & copy
 
-- Warm, plain, a little cheeky. Butter puns allowed but max one per screen.
-- **You / your** for the reader; "we" almost never appears.
+### Tone: crisp, practical kitchen companion
+
+- **Warm, direct, and dry-witted.** Write like a capable friend in the kitchen, not a marketing department or an essayist. Short sentences, concrete nouns, zero fluff.
+- **You / your** for the reader; "we" almost never appears. When the product speaks about itself, name it ("Buttery reads your recipes") rather than hiding behind "our platform".
 - **Sentence case everywhere** — headings, buttons, labels, badges. No Title Case.
-- Buttons say what they do: "Sign in with atproto", "Save recipe", not
-  "Get started". Pending states swap to a present-progressive with a real ellipsis
-  character: "Fetching…", "Redirecting…".
-- Dialog titles are questions ending in `?`; confirm labels restate the verb
-  ("Leave", "Delete household"), never "OK"/"Yes".
-- Real typography: spaced em dashes, `·` middots, `…`, curly apostrophes.
-- `atproto` is always lowercase. `Bluesky` is capitalised.
-- Never hide the atproto-ness: users own their recipes, on their own PDS. Say so
-  plainly.
-- The noun joke is the tagline territory: "the pantry where the good stuff is
-  kept." Set the dictionary entry as **but·ter·y** _(noun)_.
-- Empty and unbuilt states explain and reassure rather than prompt. Unbuilt
-  features stay visible in the nav with a `soon` chip — the roadmap is part of the
-  copy.
+- **Buttons say what they do:** "Sign in with atproto", "Save recipe", not "Get started" or "Submit". Pending states use a present-progressive verb with a single ellipsis character: "Fetching…", "Redirecting…".
+- **Dialog titles are questions ending in `?`**; confirm labels restate the verb ("Leave", "Delete household"), never "OK" or "Yes".
+- **Real typography:** curly apostrophes and quotes, `·` middots for metadata separators, `…` ellipses, and spaced em dashes (`—`) when a dash is genuinely the clearest mark.
+- **Casing rules:** `atproto` is always lowercase. `Bluesky` is capitalised.
+- **Be direct about atproto:** users own their recipes on their own PDS. State it plainly without manifesto rhetoric.
+- **Tagline territory:** the noun definition (**but·ter·y** _(noun)_ — a pantry; a room where the good stuff is kept). Butter puns are capped at **one per screen**.
+- **Empty and unbuilt states:** explain what goes here and how to start in one or two plain sentences. Unbuilt features stay visible in the nav with a `soon` chip.
+
+### Anti-patterns (no "Claudisms")
+
+Avoid LLM-default prose habits across both UI copy and documentation:
+
+- **No negative-parallelism ("It's not X — it's Y") drama.** Don't define things by what they aren't ("This isn't a separate document, it's the markup itself", "Waiting isn't a chore — it's the easiest way in", "That's not a limitation, it's the point"). Just state what the thing is and what it does.
+- **No throat-clearing or self-important wind-ups.** Cut phrases like "The single most useful thing to know", "The tension worth naming", "Here is the point that confuses people most", "The whole argument", or "The whole point." Start with the substance.
+- **Don't over-explain mechanics in helper copy.** Users don't need a paragraph on soft-deletes, database history, or why two buttons are separated. Tell them the outcome in one crisp sentence: what happens to their recipe, list, or household.
+- **Don't force pantry/kitchen metaphors where plain words are clearer.** "Pantry" is `/household` and "recipe box" is your saved recipes. Don't stretch the metaphor into "half-full pantries", "stealing from the network", or "stocking the shelves" when "recipes" or "import" is clearer.
+- **Easy on the em dashes.** A spaced em dash is fine when joining a short aside, but don't chain them into every sentence as a substitute for periods, colons, or parentheses.
+
+### Docs voice (`services/docs`)
+
+- **Pragmatic field guide.** Keep the historical context, standards lineage, and real-world wire caveats, but write them as clear, grounded technical prose rather than a magazine essay.
+- **Lead with the facts.** Tables, examples, and concrete behavior come first; commentary earns its keep only when it saves someone a debugging session.
 
 ## Layout
 

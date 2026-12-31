@@ -40,7 +40,7 @@ export function AttributionCard({
       </div>
       <div className="flex flex-col gap-3 p-3.5">
         <p className="m-0 text-sm text-muted-foreground text-pretty">
-          Someone wrote this recipe and deserves the credit — and a public atproto record outlives this app. Yours? Pick <strong className="text-foreground">Original</strong>.
+          Credit where the recipe came from. If you wrote it yourself, pick <strong className="text-foreground">Original</strong>.
         </p>
         <div className="flex flex-col gap-2">
           <label htmlFor="f-attr" className="bt-label">
@@ -117,9 +117,7 @@ function LockedCard({ locked, onStartOver }: { locked: { name: string; url: stri
             <ExternalLink className="size-3 shrink-0" aria-hidden="true" />
           </a>
         </div>
-        <p className="m-0 text-sm text-muted-foreground text-pretty">
-          An imported recipe is credited to the page it came from, and that isn't editable — the source stays with the record.
-        </p>
+        <p className="m-0 text-sm text-muted-foreground text-pretty">Imported recipes stay credited to their original source URL.</p>
         {onStartOver && (
           <Button variant="ghost" size="sm" className="self-start" onClick={onStartOver}>
             Start over by hand

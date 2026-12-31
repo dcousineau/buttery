@@ -151,7 +151,7 @@ function PantryPage() {
       pushToast("Added to your box");
       return true;
     } catch {
-      push({ variant: "destructive", title: "That one didn't make it into the box. Try again." });
+      push({ variant: "destructive", title: "Couldn't add that to your box. Try again." });
       return false;
     } finally {
       setSavingRecipeId(null);
@@ -178,8 +178,8 @@ function PantryPage() {
             <h1 className="display-title m-0 text-3xl leading-[1.1] text-foreground sm:text-4xl">{isFresh ? "Welcome to the pantry" : "Your pantry"}</h1>
             <p className="mt-3 mb-0 max-w-[34rem] text-sm text-muted-foreground text-pretty sm:text-base">
               {isFresh
-                ? "The box is empty, which is the only real chore here. Bring the recipes you already cook — planning, shopping, the randomizer and cook mode are all ready and waiting on them."
-                : "What's cooking this week, what the household added lately, and a few things from the network worth stealing."}
+                ? "Your recipe box is empty. Bring in the recipes you already cook — the meal planner, shopping list, randomizer, and cook mode all build on them."
+                : "What's cooking this week, what your household added recently, and new recipes from the network."}
             </p>
           </header>
 

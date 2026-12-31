@@ -301,9 +301,9 @@ function MemberRow({ householdId, member, isOwner }: { householdId: string; memb
             checked={autoimportEnabled}
             disabled={!canEditAutoimport || autoimportPending}
             onChange={(e) => onAutoimportChange(e.target.checked)}
-            aria-label={`Autoimport My Recipes for ${label}`}
+            aria-label={`Auto-import public recipes for ${label}`}
           />
-          <span className="truncate">Autoimport My Recipes</span>
+          <span className="truncate">Auto-import public recipes</span>
         </label>
         {canEditAutoimport ? (
           <Button size="xs" variant="outline" disabled={backfillPending || autoimportPending} onClick={onBackfill}>
@@ -650,8 +650,8 @@ function CreateAnotherSection({ currentName }: { currentName: string }) {
       <DialogContent>
         <DialogTitle>Create another household?</DialogTitle>
         <DialogDescription>
-          You're already in <strong className="text-foreground">{currentName}</strong>. Most people only need one — a household is shared with everyone you invite, so you rarely
-          need a second.
+          You&rsquo;re already in <strong className="text-foreground">{currentName}</strong>. Only create a second household if you want a completely separate recipe box, meal
+          plan, and shopping list.
         </DialogDescription>
         <form onSubmit={onSubmit} className="mt-1 flex flex-col gap-3">
           <FieldGroup>
@@ -771,7 +771,7 @@ function DangerZone({ householdId, isOwner, memberCount }: { householdId: string
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
         title="Delete this household?"
-        description={`This soft-deletes the household for all ${memberCount} ${memberCount === 1 ? "member" : "members"} and revokes every pending invite. This can't be undone from the app.`}
+        description={`This deletes the household for all ${memberCount} ${memberCount === 1 ? "member" : "members"} and cancels any pending invites. Public recipes on atproto are untouched, but the household's meal plans, shopping list, and collections will be gone.`}
         confirmLabel="Delete household"
         destructive
         pending={pending}

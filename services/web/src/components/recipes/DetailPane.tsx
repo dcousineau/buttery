@@ -216,8 +216,8 @@ export function DetailPane({
   const autoimportLock = recipe.autoimportLock ?? null;
   const removeBlockedReason = autoimportLock
     ? autoimportLock.isSelf
-      ? "You published this recipe, and your Autoimport My Recipes setting keeps it in the box. Turn that off in household settings to remove it."
-      : `${autoimportLock.handle ?? "The person who published this"} published this recipe and is in this household with Autoimport My Recipes on, so it stays in the box.`
+      ? "You published this recipe, and your Auto-import public recipes setting keeps it in the box. Turn that off in household settings to remove it."
+      : `${autoimportLock.handle ?? "The person who published this"} published this recipe and has Auto-import public recipes turned on, so it stays in the box.`
     : null;
 
   /** The box list and this recipe's detail — the two entries every write here touches. */
@@ -332,7 +332,7 @@ export function DetailPane({
       // another session, or a pre-feature entry out of IndexedDB). Say why and
       // refetch, rather than closing the dialog as if the removal worked.
       if (!isAutoimportProtected(err)) throw err;
-      pushToast("That recipe stays in the box — its publisher has Autoimport My Recipes on.");
+      pushToast("That recipe stays in the box — its publisher has Auto-import public recipes turned on.");
       await invalidateBox();
     } finally {
       setRemoving(false);
@@ -609,8 +609,8 @@ export function DetailPane({
         title="Publish this recipe?"
         description={
           <>
-            This writes the recipe to your own atproto account{myHandle ? `, ${myHandle}` : ""} — a portable record on your PDS that any app on the network can read. Every future
-            update to it goes out from {myHandle ?? "your account"} too, whichever member of your household makes the edit. It’s hard to undo.
+            This writes the recipe to your atproto account{myHandle ? ` (${myHandle})` : ""} as a public record any app on the network can read. Future edits from anyone in your
+            household will also publish from {myHandle ?? "your account"}.
           </>
         }
         confirmLabel="Publish"
@@ -622,7 +622,7 @@ export function DetailPane({
         open={needsReauth}
         onOpenChange={setNeedsReauth}
         title="Buttery needs new permissions"
-        description="Publishing writes this recipe to your own atproto account, and that permission was added after you last signed in. Reconnect to grant it — you'll come back here and can publish again. The recipe stays private until then."
+        description="Publishing writes this recipe to your atproto account, which requires a permission added after you last signed in. Reconnect your account to grant it — the recipe stays private until you publish again."
         confirmLabel="Reconnect account"
         cancelLabel="Not now"
         pending={reauthPending}
@@ -727,7 +727,7 @@ function NoteEditor({ recipeId, initialBody, online }: { recipeId: string; initi
         </h2>
         <span className="inline-flex items-center gap-1 text-[0.6875rem] font-semibold text-muted-foreground">
           <EyeOff className="size-3" aria-hidden="true" />
-          Never leaves this household
+          Private to your household
           {/* Autosave status is a status message: announced politely, not focus-stealing. */}
           <span role="status" aria-live="polite" className="ml-1 opacity-70">
             {status === "saving" ? "· Saving…" : status === "saved" ? "· Saved" : ""}
@@ -748,7 +748,7 @@ function NoteEditor({ recipeId, initialBody, online }: { recipeId: string; initi
         onBlur={onBlur}
         readOnly={!online}
         title={online ? undefined : OFFLINE_WRITE_HINT}
-        placeholder={online ? "What you'd change next time — the oven that runs hot, the swap that worked." : OFFLINE_WRITE_HINT}
+        placeholder={online ? "Notes for next time — oven adjustments, ingredient swaps, or what worked." : OFFLINE_WRITE_HINT}
         className="text-[0.8125rem]"
       />
     </div>

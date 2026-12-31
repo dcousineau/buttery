@@ -63,10 +63,9 @@ function OfflineShell() {
     <div className="flex min-h-[60svh] flex-col items-center justify-center gap-3 px-6 text-center">
       <CloudOff className="size-10 text-muted-foreground" aria-hidden="true" />
       <div>
-        <h1 className="display-title m-0 text-lg text-foreground">You're offline</h1>
+        <h1 className="display-title m-0 text-lg text-foreground">You&rsquo;re offline</h1>
         <p className="mt-1 mb-0 max-w-prose text-sm text-muted-foreground">
-          Your recipe box, this week's plan and the shopping list are readable without a connection — as long as this phone has opened them at least once. Anything else needs the
-          network.
+          Your recipe box, meal plan, and shopping list work offline once you&rsquo;ve opened them on this device. Connect to the internet to load new pages.
         </p>
       </div>
     </div>

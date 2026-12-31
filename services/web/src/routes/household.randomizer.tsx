@@ -48,7 +48,7 @@ export const Route = createFileRoute("/household/randomizer")({
       // /household/recipes.
       context.queryClient.ensureQueryData(householdCollectionsQuery(context.householdId)),
     ]),
-  head: () => ({ meta: seo({ title: "Randomizer · Buttery", description: "Can't decide? Roll the dice, dinner picks itself." }) }),
+  head: () => ({ meta: seo({ title: "Randomizer · Buttery", description: "Pick a meal from your recipe box or the public network." }) }),
   errorComponent: OfflineRouteError,
   component: RandomizerPage,
 });
@@ -400,7 +400,7 @@ function RandomizerPage() {
             ) : (
               <div className="mx-auto flex max-w-[54rem] flex-col items-start gap-1.5 px-5 pt-8">
                 <h2 className="display-title m-0 text-lg text-foreground">Nothing drawn yet</h2>
-                <p className="m-0 text-sm text-muted-foreground">Set a filter or two if you like, then roll. Can't decide? Roll the dice, dinner picks itself.</p>
+                <p className="m-0 text-sm text-muted-foreground">Set a filter or two if you like, then roll the dice.</p>
               </div>
             )}
           </PaneBody>

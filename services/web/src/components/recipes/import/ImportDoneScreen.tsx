@@ -58,17 +58,17 @@ export function ImportDoneScreen({ state, importerLabel, householdName, onRestar
             Import complete
           </Badge>
           <h1 ref={heading} tabIndex={-1} className="display-title m-0 text-4xl/[1.08] outline-none">
-            {nothingAdded ? "Your box was already stocked" : "The pantry is stocked"}
+            {nothingAdded ? "Everything was already in your box" : "Import finished"}
           </h1>
           {nothingAdded ? (
             <p className="mt-3 mb-0 text-base text-pretty text-muted-foreground">
               Nothing new came out of {importerLabel} — all {outcome.total} {outcome.total === 1 ? "recipe" : "recipes"} were already in{" "}
-              <strong className="text-foreground">{householdName}</strong> or left behind on purpose. Nothing was written, nothing was changed, and nothing was published.
+              <strong className="text-foreground">{householdName}</strong> or skipped. Nothing was changed or published.
             </p>
           ) : (
             <p className="mt-3 mb-0 text-base text-pretty text-muted-foreground">
-              {added} {added === 1 ? "recipe" : "recipes"} from {importerLabel} are in <strong className="text-foreground">{householdName}</strong>. They're private to your
-              household — nothing was published to the network. Open any one and publish it yourself when you're ready.
+              {added} {added === 1 ? "recipe" : "recipes"} from {importerLabel} are now in <strong className="text-foreground">{householdName}</strong>. Imported recipes start out
+              private to your household — open any recipe to publish it when you're ready.
             </p>
           )}
         </div>

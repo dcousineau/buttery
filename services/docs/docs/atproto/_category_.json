@@ -6,6 +6,6 @@
   "link": {
     "type": "generated-index",
     "title": "ATProto",
-    "description": "How Buttery uses the AT Protocol — lexicons, records, and the gaps between what the schema says and what the network actually returns."
+    "description": "How Buttery stores recipes on the AT Protocol, the exchange.recipe.* lexicons, and how live records behave on the network."
   }
 }

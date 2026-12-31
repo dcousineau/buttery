@@ -404,7 +404,7 @@ function GroceryListPage() {
         open={confirmClearPurchased}
         onOpenChange={setConfirmClearPurchased}
         title="Clear the purchased items?"
-        description={`${checked === 1 ? "One item is" : `${checked} items are`} in the cart. Clearing takes them off the list for everyone and keeps them as history — the recipes they came from are untouched.`}
+        description={`This removes ${checked === 1 ? "the 1 checked item" : `all ${checked} checked items`} from the list for everyone. The recipes they came from are untouched.`}
         confirmLabel="Clear purchased"
         onConfirm={clearPurchased}
       />
@@ -413,7 +413,7 @@ function GroceryListPage() {
         open={confirmClearAll}
         onOpenChange={setConfirmClearAll}
         title="Clear the whole list?"
-        description={`${items.length === 1 ? "The one item on the list comes off" : `All ${items.length} items come off`} — checked or not, for everyone. They are kept as history rather than deleted, and the recipes they came from are untouched.`}
+        description={`This removes ${items.length === 1 ? "the 1 item" : `all ${items.length} items`} from the list for everyone, checked or not. The recipes they came from are untouched.`}
         confirmLabel="Clear all"
         onConfirm={clearAll}
       />
@@ -422,7 +422,7 @@ function GroceryListPage() {
         open={confirmDeleteAll}
         onOpenChange={setConfirmDeleteAll}
         title="Delete everything on the list?"
-        description={`${items.length === 0 ? "Everything already cleared goes" : items.length === 1 ? "The one item on the list goes, along with anything already cleared" : `All ${items.length} items go, along with anything already cleared`} — this is the one that does not keep them. The recipes they came from are untouched, so you can add them back.`}
+        description={`This permanently deletes ${items.length === 0 ? "all previously cleared items" : items.length === 1 ? "the 1 item on the list and any previously cleared items" : `all ${items.length} items on the list and any previously cleared items`}. The recipes they came from are untouched.`}
         confirmLabel="Delete everything"
         destructive
         onConfirm={deleteAll}

@@ -29,7 +29,7 @@ export const Route = createFileRoute("/tip-jar")({
   head: () => ({
     meta: seo({
       title: "Tip Jar · Buttery",
-      description: "Buttery is free to use. If you think it's worth something, the tip jar is here — one time or monthly, whatever you feel is fair.",
+      description: "Buttery is free to use. If you find it useful in your kitchen, you can leave a one-time or monthly tip.",
     }),
   }),
   component: TipJarPage,
@@ -46,41 +46,31 @@ function TipJarPage() {
   return (
     <LegalPage eyebrow="Pay what you like" title="Tip Jar" ail={4}>
       <p>
-        Buttery is free to use, and every feature is there for everyone, whether you put something in this jar or not. Tipping doesn&rsquo;t unlock anything, and not tipping
-        doesn&rsquo;t cost you anything.
+        Buttery is free to use, with every feature open to everyone. I build it in my spare time because my partner and I wanted a recipe box we would actually use in our kitchen.
       </p>
-      <p>
-        I build Buttery in my spare time because my partner and I wanted a recipe box we would actually use. If it has earned a spot in your kitchen and you would like to chip in,
-        I would be glad to have it.
-      </p>
+      <p>If Buttery has earned a spot on your counter and you want to chip in toward the hosting bill, thank you.</p>
 
       <h2>What&rsquo;s a fair tip?</h2>
       <p>
-        Whatever you think Buttery is worth. One time or every month, a couple of dollars or the price of a cookbook — you pick the number, and I am happy with it. If that number
-        is zero, that is genuinely fine: use the app, cook something good.
+        Whatever feels right to you — a one-time coffee, a couple of dollars a month, or the price of a used cookbook. And if the right number for you is zero, please keep using
+        the app and cook something good.
       </p>
 
       <h2>Where it goes</h2>
-      <p>
-        Into keeping Buttery running — hosting, the database, image storage, the domain — and past that, into the time it takes to build the next thing. There is no company here,
-        no investors, and no runway to extend. Just me and a hosting bill.
-      </p>
+      <p>Tips cover the monthly costs of running Buttery (servers, database, image storage, and domains) and help support ongoing development.</p>
 
       <TipJarSlot />
 
       <h2>Other ways to help</h2>
-      <p>All of these are worth as much to me as money, and none of them cost anything:</p>
       <ul>
-        <li>Tell someone who cooks about Buttery.</li>
+        <li>Tell a friend who cooks about Buttery.</li>
         <li>
-          File a bug or an idea on <LegalLink href="https://github.com/dcousineau/buttery">the repository</LegalLink>.
+          Report a bug or suggest an improvement on <LegalLink href="https://github.com/dcousineau/buttery">GitHub</LegalLink>.
         </li>
         <li>
-          Say hi on Bluesky at <LegalLink href="https://bsky.app/profile/dcousineau.com">@dcousineau.com</LegalLink>.
+          Say hello on Bluesky at <LegalLink href="https://bsky.app/profile/dcousineau.com">@dcousineau.com</LegalLink>.
         </li>
       </ul>
-
-      <p>Thanks for reading this far — and thanks for cooking with Buttery.</p>
     </LegalPage>
   );
 }
@@ -96,7 +86,7 @@ function TipJarSlot() {
     <Card size="lg" className="my-2">
       <CardHeader>
         <CardTitle>Buy me a coffee</CardTitle>
-        <CardDescription>Tips are handled by Buy Me a Coffee, on my personal page — one time or monthly, in whatever amount you choose.</CardDescription>
+        <CardDescription>Processed through Buy Me a Coffee as a one-time or monthly tip in any amount.</CardDescription>
       </CardHeader>
       <CardContent>
         <a href={BUY_ME_A_COFFEE_URL} target="_blank" rel="noopener" className="inline-block rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50">

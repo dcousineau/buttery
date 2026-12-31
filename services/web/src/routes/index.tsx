@@ -54,30 +54,27 @@ function App() {
       <RecentRecipes recipes={recipes} />
 
       <section id="features" className="mt-16">
-        <h2 className="display-title m-0 text-2xl text-foreground sm:text-3xl">Stocking the pantry</h2>
-        <p className="mt-3 max-w-xl text-sm text-muted-foreground sm:text-base">Everything on the shelf is ready to use.</p>
+        <h2 className="display-title m-0 text-2xl text-foreground sm:text-3xl">What's in the pantry</h2>
+        <p className="mt-3 max-w-xl text-sm text-muted-foreground sm:text-base">Tools built for planning the week, shopping the aisles, and cooking without touching your phone.</p>
         <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           <FeatureCard
             icon={<AtSign />}
             title="Built on atproto"
-
-            blurb="Recipes live as atproto records in the atmosphere — yours to keep, yours to take anywhere."
+            blurb="Your recipes are stored as portable atproto records in your own account. Keep them forever and take them to any app that speaks the lexicon."
           />
           <FeatureCard
             icon={<CookingPot />}
             title="Cook mode"
-
-            blurb="The whole point. Recipes rendered huge and glare-proof for the counter — no sleep, no scrolling with buttery thumbs."
+            blurb="Full-screen, high-contrast steps and ingredients designed to be read from across the counter. Your screen stays awake while you cook."
           />
-          <FeatureCard icon={<CalendarRange />} title="Meal planner" blurb="Lay the week out on the table before it starts." />
+          <FeatureCard icon={<CalendarRange />} title="Meal planner" blurb="Map out breakfast, lunch, and dinner for the week ahead, or copy last week's plan in one tap." />
           <FeatureCard
             icon={<ShoppingBasket />}
             title="Shopping list"
-
-            blurb="Send a recipe or the whole week to one running household list — duplicates merged, grouped by aisle for the store."
+            blurb="Send a single recipe or a whole week's plan to a shared household list. Duplicate ingredients merge automatically and sort by grocery aisle."
           />
-          <FeatureCard icon={<Dices />} title="Randomizer" blurb="Can't decide? Roll the dice, dinner picks itself." />
-          <FeatureCard icon={<FolderLock />} title="Private collections" blurb="Sort recipes into collections only you (or your chosen few) can open." />
+          <FeatureCard icon={<Dices />} title="Randomizer" blurb="Filter by time, diet, or what's in the fridge, then roll the dice to pick tonight's dinner." />
+          <FeatureCard icon={<FolderLock />} title="Collections" blurb="Organize recipes into public or household-only collections." />
         </div>
       </section>
     </div>

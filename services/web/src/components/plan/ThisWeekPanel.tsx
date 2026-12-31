@@ -306,7 +306,7 @@ function PreferencesCard({ week, onSaved, onError, writable }: { week: PlanWeek;
         </Select>
       </label>
 
-      <p className={NOTE}>Both are household-wide. Changing the week start re-buckets the grid — it never moves a meal.</p>
+      <p className={NOTE}>Applies to the whole household. Changing the start day shifts the calendar view without moving planned meals.</p>
     </div>
   );
 }
