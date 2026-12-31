@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 210" stroke-linecap="round" stroke-linejoin="round">
+<title>Buttery</title>
+<path fill="#FFF6E3" stroke="#FFF6E3" stroke-width="16" d="M69 99C30 96 6 116 19 132C31 147 58 134 71 149C88 168 77 186 127 189C161 191 174 171 205 170C246 169 230 141 252 132C273 123 302 131 305 104C308 83 277 71 247 79Z"/>
+<path fill="#FFF6E3" stroke="#FFF6E3" stroke-width="16" d="M66 88L67 119Q67 136 94 138L138 155C178 172 216 144 207 112L252 95L253 48Z"/>
+<path fill="#FFF6E3" stroke="#FFF6E3" stroke-width="16" d="M75 77L171 20Q185 12 205 19L235 30C277 46 244 81 195 73Q187 72 193 77C235 106 177 138 134 121L79 101Q54 92 75 77Z"/>
+<path fill="#FFD84D" stroke="#2A1E12" stroke-width="6" d="M69 99C30 96 6 116 19 132C31 147 58 134 71 149C88 168 77 186 127 189C161 191 174 171 205 170C246 169 230 141 252 132C273 123 302 131 305 104C308 83 277 71 247 79Z"/>
+<path fill="#FFD84D" d="M66 88L67 119Q67 136 94 138L138 155C178 172 216 144 207 112L252 95L253 48Z"/>
+<path fill="#F0BD1F" d="M167 123Q209 117 190 74L253 48L252 92Q253 111 208 113Q212 150 167 157Z"/>
+<path fill="none" stroke="#2A1E12" stroke-width="6" d="M66 88L67 116Q67 132 83 135M129 152C164 170 212 150 208 122L207 96M228 110Q253 106 253 90L253 48"/>
+<path fill="#FFE9A0" stroke="#2A1E12" stroke-width="6" d="M75 77L171 20Q185 12 205 19L235 30C277 46 244 81 195 73Q187 72 193 77C235 106 177 138 134 121L79 101Q54 92 75 77Z"/>
+<g transform="translate(128 83) scale(1)">
+<path fill="none" stroke="#2A1E12" stroke-width="4.5" d="M-14 2Q-7 -7 10 -5"/>
+<path fill="none" stroke="#FFFDF4" stroke-width="4" d="M-4 7Q6 7 12 2"/>
+</g>
+<g transform="translate(197 43) scale(0.92)">
+<path fill="none" stroke="#2A1E12" stroke-width="4.5" d="M-14 2Q-7 -7 10 -5"/>
+<path fill="none" stroke="#FFFDF4" stroke-width="4" d="M-4 7Q6 7 12 2"/>
+</g>
+<path fill="none" stroke="#FFFDF4" stroke-width="5" d="M88 84L151 47M163 40L169 37M33 121Q42 114 55 114M101 168Q108 176 125 176M275 115L284 112"/>
+<path fill="none" stroke="#FFE9A0" stroke-width="5" d="M86 114Q86 122 91 123"/>
+</svg>

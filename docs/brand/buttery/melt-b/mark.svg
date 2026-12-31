@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 210" stroke-linecap="round" stroke-linejoin="round">
+<title>Buttery</title>
+<g transform="translate(3 5) scale(1)">
+<path fill="#2A1E12" stroke="#2A1E12" stroke-width="6" d="M74 103C48 100 14 109 14 130C14 148 40 150 63 148C98 145 82 185 140 188C205 193 208 153 245 151C284 149 309 129 284 117C268 109 310 105 297 85C289 73 270 72 246 77Z"/>
+</g>
+<path fill="#FFD84D" stroke="#2A1E12" stroke-width="6" d="M74 103C48 100 14 109 14 130C14 148 40 150 63 148C98 145 82 185 140 188C205 193 208 153 245 151C284 149 309 129 284 117C268 109 310 105 297 85C289 73 270 72 246 77Z"/>
+<path fill="#FFD84D" d="M66 88L67 119Q67 136 94 138L138 155C178 172 216 144 207 112L252 95L253 48Z"/>
+<path fill="#F0BD1F" d="M167 123Q209 117 190 74L253 48L252 92Q253 111 208 113Q212 150 167 157Z"/>
+<path fill="none" stroke="#2A1E12" stroke-width="6" d="M66 88L67 116Q67 132 83 135M129 152C164 170 212 150 208 122L207 96M228 110Q253 106 253 90L253 48"/>
+<path fill="#FFE9A0" stroke="#2A1E12" stroke-width="6" d="M75 77L171 20Q185 12 205 19L235 30C277 46 244 81 195 73Q187 72 193 77C235 106 177 138 134 121L79 101Q54 92 75 77Z"/>
+<g transform="translate(128 83) scale(1)">
+<path fill="none" stroke="#2A1E12" stroke-width="4.5" d="M-14 2Q-7 -7 10 -5"/>
+<path fill="none" stroke="#FFFDF4" stroke-width="4" d="M-4 7Q6 7 12 2"/>
+</g>
+<g transform="translate(197 43) scale(0.92)">
+<path fill="none" stroke="#2A1E12" stroke-width="4.5" d="M-14 2Q-7 -7 10 -5"/>
+<path fill="none" stroke="#FFFDF4" stroke-width="4" d="M-4 7Q6 7 12 2"/>
+</g>
+<path fill="none" stroke="#FFFDF4" stroke-width="5" d="M88 84L151 47M163 40L169 37M32 124Q39 117 52 117M112 168Q122 176 141 176M253 137L262 134"/>
+<path fill="none" stroke="#FFE9A0" stroke-width="5" d="M86 114Q86 122 91 123"/>
+</svg>

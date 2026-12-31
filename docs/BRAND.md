@@ -204,15 +204,35 @@ breathes. Built in CSS (`.gingham` — two overlapping repeating gradients), nev
 an image. If a future screen wants a full tablecloth moment (e.g. empty states),
 content sits on `--paper` cards on top of it.
 
-## The butter stick
+## Logo and icon
 
-The mascot/mark: a flat pop-art stick of butter (SVG,
-`src/components/ButterStick.tsx`) — yellow front, pale top, ink outlines, "BUTTER"
-on the wrapper. Appears in the header wordmark (small) and hero (large). Don't
-redraw it per-page; reuse the component.
+![Buttery logo sheet with the Sketch B, Soft icon and three interchangeable melts](brand/buttery/logo-sheet.svg)
 
-**This mark is a placeholder.** Where a final identity is needed, set the wordmark
-"Buttery" in Alfa Slab One instead of shipping the stick as a logo.
+**Keep the Sketch B. Play with the melt.** The sideways pat of butter, open
+dimples and Alfa Slab One wordmark with its red period give Buttery its identity.
+The puddle underneath can change. We encourage contributors to reshape it to
+fit a particular space. Move the puddle highlights and shadow with its edge.
+
+Reusing one melt everywhere is equally welcome. The app can pick one and keep
+it. Contributors and agents can freely swap melts between uses without having
+to invent a new one or rotate them at runtime.
+
+| Melt        | SVGs                                                                 |
+| ----------- | -------------------------------------------------------------------- |
+| A · Rounded | [Wide, soft lobes](brand/buttery/melt-a/)                            |
+| B · Rippled | [An extra ripple on the right](brand/buttery/melt-b/)                |
+| C · Compact | [Close to the pat, the default in the asset package](brand/buttery/) |
+
+Each set contains `mark.svg`, `hero.svg`, `menu.svg` and `banner.svg` with
+matching `-toasted.svg` versions. Reserve the [Soft icon](brand/buttery/icon.svg)
+for browser favicons only. Keep its gold dimples and thin solid ink sides.
+Use the full Sketch B with its puddle for Apple touch icons, PWA icons,
+shortcuts and narrow headers. The app uses the Compact melt.
+
+Run `pnpm brand:build` from the workspace root after changing the
+[logo package](brand/buttery/index.html). Commit the regenerated web and docs
+assets together. Apple icons use opaque cream squares with room for system
+corner rounding. Maskable icons leave extra room around the whole puddle.
 
 ## Iconography
 

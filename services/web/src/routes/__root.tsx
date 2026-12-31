@@ -65,24 +65,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         rel: "stylesheet",
         href: appCss,
       },
-      // The manifest has existed in `public/` since the CRA days, linked from
-      // nowhere — so nothing was installable. This line is what turns it on.
       { rel: "manifest", href: "/manifest.json" },
-      // iOS ignores the manifest's icons entirely; this is the one it uses.
-      //
-      // The *non*-maskable art, deliberately. A maskable icon carries ~20% of
-      // safe-zone padding so that Android can crop it to a circle, a squircle or
-      // a rounded square without losing the mark — and iOS applies no mask at
-      // all beyond its own corner rounding, so it would render that padding as
-      // dead space and the butter block would sit visibly smaller than every
-      // icon beside it on the home screen (measured: the mark spans 60% of the
-      // maskable canvas against 75% of this one). `logo192.png` already exists
-      // and is the right art; its own corner radius (~11%) is well inside the
-      // squircle iOS clips to (~22%), so the transparent corners never show as
-      // the black iOS composites transparency onto. 192 rather than Apple's
-      // nominal 180 — iOS downscales, and inventing a third icon file to save a
-      // resample is not worth a new asset.
-      { rel: "apple-touch-icon", href: "/logo192.png" },
+      { rel: "icon", type: "image/x-icon", href: "/favicon.ico" },
+      { rel: "icon", type: "image/png", sizes: "32x32", href: "/favicon.png" },
+      { rel: "icon", type: "image/svg+xml", sizes: "any", href: "/favicon.svg" },
+      // Opaque, full-bleed artwork. iOS applies its own corner mask.
+      { rel: "apple-touch-icon", sizes: "120x120", href: "/apple-touch-icon-120x120.png" },
+      { rel: "apple-touch-icon", sizes: "152x152", href: "/apple-touch-icon-152x152.png" },
+      { rel: "apple-touch-icon", sizes: "167x167", href: "/apple-touch-icon-167x167.png" },
+      { rel: "apple-touch-icon", sizes: "180x180", href: "/apple-touch-icon.png" },
     ],
   }),
   shellComponent: RootDocument,

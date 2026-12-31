@@ -422,14 +422,17 @@ middot `·` as a metadata separator and `—` in prose.
 
 ## Logo & mark
 
-`components/brand/ButterStick.jsx` is ported verbatim (geometry, strokes, fills)
-from `src/components/ButterStick.tsx`: a flat stick of butter, ink outlines,
-"BUTTER" in Alfa Slab One on the wrapper. `assets/` holds the derived favicons,
-PWA icons and OG image copied from `services/web/public/`.
+Use the Sketch B and the thin Soft icon from the repository's
+`docs/brand/buttery/`. See the logo sheet and the logo section in
+`docs/BRAND.md`. The wrapped butter stick is a legacy illustration.
 
-> **The mark is a placeholder.** The source repo says so explicitly, and the user
-> confirmed it. Do not treat it as final brand identity; where a real logo is
-> needed, set the wordmark "Buttery" in Alfa Slab One instead.
+Keep the sideways Sketch B consistent. Feel free to reshape the puddle to
+fit the placement or swap in A (Rounded), B (Rippled) or C (Compact).
+The package uses C by default and provides matching files under melt-a/
+and melt-b/. Variation is encouraged and optional. Reusing one melt across
+the app is welcome. Use the Soft icon only for browser favicons. Use the full
+Sketch B with its melt for Apple touch icons, PWA icons, shortcuts and
+narrow headers. Regenerate assets with `pnpm brand:build`.
 
 ## Intentional additions
 
