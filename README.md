@@ -1,4 +1,4 @@
-# Buttery
+# ![Buttery](docs/brand/buttery/banner.svg)
 
 Your recipes, your pantry — kept as portable [atproto](https://atproto.com) records you can take anywhere. Buttery is a [TanStack Start](https://tanstack.com/start) web app backed by Postgres, with a background pipeline that syncs recipe records from the atmosphere.
 

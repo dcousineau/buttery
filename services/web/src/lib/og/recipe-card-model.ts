@@ -29,7 +29,7 @@ import type { RecipeDetailData } from "#/lib/api";
  * never reaches a link that was shared last month. Bumping retires every cached
  * image everywhere at once — browser caches, the CDN, and Redis.
  */
-export const OG_VERSION = 1;
+export const OG_VERSION = 2;
 
 export interface RecipeOgModel {
   id: string;

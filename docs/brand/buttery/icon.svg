@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" stroke-linecap="round" stroke-linejoin="round">
+<title>Buttery</title>
+<g transform="translate(0 2)">
+<path fill="#2A1E12" stroke="#2A1E12" stroke-width="2.3" d="M4 14L18 5Q21 3 25 5L28 7C33 11 27 16 21 15C27 20 18 26 12 23L5 20Q0 18 4 14Z"/>
+</g>
+<path fill="#FFE9A0" stroke="#2A1E12" stroke-width="2.3" d="M4 14L18 5Q21 3 25 5L28 7C33 11 27 16 21 15C27 20 18 26 12 23L5 20Q0 18 4 14Z"/>
+<path fill="none" stroke="#F0BD1F" stroke-width="3.6" d="M9 17L13 15M19 11L22 10"/>
+</svg>

@@ -8,6 +8,7 @@ const config: Config = {
   title: "Buttery Docs",
   tagline: "Documentation for Buttery",
   favicon: "img/favicon.ico",
+  headTags: [{ tagName: "link", attributes: { rel: "apple-touch-icon", href: "/img/apple-touch-icon.png", sizes: "180x180" } }],
 
   // Future flags, see https://docusaurus.io/docs/api/docusaurus-config#future
   future: {
@@ -68,14 +69,15 @@ const config: Config = {
   ],
 
   themeConfig: {
+    image: "img/og-image.png",
     colorMode: {
       respectPrefersColorScheme: true,
     },
     navbar: {
-      title: "Buttery",
       logo: {
-        alt: "Buttery Logo",
+        alt: "Buttery",
         src: "img/logo.svg",
+        srcDark: "img/logo-toasted.svg",
       },
       items: [
         {

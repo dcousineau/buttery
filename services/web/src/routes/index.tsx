@@ -4,7 +4,7 @@ import { listRecentRecipes, type RecipeCardData, resolveHomeRedirect } from "#/l
 import { MetaRow, PublisherLink } from "#/components/recipes/RecipeMeta";
 import { SourceLink } from "#/components/recipes/SourceLink";
 import { formatPublished } from "../lib/format";
-import ButterStick from "../components/ButterStick";
+import { ButteryLogo } from "../components/ButteryLogo";
 import AtprotoProviderCycle from "../components/AtprotoProviderCycle";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
@@ -48,7 +48,7 @@ function App() {
             </Button>
           </div>
         </div>
-        <ButterStick label="A pop-art stick of butter" className="w-52 shrink-0 self-center sm:w-64" />
+        <ButteryLogo variant="mark" />
       </section>
 
       <RecentRecipes recipes={recipes} />

@@ -23,6 +23,7 @@
  * docs/BRAND.md are restated as literals in `BRAND` below.
  */
 import { createHash } from "node:crypto";
+import menuSvg from "../../../../../docs/brand/buttery/menu.svg?raw";
 import { OG_VERSION, clamp, recipeOgModel, recipeOgVersion } from "#/lib/og/recipe-card-model";
 import { ogFonts } from "./fonts";
 import type { RecipeOgModel } from "#/lib/og/recipe-card-model";
@@ -37,7 +38,6 @@ const BRAND = {
   paper: "#FFFDF4",
   ink: "#2A1E12",
   butter: "#FFD84D",
-  red: "#E2231A",
   mutedInk: "#6B5B46",
 } as const;
 
@@ -207,10 +207,7 @@ function ogElement(model: RecipeOgModel, heroDataUri: string | null) {
           ) : null}
 
           <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between" }}>
-            {/* Wordmark with the crocker-red period, as on the static OG image. */}
-            <div style={{ display: "flex", fontFamily: "Alfa Slab One", fontSize: 34, color: BRAND.ink }}>
-              Buttery<span style={{ color: BRAND.red }}>.</span>
-            </div>
+            <img src={`data:image/svg+xml;base64,${Buffer.from(menuSvg).toString("base64")}`} width={192} height={42} alt="Buttery" />
             {model.publishedBy ? <div style={{ fontSize: 22, color: BRAND.mutedInk }}>{clamp(model.publishedBy, 34)}</div> : null}
           </div>
         </div>

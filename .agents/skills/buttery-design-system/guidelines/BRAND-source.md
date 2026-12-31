@@ -130,11 +130,19 @@ strip, section dividers). Cream stays dominant so recipe content breathes. Built
 wants a full tablecloth moment (e.g. empty states), content sits on `--paper` cards on
 top of it.
 
-## The butter stick
+## Logo & mark
 
-The mascot/mark: a flat pop-art stick of butter (SVG, `src/components/ButterStick.tsx`)
-— yellow front, pale top, ink outlines, "BUTTER" on the wrapper. Appears in the header
-wordmark (small) and hero (large). Don't redraw it per-page; reuse the component.
+Use the Sketch B and the thin Soft icon from the repository's
+`docs/brand/buttery/`. See the logo sheet and the logo section in
+`docs/BRAND.md`. The wrapped butter stick is a legacy illustration.
+
+Keep the sideways Sketch B consistent. Feel free to reshape the puddle to
+fit the placement or swap in A (Rounded), B (Rippled) or C (Compact).
+The package uses C by default and provides matching files under melt-a/
+and melt-b/. Variation is encouraged and optional. Reusing one melt across
+the app is welcome. Use the Soft icon only for browser favicons. Use the full
+Sketch B with its melt for Apple touch icons, PWA icons, shortcuts and
+narrow headers. Regenerate assets with `pnpm brand:build`.
 
 ## Voice & copy
 
