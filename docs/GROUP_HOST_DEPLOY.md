@@ -8,13 +8,31 @@ file. The host's own guide is
 
 Do these steps **before** deploying a web build that creates households.
 
+## Environments
+
+`.railway/railway.ts` serves every environment, and each gets its own group host,
+volume, keys and households. The names follow the environment's host:
+
+| Environment | Host answers at                  | Households get                  |
+| ----------- | -------------------------------- | ------------------------------- |
+| production  | `groups.buttery.recipes`         | `@name.buttery.recipes`         |
+| staging     | `groups.staging.buttery.recipes` | `@name.staging.buttery.recipes` |
+
+The steps below are written for production. For another environment, pass
+`--environment <name>` to every `railway` command and swap the names. Staging needs
+its own DNS records (`groups.staging`, `*.staging`, and their challenge and ownership
+records). In a brand-new environment the host's two domains are left out of the
+bootstrap apply, like the web service's: after it, register each with
+`railway domain <host> --service group-host --environment <name>`, then apply again
+(see `docs/STAGING.md`).
+
 ## 1. Plan and apply
 
 From the repo root, logged in to Railway (`railway login`) and linked to `buttery` /
 `production`:
 
 ```sh
-railway config plan
+railway config plan --environment production
 ```
 
 Expect these additions and nothing destructive:
@@ -28,7 +46,7 @@ removes the `buttery.recipes` domain** from `buttery`: it exists in Railway but 
 file. Then:
 
 ```sh
-railway config apply
+railway config apply --environment production
 ```
 
 The host starts, and writes its keys, before any DNS exists. That is fine.
