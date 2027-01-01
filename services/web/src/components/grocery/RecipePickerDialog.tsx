@@ -1,10 +1,11 @@
+import { LoadingState, ErrorState, EmptyState } from "#/components/ui/patterns";
+import { SearchField } from "#/components/ui/controls";
 import { useEffect, useRef, useState } from "react";
 import { BookOpenText, UtensilsCrossed } from "lucide-react";
 import { type HouseholdRecipeRow, listHouseholdRecipes } from "#/lib/api";
 import { Button } from "#/components/ui/button";
 import { CheckboxRow } from "#/components/ui/checkbox";
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "#/components/ui/dialog";
-import { Input } from "#/components/ui/input";
+import { Dialog, DialogClose, ResponsiveDialog, DialogDescription, DialogFooter, DialogTitle } from "#/components/ui/dialog";
 
 /**
  * Pick several boxed recipes at once, then hand them to the add preview (D3's
@@ -75,11 +76,11 @@ export function RecipePickerDialog({ open, onClose, onPicked }: RecipePickerDial
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && close()}>
-      <DialogContent size="lg">
+      <ResponsiveDialog size="lg">
         <DialogTitle>Which recipes?</DialogTitle>
         <DialogDescription>Pick as many as you like — you’ll see what lands on the list before anything is added.</DialogDescription>
 
-        <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search your box" aria-label="Search your box" />
+        <SearchField value={query} onValueChange={setQuery} label="Search your box" />
 
         <div className="flex max-h-[18rem] flex-col gap-1 overflow-auto pr-0.5">
           {matches.map((row) => (
@@ -88,23 +89,19 @@ export function RecipePickerDialog({ open, onClose, onPicked }: RecipePickerDial
             </CheckboxRow>
           ))}
 
-          {matches.length === 0 && (
-            <div className="flex flex-col items-center gap-1 px-6 py-10 text-center">
-              <UtensilsCrossed className="size-8 text-muted-foreground" aria-hidden="true" />
-              {box === null && !failed ? (
-                <p className="m-0 text-xs text-muted-foreground">Fetching your box…</p>
-              ) : failed ? (
-                <p className="m-0 text-xs text-muted-foreground">Your box didn’t load. Close this and try again.</p>
-              ) : query ? (
-                <p className="m-0 text-xs text-muted-foreground">Nothing in your box matches that.</p>
-              ) : (
-                <>
-                  <p className="m-0 text-[0.8125rem] font-bold text-foreground">Your box is empty</p>
-                  <p className="m-0 text-xs text-muted-foreground">Add a recipe first and it’ll show up here.</p>
-                </>
-              )}
-            </div>
-          )}
+          {matches.length === 0 &&
+            (box === null && !failed ? (
+              <LoadingState>Fetching your box…</LoadingState>
+            ) : failed ? (
+              <ErrorState>Your box didn’t load. Close this and try again.</ErrorState>
+            ) : (
+              <EmptyState
+                variant="compact"
+                icon={<UtensilsCrossed className="size-8" />}
+                title={query ? "Nothing in your box matches that." : "Your box is empty"}
+                description={query ? undefined : "Add a recipe first and it’ll show up here."}
+              />
+            ))}
         </div>
 
         <DialogFooter>
@@ -123,7 +120,7 @@ export function RecipePickerDialog({ open, onClose, onPicked }: RecipePickerDial
             {count === 0 ? "Pick some recipes" : `Preview ${count} ${count === 1 ? "recipe" : "recipes"}`}
           </Button>
         </DialogFooter>
-      </DialogContent>
+      </ResponsiveDialog>
     </Dialog>
   );
 }

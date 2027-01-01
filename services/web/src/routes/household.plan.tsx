@@ -1,3 +1,6 @@
+import { PaneTitleBar } from "#/components/ui/layout";
+import { StatusBanner } from "#/components/ui/patterns";
+import { SegmentedControl } from "#/components/ui/controls";
 import { createFileRoute } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
@@ -38,8 +41,8 @@ import { findEntry, optimisticNoteEntry, optimisticRecipeEntry } from "#/compone
 import { Button } from "#/components/ui/button";
 import { Pane, PaneBody, PaneHeader, PaneScroller } from "#/components/ui/pane";
 import { Toast, ToastViewport, useToasts } from "#/components/ui/toast";
-import { useIsMobile } from "#/lib/hooks/use-mobile";
-import { cn } from "#/lib/utils";
+import { useElementSize } from "@mantine/hooks";
+
 import { seo } from "#/lib/seo";
 
 /**
@@ -97,7 +100,11 @@ function PlanPage() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const queryClient = useQueryClient();
-  const isMobile = useIsMobile();
+  // The grid and the modal sheet have different behavior and focus management.
+  // Measure the entire pane so opening the panel cannot change its own breakpoint.
+  const { ref: paneRef, width } = useElementSize<HTMLDivElement>();
+  const sheet = width < 1040;
+  const compact = width < 768;
   const online = useIsOnline();
   const { toasts, push, dismiss, pauseAll, resumeAll } = useToasts(4000);
   const { posthog } = useAnalytics();
@@ -344,10 +351,10 @@ function PlanPage() {
     setDragOverSlot,
   };
 
-  // D16: below `md` the week grid cannot be made readable, so the days agenda is
+  // D16: below 768px of usable width the week grid cannot be made readable, so the days agenda is
   // the only layout and the toggle is absent rather than disabled. The URL is
   // left alone — rotating a tablet back to landscape restores the chosen view.
-  const view = isMobile ? "days" : (search.view ?? "week");
+  const view = compact ? "days" : (search.view ?? "week");
   const panelOpen = search.panel === true;
   const isEmpty = week.emptySlotCount === 28;
   const isNextWeek = week.weekStart === shiftWeeks(weekStartFor(week.today, week.weekStartDay), 1);
@@ -370,7 +377,7 @@ function PlanPage() {
 
   return (
     <PlanActionsProvider value={actions}>
-      <Pane>
+      <Pane ref={paneRef}>
         <section className="flex min-h-0 min-w-0 flex-1 flex-col">
           <PaneScroller>
             {/* Below `md` the title steps down, the week label loses its 9rem
@@ -379,51 +386,50 @@ function PlanPage() {
             and the floor wins that argument — so the title takes the full row
             to itself and the controls get the next one, which is a cleaner
             break than letting the panel toggle wrap off on its own. */}
-            <PaneHeader className="flex flex-wrap items-center gap-x-2 gap-y-2 px-3 py-2.5 md:gap-x-2.5 md:px-4">
-              <h1 className="display-title m-0 w-full text-base leading-[1.1] md:w-auto md:text-[1.625rem]">Meal plan</h1>
-
-              <div role="group" aria-label="Layout" className="hidden overflow-hidden rounded-lg border-2 border-border shadow-pop-sm md:flex">
-                <button
-                  type="button"
-                  aria-pressed={view === "week"}
-                  onClick={() => setView("week")}
-                  className={cn(
-                    "inline-flex h-7 items-center gap-1.5 px-2.5 text-xs font-semibold focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
-                    view === "week" ? "bg-primary text-primary-foreground" : "bg-card text-muted-foreground hover:bg-accent hover:text-accent-foreground",
-                  )}
-                >
-                  <CalendarRange className="size-[13px]" aria-hidden="true" />
-                  Week
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={view === "days"}
-                  onClick={() => setView("days")}
-                  className={cn(
-                    "inline-flex h-7 items-center gap-1.5 border-l-2 border-l-border px-2.5 text-xs font-semibold focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
-                    view === "days" ? "bg-primary text-primary-foreground" : "bg-card text-muted-foreground hover:bg-accent hover:text-accent-foreground",
-                  )}
-                >
-                  <BookOpenText className="size-[13px]" aria-hidden="true" />
-                  Days
-                </button>
-              </div>
-
-              <div className="flex min-w-0 items-center gap-1 md:gap-1.5">
-                <Button variant="outline" size="icon-sm" aria-label="Previous week" onClick={() => goToWeek(shiftWeeks(week.weekStart, -1))}>
-                  <ChevronLeft aria-hidden="true" />
-                </Button>
-                <span className="px-0.5 text-center text-xs font-bold whitespace-nowrap md:min-w-[9rem] md:text-sm">{weekRangeLabel(week.weekStart, week.weekEnd)}</span>
-                <Button variant="outline" size="icon-sm" aria-label="Next week" onClick={() => goToWeek(shiftWeeks(week.weekStart, 1))}>
-                  <ChevronRight aria-hidden="true" />
-                </Button>
-                {/* Dropping `week` entirely rather than pinning today's date keeps the
+            <PaneHeader>
+              <PaneTitleBar title="Meal plan">
+                {!compact && (
+                  <SegmentedControl
+                    label="Layout"
+                    value={view}
+                    onValueChange={setView}
+                    options={[
+                      {
+                        value: "week",
+                        label: (
+                          <>
+                            <CalendarRange aria-hidden="true" />
+                            Week
+                          </>
+                        ),
+                      },
+                      {
+                        value: "days",
+                        label: (
+                          <>
+                            <BookOpenText aria-hidden="true" />
+                            Days
+                          </>
+                        ),
+                      },
+                    ]}
+                  />
+                )}
+                <div className="flex min-w-0 flex-wrap items-center gap-1 md:gap-1.5">
+                  <Button variant="outline" size="icon-sm" aria-label="Previous week" onClick={() => goToWeek(shiftWeeks(week.weekStart, -1))}>
+                    <ChevronLeft aria-hidden="true" />
+                  </Button>
+                  <span className="px-0.5 text-center text-xs font-bold whitespace-nowrap md:min-w-[9rem] md:text-sm">{weekRangeLabel(week.weekStart, week.weekEnd)}</span>
+                  <Button variant="outline" size="icon-sm" aria-label="Next week" onClick={() => goToWeek(shiftWeeks(week.weekStart, 1))}>
+                    <ChevronRight aria-hidden="true" />
+                  </Button>
+                  {/* Dropping `week` entirely rather than pinning today's date keeps the
                 URL clean and lets the server decide what "today" means in the
                 household's timezone. The nonce is what makes "Today" do
                 something when the current week is already on screen: the URL
                 does not change, so only a bumped nonce re-runs the agenda's
                 scroll-to-today. */}
-                {/* Outline, not ghost: it sits between two outlined chevrons and a
+                  {/* Outline, not ghost: it sits between two outlined chevrons and a
                 flat label there reads as static text, not a control. The icon
                 is desktop-only and takes `md:pl-2` rather than
                 `data-icon="inline-start"` — that attribute tightens the left
@@ -432,40 +438,41 @@ function PlanPage() {
                 height is the shared control scale's to set (44px on a coarse
                 pointer); only the horizontal padding is tightened here, because
                 that is what has to give for the row to stay on one line. */}
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="max-md:px-2 max-md:text-xs md:pl-2"
-                  onClick={() => {
-                    goToWeek(undefined);
-                    setScrollNonce((nonce) => nonce + 1);
-                  }}
-                >
-                  <CalendarCheck className="max-md:hidden" aria-hidden="true" />
-                  Today
-                </Button>
-              </div>
-
-              <div className="ml-auto flex items-center gap-2">
-                {!panelOpen && (
-                  // Icon-only below `md`: the label is what pushes this row onto a
-                  // second line on a phone, and the `aria-label` (which the rail
-                  // button already carries) keeps the name identical either way.
-                  // Square it off the same token that sets the height so it stays
-                  // a square at both 28px and the 44px coarse-pointer floor.
                   <Button
                     variant="outline"
                     size="sm"
-                    aria-label="Show this week panel"
-                    aria-expanded={false}
-                    onClick={() => setPanel(true)}
-                    className="max-md:w-(--control-h-sm) max-md:px-0 md:pl-2"
+                    className="max-md:px-2 max-md:text-xs md:pl-2"
+                    onClick={() => {
+                      goToWeek(undefined);
+                      setScrollNonce((nonce) => nonce + 1);
+                    }}
                   >
-                    <PanelLeft aria-hidden="true" />
-                    <span className="max-md:hidden">This week</span>
+                    <CalendarCheck className="max-md:hidden" aria-hidden="true" />
+                    Today
                   </Button>
-                )}
-              </div>
+                </div>
+
+                <div className="ml-auto flex items-center gap-2">
+                  {!panelOpen && (
+                    // Icon-only below `md`: the label is what pushes this row onto a
+                    // second line on a phone, and the `aria-label` (which the rail
+                    // button already carries) keeps the name identical either way.
+                    // Square it off the same token that sets the height so it stays
+                    // a square at both 28px and the 44px coarse-pointer floor.
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      aria-label="Show this week panel"
+                      aria-expanded={false}
+                      onClick={() => setPanel(true)}
+                      className="max-md:w-(--control-h-sm) max-md:px-0 md:pl-2"
+                    >
+                      <PanelLeft aria-hidden="true" />
+                      <span className="max-md:hidden">This week</span>
+                    </Button>
+                  )}
+                </div>
+              </PaneTitleBar>
             </PaneHeader>
 
             {/* The stated reason every planning control below is disabled. The
@@ -487,9 +494,9 @@ function PlanPage() {
               offering to fill a week three out invites planning further ahead
               than anyone actually eats. */}
               {isEmpty && isNextWeek && (
-                <div className="flex flex-none flex-wrap items-center gap-2.5 rounded-lg border-2 border-border bg-secondary px-3 py-2.5 text-secondary-foreground shadow-pop-sm">
+                <StatusBanner className="flex-none">
                   <CalendarRange className="size-[18px] shrink-0" aria-hidden="true" />
-                  <p className="m-0 text-[0.8125rem] font-semibold">Nothing planned this week yet. Fill a slot below, or bring last week over and edit it.</p>
+                  <p className="m-0 text-dense font-semibold">Nothing planned this week yet. Fill a slot below, or bring last week over and edit it.</p>
                   {/* Straight to the copy, no dialog: the week is empty, so
                   "append or replace?" has one possible answer. */}
                   <Button
@@ -502,7 +509,7 @@ function PlanPage() {
                     <Copy data-icon="inline-start" aria-hidden="true" />
                     Copy last week in
                   </Button>
-                </div>
+                </StatusBanner>
               )}
 
               {view === "week" ? <PlanWeekGrid week={week} /> : <PlanDaysAgenda week={week} scrollNonce={scrollNonce} />}
@@ -511,6 +518,7 @@ function PlanPage() {
         </section>
 
         <ThisWeekPanel
+          sheet={sheet}
           week={week}
           open={panelOpen}
           onOpenChange={setPanel}

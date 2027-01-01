@@ -142,7 +142,7 @@ export default function UserMenu() {
         title={`@${displayHandle}`}
         // The avatar carries its own ink border; the trigger adds the sticker
         // physics (hard shadow, lift on hover, press down) + focus ring.
-        className="rounded-full shadow-pop transition-all outline-none hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-pop-lg active:translate-x-0.5 active:translate-y-0.5 active:shadow-pop-sm focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="rounded-full shadow-pop transition-all outline-none motion-safe:hover:-translate-x-0.5 motion-safe:hover:-translate-y-0.5 hover:shadow-pop-lg motion-safe:active:translate-x-0.5 motion-safe:active:translate-y-0.5 active:shadow-pop-sm focus-visible:ring-3 focus-visible:ring-ring/50"
         render={
           <button type="button">
             <UserAvatar handle={handle} image={image} size="lg" className="size-9 touch:size-(--control-h-touch)" />

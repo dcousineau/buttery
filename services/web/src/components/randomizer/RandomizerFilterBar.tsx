@@ -1,3 +1,4 @@
+import { FilterBar, FilterChip } from "#/components/ui/controls";
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, SlidersHorizontal, Star, X } from "lucide-react";
 import type { RandomizerFacets } from "#/lib/api";
@@ -50,7 +51,7 @@ const INGREDIENT_DEBOUNCE_MS = 275;
  * shadow, the hover lift and the press sink — keeps coming from the `outline`
  * variant, so the sticker physics are the primitive's, not hand-rolled here.
  */
-const SET_CHIP = "data-[set=true]:bg-accent data-[set=true]:text-accent-foreground aria-pressed:bg-accent aria-pressed:text-accent-foreground";
+const SET_CHIP = "data-[set=true]:bg-secondary data-[set=true]:text-secondary-foreground";
 
 /**
  * §6.3's inline chip row: Meal type · Max time · Cuisine · Favourites · Skip
@@ -85,7 +86,7 @@ export function RandomizerFilterBar({
   onClear: () => void;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Randomizer filters">
+    <FilterBar label="Randomizer filters">
       <SingleSelectChip label="Meal type" anyLabel="Any meal" value={filters.mealType} options={facets.mealTypes} onChange={(mealType) => onChange({ mealType })} />
       <SingleSelectChip
         label="Max time"
@@ -139,7 +140,7 @@ export function RandomizerFilterBar({
           Clear filters
         </Button>
       )}
-    </div>
+    </FilterBar>
   );
 }
 
@@ -250,10 +251,10 @@ function ToggleChip({
   children: React.ReactNode;
 }) {
   return (
-    <Button type="button" variant="outline" size="sm" aria-pressed={pressed} onClick={() => onPressedChange(!pressed)} className={SET_CHIP}>
+    <FilterChip selected={pressed} onChange={onPressedChange}>
       {icon}
       {children}
-    </Button>
+    </FilterChip>
   );
 }
 

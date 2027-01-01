@@ -220,7 +220,7 @@ function IngredientChecklist({ ingredients, prepped, onTogglePrep }: { ingredien
   return (
     <section aria-label="Ingredients" className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between gap-2">
-        <h2 className="display-title m-0 text-base text-foreground">Ingredients</h2>
+        <h2 className="text-section-title m-0 text-foreground">Ingredients</h2>
         <span aria-live="polite" className="text-xs font-semibold text-muted-foreground">
           {doneCount} of {ingredients.length} prepped
         </span>

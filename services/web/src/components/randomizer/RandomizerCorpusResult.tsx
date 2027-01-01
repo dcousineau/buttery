@@ -55,14 +55,14 @@ export function RandomizerCorpusResult({ householdId, card, onKept }: { househol
     <div className="mx-auto flex max-w-[54rem] flex-col gap-3.5 px-5 pt-4 pb-8">
       <div className="flex flex-wrap items-center gap-2.5 rounded-lg border-2 border-border bg-secondary px-3 py-2.5 text-secondary-foreground shadow-pop-sm">
         <Info className="size-[18px] shrink-0" aria-hidden="true" />
-        <p className="m-0 text-[0.8125rem] font-semibold">From the public network. Save it to your box to add it to your meal plan or shopping list.</p>
+        <p className="m-0 text-dense font-semibold">From the public network. Save it to your box to add it to your meal plan or shopping list.</p>
         <Button size="sm" className="ml-auto" disabled={keeping} onClick={onAdd}>
           {keeping ? <Spinner /> : <PackagePlus data-icon="inline-start" aria-hidden="true" />}
           {keeping ? "Adding…" : "Add to your box"}
         </Button>
       </div>
       {error && (
-        <p role="alert" className="m-0 text-[0.8125rem] font-semibold text-destructive">
+        <p role="alert" className="m-0 text-dense font-semibold text-destructive">
           {error}
         </p>
       )}

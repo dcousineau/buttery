@@ -1,13 +1,14 @@
+import { SearchField } from "#/components/ui/controls";
+import { SegmentedControl } from "#/components/ui/controls";
 import { useEffect, useRef, useState } from "react";
-import { BookOpenText, UtensilsCrossed, X } from "lucide-react";
+import { UtensilsCrossed } from "lucide-react";
 import { listHouseholdRecipes, type HouseholdRecipeRow } from "#/lib/api";
 import type { MealSlot, PlanDate } from "#/lib/plan/week";
 import { SLOT_LABELS, formatPlanDate, longDow } from "#/lib/plan/labels";
 import { Button } from "#/components/ui/button";
 import { CheckboxRow } from "#/components/ui/checkbox";
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "#/components/ui/dialog";
+import { Dialog, DialogClose, ResponsiveDialog, DialogDescription, DialogFooter, DialogTitle } from "#/components/ui/dialog";
 import { Textarea } from "#/components/ui/textarea";
-import { cn } from "#/lib/utils";
 
 /**
  * The add dialog: one slot, two ways to fill it (§6.2/§6.3).
@@ -113,7 +114,7 @@ function AddEntryForm({
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent>
+      <ResponsiveDialog>
         {/* No glyph beside the title. Butter fill + ink border + a hard shadow
           is the app's "you can press this" sticker; a calendar wearing it in a
           dialog heading was a control that could not be pressed. Dialog titles
@@ -123,46 +124,20 @@ function AddEntryForm({
 
         {/* Editing a note is note-only: there is nothing to pick from the box. */}
         {!editing && (
-          <div className="flex gap-1.5">
-            {(["recipes", "note"] as const).map((value) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={tab === value}
-                onClick={() => setTab(value)}
-                className={cn(
-                  "h-7 rounded-lg border-2 border-border px-2.5 text-xs font-semibold focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
-                  tab === value ? "bg-secondary text-secondary-foreground" : "bg-card text-muted-foreground hover:bg-accent hover:text-accent-foreground",
-                )}
-              >
-                {value === "recipes" ? "From your box" : "Write a note"}
-              </button>
-            ))}
-          </div>
+          <SegmentedControl
+            label="Entry type"
+            value={tab}
+            onValueChange={setTab}
+            options={[
+              { value: "recipes", label: "From your box" },
+              { value: "note", label: "Write a note" },
+            ]}
+          />
         )}
 
         {tab === "recipes" ? (
           <div className="flex flex-col gap-[7px]">
-            <span className="flex h-8 items-center gap-[7px] rounded-lg border-2 border-border bg-background px-2.5 text-muted-foreground">
-              <BookOpenText className="size-3.5 shrink-0" aria-hidden="true" />
-              <input
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder={`Search your box · ${rows.length} recipes`}
-                aria-label="Search your recipe box"
-                className="min-w-0 flex-1 border-0 bg-transparent text-[0.8125rem] font-medium text-foreground outline-none"
-              />
-              {query.trim().length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setQuery("")}
-                  aria-label="Clear the search"
-                  className="inline-flex size-5 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground"
-                >
-                  <X className="size-[13px]" aria-hidden="true" />
-                </button>
-              )}
-            </span>
+            <SearchField className="w-full" value={query} onValueChange={setQuery} placeholder={`Search your box · ${rows.length} recipes`} label="Search your recipe box" />
 
             <div className="flex max-h-[14rem] flex-col gap-1 overflow-auto pr-0.5">
               {matches.map((row) => (
@@ -180,15 +155,15 @@ function AddEntryForm({
                 <div className="flex flex-col items-center gap-[5px] px-4 py-6 text-center text-muted-foreground">
                   <UtensilsCrossed className="size-[26px]" aria-hidden="true" />
                   {box === null && !boxFailed ? (
-                    <p className="m-0 text-[0.8125rem] font-bold text-foreground">Fetching your box…</p>
+                    <p className="m-0 text-dense font-bold text-foreground">Fetching your box…</p>
                   ) : boxFailed ? (
                     <>
-                      <p className="m-0 text-[0.8125rem] font-bold text-foreground">Your box didn’t load.</p>
+                      <p className="m-0 text-dense font-bold text-foreground">Your box didn’t load.</p>
                       <p className="m-0 text-xs">Reload the page, or write a note instead.</p>
                     </>
                   ) : (
                     <>
-                      <p className="m-0 text-[0.8125rem] font-bold text-foreground">Nothing in your box matches that.</p>
+                      <p className="m-0 text-dense font-bold text-foreground">Nothing in your box matches that.</p>
                       <p className="m-0 text-xs">Clear the search, or add it to your box from Recipes first.</p>
                     </>
                   )}
@@ -216,7 +191,7 @@ function AddEntryForm({
             {confirmLabel}
           </Button>
         </DialogFooter>
-      </DialogContent>
+      </ResponsiveDialog>
     </Dialog>
   );
 }

@@ -43,7 +43,7 @@ export function HeaderTimerIndicator() {
         <PopoverTrigger
           aria-label={accessibleName}
           className={cn(
-            "relative inline-flex size-(--control-h-sm) shrink-0 items-center justify-center rounded-lg border-2 border-border bg-card text-foreground shadow-pop-sm transition-all outline-none hover:-translate-y-0.5 hover:shadow-pop focus-visible:ring-3 focus-visible:ring-ring/50 active:translate-y-0.5 active:shadow-none",
+            "relative inline-flex size-(--control-h-sm) shrink-0 items-center justify-center rounded-lg border-2 border-border bg-card text-foreground shadow-pop-sm transition-all outline-none motion-safe:hover:-translate-y-0.5 hover:shadow-pop focus-visible:ring-3 focus-visible:ring-ring/50 motion-safe:active:translate-y-0.5 active:shadow-none",
             hasAlarming && "border-destructive text-destructive ring-2 ring-destructive/60",
             hasAlarming && "motion-safe:animate-timer-shake",
           )}
@@ -64,7 +64,7 @@ export function HeaderTimerIndicator() {
 
         <PopoverContent aria-label="Timers">
           <div className="flex items-center justify-between gap-2 px-1 pb-2">
-            <h2 className="display-title m-0 text-base text-foreground">Timers</h2>
+            <h2 className="text-section-title m-0 text-foreground">Timers</h2>
             <button
               type="button"
               onClick={() => setMuted(!muted)}

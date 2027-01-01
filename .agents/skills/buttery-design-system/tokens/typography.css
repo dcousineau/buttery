@@ -32,6 +32,22 @@
   --tracking-display: 0.01em;
   --tracking-chip: 0.05em; /* uppercase micro-labels: "soon", "priority" */
 
-  /* Cooking-mode floor (future surface): body never below 1.25rem. */
+  /* Cooking-mode floor: body never below 1.25rem. */
   --text-cook-min: 1.25rem;
 }
+
+:root {
+ --text-hero:clamp(2.5rem,6vw,3.75rem);
+ --text-page-title:1.875rem;
+ --text-pane-title:1.25rem;
+ --text-dialog-title:1.25rem;
+ --text-section-title:1.125rem;
+ --text-item-title:1rem;
+ --text-body:1rem;
+ --text-ui:.875rem;
+ --text-dense:.8125rem;
+ --text-caption:.75rem;
+ --text-cook-body:clamp(1.25rem,2.5vw,1.5rem);
+}
+@media(min-width:40rem){:root{--text-page-title:2.25rem}}
+@media(min-width:48rem){:root{--text-pane-title:1.625rem}}

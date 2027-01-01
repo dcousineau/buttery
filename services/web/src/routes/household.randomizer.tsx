@@ -1,3 +1,4 @@
+import { PaneTitleBar } from "#/components/ui/layout";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -305,41 +306,40 @@ function RandomizerPage() {
             surface, so it collapses: on a phone it is most of the screen, and
             the recipe under it is what you came to read. It scrolls away with
             the result and is back the moment you return to the top. */}
-          <PaneHeader collapseOnScroll className="flex flex-col gap-3 px-4 py-3.5">
-            <h1 className="display-title m-0 text-[1.375rem] leading-[1.1] text-foreground">What should I make?</h1>
-
-            {/* Announced politely — the pool count and the roll outcome are the
+          <PaneHeader collapseOnScroll>
+            <PaneTitleBar title="What should I make?" className="flex-col items-start gap-3">
+              {/* Announced politely — the pool count and the roll outcome are the
             two things worth a screen reader hearing without stealing focus. */}
-            <p aria-live="polite" className="m-0 text-[0.8125rem] font-semibold text-muted-foreground">
-              {poolLineText(pool, filters.skipRecentDays)}
-            </p>
+              <p aria-live="polite" className="m-0 text-dense font-semibold text-muted-foreground">
+                {poolLineText(pool, filters.skipRecentDays)}
+              </p>
 
-            <RandomizerFilterBar
-              filters={filters}
-              facets={pool?.facets ?? EMPTY_FACETS}
-              hasActiveFilters={hasActiveFilters(filters)}
-              sheetFilterCount={countSheetFilters(filters)}
-              onChange={onChangeFilters}
-              onOpenSheet={() => setSheetOpen(true)}
-              onClear={onClearFilters}
-            />
+              <RandomizerFilterBar
+                filters={filters}
+                facets={pool?.facets ?? EMPTY_FACETS}
+                hasActiveFilters={hasActiveFilters(filters)}
+                sheetFilterCount={countSheetFilters(filters)}
+                onChange={onChangeFilters}
+                onOpenSheet={() => setSheetOpen(true)}
+                onClear={onClearFilters}
+              />
 
-            <div className="flex flex-wrap items-center gap-2">
-              <Button onClick={onRoll} disabled={rollDisabled}>
-                <Dices data-icon="inline-start" aria-hidden="true" className={rolling ? "animate-spin" : undefined} />
-                {rollLabel}
-              </Button>
-
-              {drawn && !stale && drawn.source === "box" && <RandomizerPlanShortcut householdId={householdId} recipeId={drawn.card.recipeId} />}
-
-              {filters.source === "corpus" && (
-                <Button variant="secondary" size="sm" onClick={onDismissWiden}>
-                  Public recipes
-                  <X data-icon="inline-end" aria-hidden="true" />
+              <div className="flex flex-wrap items-center gap-2">
+                <Button onClick={onRoll} disabled={rollDisabled}>
+                  <Dices data-icon="inline-start" aria-hidden="true" className={rolling ? "animate-spin" : undefined} />
+                  {rollLabel}
                 </Button>
-              )}
 
-              {/* §5.6's whole point is that the result below stops matching
+                {drawn && !stale && drawn.source === "box" && <RandomizerPlanShortcut householdId={householdId} recipeId={drawn.card.recipeId} />}
+
+                {filters.source === "corpus" && (
+                  <Button variant="secondary" size="sm" onClick={onDismissWiden}>
+                    Public recipes
+                    <X data-icon="inline-end" aria-hidden="true" />
+                  </Button>
+                )}
+
+                {/* §5.6's whole point is that the result below stops matching
               WITHOUT moving — so the one person who cannot see it stop matching
               is the one who most needs telling. The visible marker is paint
               (`aria-hidden`); the announcement comes from a live region that is
@@ -347,30 +347,31 @@ function RandomizerPage() {
               region that appears at the same moment as its text is not
               reliably announced. It is a sibling of the pool line's region, not
               part of it, so a filter change never runs the two together. */}
-              <span role="status" className="sr-only">
-                {stale ? STALE_RESULT_MESSAGE : ""}
-              </span>
-              {stale && (
-                <span aria-hidden="true" className="text-[0.8125rem] font-semibold text-warning">
-                  {STALE_RESULT_MESSAGE}
+                <span role="status" className="sr-only">
+                  {stale ? STALE_RESULT_MESSAGE : ""}
                 </span>
-              )}
-            </div>
+                {stale && (
+                  <span aria-hidden="true" className="text-dense font-semibold text-warning">
+                    {STALE_RESULT_MESSAGE}
+                  </span>
+                )}
+              </div>
 
-            {/* §5.6: a filter change that empties the pool renders THIS in the
+              {/* §5.6: a filter change that empties the pool renders THIS in the
             controls region, next to the (still-visible, now-stale) result
             below — never clearing it. Before any roll, the equivalent empty
             state renders in the result region instead (below). */}
-            {settledEmpty && drawn && (
-              <RandomizerEmptyState
-                source={pool.source}
-                totalInScope={pool.totalInScope}
-                unenrichedInScope={pool.unenrichedInScope}
-                widening={widening}
-                onClear={onClearFilters}
-                onWiden={onWidenToCorpus}
-              />
-            )}
+              {settledEmpty && drawn && (
+                <RandomizerEmptyState
+                  source={pool.source}
+                  totalInScope={pool.totalInScope}
+                  unenrichedInScope={pool.unenrichedInScope}
+                  widening={widening}
+                  onClear={onClearFilters}
+                  onWiden={onWidenToCorpus}
+                />
+              )}
+            </PaneTitleBar>
           </PaneHeader>
 
           {/* Result — scrolls up past the controls, readable measure, centred (§6.2). */}

@@ -39,12 +39,11 @@ supporting service with no UI:
 | Signed-in app | Nav-rail shell, pantry home, household management, onboarding, invites | `ui_kits/app/` |
 | `pipeline` | BullMQ workflows (incl. the atproto sweep) + the Bull Board UI | Bull Board's own UI, not Buttery-branded |
 
-**Shipped today:** landing, login/OAuth via atproto, public recipe detail,
-household create/rename/delete, members and roles, bound + shareable invites,
-onboarding, theme toggle, legal pages.
-**Named but unbuilt (visible as `soon` chips in the nav):** Recipes, Collections,
-Shopping list, Meal planner, Randomizer — and **cook mode**, which the brand doc
-names as the top priority. Nothing in this design system invents those screens.
+The app includes the recipe box, collections, planner, shopping list,
+randomizer, household management and cook mode. The portable click-throughs
+cover a subset. Production TSX and CSS are authoritative. Run
+`pnpm --filter @buttery/web design:gallery` in the repository and open
+`http://127.0.0.1:4173/design/index.html` to see the live components.
 
 Stack: TanStack Start + React + Tailwind v4 + **shadcn/ui on Base UI primitives
 (`base-nova` style)**, Postgres via Kysely. shadcn components are vendored into
@@ -85,7 +84,6 @@ inside those files, and app code composes primitives rather than restyling them.
 | `templates/app-screen/` | Starting template — signed-in shell (header, nav rail, content column, footer) |
 | `guidelines/` | Foundation specimen cards + `BRAND-source.md` (verbatim source brand doc) |
 | `assets/` | Favicons, PWA logos, OG image (all placeholder-mark based) |
-| `handoff/` | **Drop-in patch set for the `buttery` repo** — replacement `BRAND.md`, `styles.css` token additions, size-scale patches for Button/Badge/Input/Card/Dialog, and repo-ready TSX for the seven new primitives |
 | `SKILL.md` | Agent-Skills front matter for use outside this project |
 
 Every `.jsx` component has a sibling `.d.ts` (props contract) and `.prompt.md`
@@ -217,17 +215,63 @@ Two faces, no third, nothing thinner than 400.
 
 One or two display moments per screen, maximum. Both fonts come from Google Fonts.
 
-## Spacing and layout
+## Layout
 
-Tailwind's 0.25rem step; 4/6/8 (`1rem`/`1.5rem`/`2rem`) carry most of the rhythm.
-Fixed layout facts:
+Use the production components in `services/web/src/components/ui/` as the reference.
+The standalone gallery exercises the same TSX with the production stylesheet.
 
-- Content column: `min(1080px, 100% - 2rem)`, centred (`.page-wrap`).
-- Header is **`position: fixed`** full-width (not sticky — so macOS overscroll
-  can't rubber-band it), and publishes its measured height to `--header-height`.
-- The 16rem nav rail is fixed and starts *below* the header; it becomes an 18rem
-  left `Sheet` drawer under 768px. Below 1024px, layouts collapse to one column.
-- Page padding: `pt-10 pb-8` mobile, `pt-14` from `sm` up.
+- Document pages use `Page` for a single 16px gutter, then `Container`, `Stack`,
+  `PageHeader` and `Section`. Keep `.page-wrap` for legacy standalone pages.
+- Container widths are compact 448px, form 576px, settings 672px, reading 768px,
+  detail 864px, page 1080px and fluid. `AutoGrid` wraps at 18rem per card.
+- The fixed header publishes `--header-height`. The 16rem rail becomes a
+  `min(85vw, 24rem)` drawer below 768px. The document scrolls on phones.
+  At 768px and up each `PaneScroller` scrolls independently.
+- In a `Pane`, put a collapsing `PaneHeader` before the single pinned header.
+  Use `PaneTitleBar` for a title with wrapping actions and `Toolbar` for controls.
+  Keep edge-to-edge lists flush and give their rows the inset.
+- Measure the space left after navigation. Recipe `SplitView` shows the list
+  or detail below 45rem, both from 45rem, and allows the collections rail
+  from 60rem. Below 60rem use the sheet. The planner uses days below 768px
+  of available width and a sheet below 1040px to reserve room for the week.
+- Use `Cluster` for wrapping actions and `ActionBar` for form footers.
+  Keep the last action above the home indicator when pinned.
+
+### Rhythm and type
+
+`--space-*` roles in order are inline 6px, related 8px, field 12px, inset 16px,
+block 24px, section 32px and page 48px. Use the built-in spacing before adding
+margins. Keep headings semantic regardless of visual size.
+
+| Tailwind role | Size | Use |
+| --- | --- | --- |
+| `text-hero` | 40–60px | Marketing display |
+| `text-page-title` | 30–36px | Document title |
+| `text-pane-title` | 20–26px | Application title |
+| `text-dialog-title` | 20px | Dialog base, larger sizes inherited |
+| `text-section-title`, `text-item-title` | 18px, 16px | Rubik hierarchy |
+| `text-body`, `text-ui`, `text-dense`, `text-caption` | 16px, 14px, 13px, 12px | Reading, controls, rows, captions |
+| `text-cook-body` | 20–24px | Arm’s-length reading |
+
+### Surfaces and states
+
+Use a cream canvas and paper panels with dividing rules. Group settings with a
+muted fill or `ListGroup` dividers. Reserve a raised card for a distinct object.
+Choose `InteractiveCard` for a single button action and keep nested controls
+outside it. Use pop-sm for compact objects, pop for raised controls, pop-md for
+cards and floating surfaces, pop-lg for lifted or oversized objects.
+
+Red marks primary actions. Butter marks selected segments, filters and tabs.
+Selection persists independently of focus. Use `focus-control` for an exterior
+outline and `focus-inset` in clipped groups. Preserve focus when clearing a
+`SearchField`. Use `SegmentedControl` to change a setting and `Tabs` for
+switching panels. `ResponsiveDialog` keeps one form mounted as it moves from a
+centered dialog to a bottom sheet on narrow screens.
+
+Use `EmptyState` page for a fresh start, inline for a local result, compact for
+a picker. Explain the next useful action. Keep loading, failure, completed and
+filtered states distinct. Use `LoadingState`, `ErrorState` and `StatusBanner`
+when the change needs announcing, avoiding duplicate live regions.
 
 ## The control-height scale
 
@@ -243,15 +287,13 @@ and a select at the same `size` line up pixel-for-pixel with no hand-tuning:
 | `xl` | 48px | **cook mode** |
 | `2xl` | 64px | **cook mode, full screen** |
 
-Tokens: `--control-h-*` and `--control-px-*` in `tokens/spacing.css`. This
-*harmonises* the source app, which shipped 32px buttons next to 36px inputs — the
-36px step is still there as `lg`, but the two are no longer accidentally
-different. Never set a height on a control by hand; pick a `size`.
+On coarse pointers or below 768px, interactive xs, sm and default heights
+rise to 44px and lg to 48px. Keep at least 8px between separate touch targets.
+Static badges retain their compact size. The table describes pointer density.
 
 ## Cook mode: the extra-large tier
 
-Cook mode is not designed yet, but it is the product's stated top priority and it
-is **full-screen, arm's-length UI operated with flour on your hands**. Every
+Cook mode is **full-screen, arm's-length UI operated with flour on your hands**. Every
 primitive therefore carries an oversized tier now, so cook mode can be assembled
 from the same system rather than a parallel one:
 
@@ -357,7 +399,7 @@ animation, no loading skeleton shimmer beyond a 2s opacity pulse. Under
 
 WCAG A minimum, aiming AA. Focus visible everywhere. Keyboard operability,
 labels/roles and touch targets are strict — no loose interpretation. Body text
-stays high-contrast in both themes. Cook mode (future) mandates ≥1.25rem body,
+stays high-contrast in both themes. Cook mode mandates ≥1.25rem body,
 high contrast, and **no hover-dependent controls**.
 
 ## Don't
@@ -452,7 +494,7 @@ way the vendored shadcn components are (2px border, hard shadow, sticker press):
 | `Checkbox` + `CheckboxRow` | Checklists are the product's core interaction (ingredients, shopping list, meal-plan claims). `CheckboxRow` encodes the row-as-hit-target + strike-through-when-done pattern, with a cook-mode `xl` step. |
 | `Radio` + `RadioCard` | The invite form currently uses bare native radios; `RadioCard` is the pick-one pattern diets/portions/invite modes will need. |
 | `Switch` | Household settings and cook-mode preferences ("keep the screen awake"). |
-| `Textarea` | Recipe notes and the future draft/importer flow. |
+| `Textarea` | Recipe notes and the draft/importer flow. |
 | `Select` | Promotes the invite form's inline-styled raw `<select>` into a primitive so it isn't re-styled per screen. `NativeSelect` is an alias. |
 | `Accordion` | Recipe stages, shopping list grouped by aisle, FAQ prose. |
 | `Toast` + `useToasts` | Reversible successes ("Invite link copied") that currently have no home. |

@@ -1,6 +1,7 @@
+import { SearchField } from "#/components/ui/controls";
 import { useId, useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { BookOpenText, EyeOff, UtensilsCrossed } from "lucide-react";
+import { EyeOff, UtensilsCrossed } from "lucide-react";
 import { addRecipesToCollectionMutation, type CollectionSummary, type HouseholdRecipeRow } from "#/lib/api";
 import { OFFLINE_WRITE_HINT, useIsOnline } from "#/lib/offline/use-online";
 import { AtprotoReauthDialog } from "#/components/AtprotoReauthDialog";
@@ -157,17 +158,13 @@ export function AddRecipesSheet({
           <SheetDescription>
             Pick what goes in <span className="font-semibold text-foreground">{collection.name}</span>. They’re filed in the order you tick them.
           </SheetDescription>
-          <div className="mt-1.5 flex h-11 items-center gap-1.5 rounded-lg border-2 border-border bg-background px-3">
-            <BookOpenText className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-            <input
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder={`Search ${recipes.length} recipe${recipes.length === 1 ? "" : "s"}`}
-              aria-label="Search your box"
-              className="min-w-0 flex-1 border-0 bg-transparent text-sm font-medium text-foreground outline-none placeholder:text-muted-foreground/55 [&::-webkit-search-cancel-button]:hidden"
-            />
-          </div>
+          <SearchField
+            className="w-full"
+            value={query}
+            onValueChange={setQuery}
+            placeholder={`Search ${recipes.length} recipe${recipes.length === 1 ? "" : "s"}`}
+            label="Search your box"
+          />
         </SheetHeader>
 
         {candidates.length === 0 ? (

@@ -7,7 +7,6 @@ import { weekdayName } from "#/lib/plan/labels";
 import { Button } from "#/components/ui/button";
 import { Select } from "#/components/ui/select";
 import { Sheet, SheetContent, SheetTitle } from "#/components/ui/sheet";
-import { useIsMobile } from "#/lib/hooks/use-mobile";
 
 /**
  * The "This week" side panel — stats, week-level actions, household preferences.
@@ -19,14 +18,15 @@ import { useIsMobile } from "#/lib/hooks/use-mobile";
  * panel you cannot use from Days.
  *
  * Three renderings of one body:
- * - open, `md` and up: a docked 17rem `<aside>`.
- * - closed, `md` and up: a 34px rail, so the panel is one click away and the
+ * - open, in a wide pane: a docked 17rem `<aside>`.
+ * - closed, in a wide pane: a narrow rail, so the panel is one click away and the
  *   week's recipe count stays legible without opening it.
- * - below `md`: a right-hand `Sheet` (the wireframes' phone treatment), because
+ * - in a narrow pane: a right-hand `Sheet` (the wireframes' phone treatment), because
  *   17rem of a 360px viewport is not a side panel, it is the whole screen.
  */
 
 interface ThisWeekPanelProps {
+  sheet: boolean;
   week: PlanWeek;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -55,10 +55,8 @@ const CARD = "flex flex-col gap-2 rounded-xl border-2 border-border bg-card p-2.
 const SECTION_LABEL = "m-0 text-[0.625rem] font-bold tracking-[0.05em] text-muted-foreground uppercase";
 const NOTE = "m-0 text-[0.6875rem] text-muted-foreground";
 
-export function ThisWeekPanel({ week, open, onOpenChange, ...handlers }: ThisWeekPanelProps) {
-  const isMobile = useIsMobile();
-
-  if (isMobile) {
+export function ThisWeekPanel({ week, open, sheet, onOpenChange, ...handlers }: ThisWeekPanelProps) {
+  if (sheet) {
     return (
       <Sheet open={open} onOpenChange={onOpenChange}>
         {/*
@@ -87,7 +85,7 @@ export function ThisWeekPanel({ week, open, onOpenChange, ...handlers }: ThisWee
         // `pr-0.5` cancels the 2px left border: the rail is `border-box`, so
         // centring happens inside the border and both the icon and the rotated
         // label otherwise sit a pixel right of the rail's visual centre.
-        className="hidden w-[34px] flex-none cursor-(--cursor-interactive) flex-col items-center gap-2 border-l-2 border-border bg-muted py-3 pr-0.5 text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none md:flex"
+        className="flex w-(--control-h-lg) flex-none cursor-(--cursor-interactive) flex-col items-center gap-2 border-l-2 border-border bg-muted py-3 pr-0.5 text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
       >
         <PanelLeft className="size-[15px] shrink-0" aria-hidden="true" />
         <span className="rotate-180 text-[0.6875rem] font-bold tracking-[0.04em] [writing-mode:vertical-rl]">This week · {week.recipeEntryCount}</span>
@@ -99,7 +97,7 @@ export function ThisWeekPanel({ week, open, onOpenChange, ...handlers }: ThisWee
     // `bg-muted/45` is the comp's `color-mix(in oklab, var(--muted) 45%, var(--background))`:
     // the panel sits directly on the app background, so the alpha and the mix
     // resolve to the same colour in both themes.
-    <aside aria-label="This week" className="hidden w-[17rem] min-h-0 flex-none flex-col gap-2.5 overflow-auto border-l-2 border-border bg-muted/45 p-3 md:flex">
+    <aside aria-label="This week" className="flex w-[17rem] min-h-0 flex-none flex-col gap-2.5 overflow-auto border-l-2 border-border bg-muted/45 p-3">
       <PanelBody week={week} onClose={() => onOpenChange(false)} {...handlers} />
     </aside>
   );
@@ -114,7 +112,7 @@ function PanelBody({
   onPreferencesSaved,
   onError,
   writable,
-}: Omit<ThisWeekPanelProps, "open" | "onOpenChange"> & { onClose: () => void }) {
+}: Omit<ThisWeekPanelProps, "open" | "onOpenChange" | "sheet"> & { onClose: () => void }) {
   return (
     <>
       <div className="flex flex-none items-center justify-between gap-2">

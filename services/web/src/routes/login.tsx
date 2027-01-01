@@ -1,3 +1,4 @@
+import { Page, Container, Stack } from "#/components/ui/layout";
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ExternalLink } from "lucide-react";
@@ -37,27 +38,29 @@ function ExternalTextLink({ href, children }: { href: string; children: ReactNod
 
 function LoginPage() {
   return (
-    <div className="page-wrap px-4 pt-10 pb-12 sm:pt-14">
-      <div className="rise-in mx-auto flex max-w-md flex-col gap-6">
-        <header className="flex flex-col items-start">
-          <Badge variant="secondary" className="mb-3">
-            Sign in
-          </Badge>
-          <h1 className="display-title m-0 text-3xl leading-[1.1] text-foreground sm:text-4xl">Welcome to the pantry</h1>
-          <p className="mt-3 mb-0 text-sm text-muted-foreground sm:text-base">
-            Your recipes live on <strong className="text-foreground">your own atproto account</strong>. Sign in with your handle to open your pantry.
+    <Page>
+      <Container size="compact">
+        <Stack className="rise-in">
+          <header className="flex flex-col items-start">
+            <Badge variant="secondary" className="mb-3">
+              Sign in
+            </Badge>
+            <h1 className="m-0 text-page-title wrap-anywhere">Welcome to the pantry</h1>
+            <p className="mt-3 mb-0 text-sm text-muted-foreground sm:text-base">
+              Your recipes live on <strong className="text-foreground">your own atproto account</strong>. Sign in with your handle to open your pantry.
+            </p>
+          </header>
+
+          <SignInCard />
+
+          <CreateAccountCard />
+
+          <p className="m-0 text-center text-xs text-muted-foreground">
+            New to atproto handles? <ExternalTextLink href="https://internethandle.org/">Learn how internet handles work</ExternalTextLink>
           </p>
-        </header>
-
-        <SignInCard />
-
-        <CreateAccountCard />
-
-        <p className="m-0 text-center text-xs text-muted-foreground">
-          New to atproto handles? <ExternalTextLink href="https://internethandle.org/">Learn how internet handles work</ExternalTextLink>
-        </p>
-      </div>
-    </div>
+        </Stack>
+      </Container>
+    </Page>
   );
 }
 

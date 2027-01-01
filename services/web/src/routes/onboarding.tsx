@@ -1,3 +1,4 @@
+import { Page, Container, Stack } from "#/components/ui/layout";
 import { useState } from "react";
 import { createFileRoute, redirect, useNavigate, useRouter } from "@tanstack/react-router";
 import { Check, Copy, House, Link2, Mail, MailQuestion, Plus, RotateCw } from "lucide-react";
@@ -66,83 +67,85 @@ function OnboardingPage() {
   const count = pendingInvites.length;
 
   return (
-    <div className="page-wrap px-4 pt-10 pb-12 sm:pt-14">
-      <div className="rise-in mx-auto flex max-w-xl flex-col gap-6">
-        <header className="flex flex-col items-start">
-          <Badge variant="secondary" className="mb-3">
-            Get started
-          </Badge>
-          <h1 className="display-title m-0 text-3xl leading-[1.1] text-foreground sm:text-4xl">Welcome to the pantry</h1>
-          <p className="mt-3 mb-0 text-sm text-pretty text-muted-foreground sm:text-base">
-            A <strong className="text-foreground">household</strong> is your shared kitchen in Buttery — one recipe box, meal plan, and shopping list for everyone at home. Join an
-            existing household or start your own.
-          </p>
-        </header>
+    <Page>
+      <Container size="form">
+        <Stack className="rise-in">
+          <header className="flex flex-col items-start">
+            <Badge variant="secondary" className="mb-3">
+              Get started
+            </Badge>
+            <h1 className="m-0 text-page-title wrap-anywhere">Welcome to the pantry</h1>
+            <p className="mt-3 mb-0 text-sm text-pretty text-muted-foreground sm:text-base">
+              A <strong className="text-foreground">household</strong> is your shared kitchen in Buttery — one recipe box, meal plan, and shopping list for everyone at home. Join
+              an existing household or start your own.
+            </p>
+          </header>
 
-        {/* Disclosure buttons, NOT a `tablist`. The ARIA tabs pattern promises
+          {/* Disclosure buttons, NOT a `tablist`. The ARIA tabs pattern promises
             keyboard behaviour this widget does not have (arrow-key navigation, a
             roving tabindex) and, more fundamentally, it has no room for the state
             this screen depends on: a tablist always has exactly one selected tab,
             while "nothing chosen yet" is the default here whenever no invite is
             waiting. `aria-expanded` describes each chip honestly in all three
             states, needs no JS key handling, and leaves both chips tabbable. */}
-        <div role="group" aria-label="How you're getting in" className="flex flex-wrap gap-3">
-          <Button
-            id={JOIN_CHIP_ID}
-            type="button"
-            size="lg"
-            variant={tab === "join" ? "secondary" : "outline"}
-            aria-expanded={tab === "join"}
-            // Only while the panel exists — `aria-controls` pointing at an id
-            // that is not in the document is worse than saying nothing.
-            aria-controls={tab === "join" ? JOIN_PANEL_ID : undefined}
-            onClick={() => setTab("join")}
-            className={tab === "join" ? "rounded-full shadow-pop-sm" : "rounded-full"}
-          >
-            <Mail data-icon="inline-start" aria-hidden="true" />
-            Join a household
-            {count > 0 ? (
-              <span className="ml-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-border bg-primary px-1.5 text-[0.6875rem] font-bold text-primary-foreground">
-                {count}
-              </span>
-            ) : null}
-          </Button>
-          <Button
-            id={CREATE_CHIP_ID}
-            type="button"
-            size="lg"
-            variant={tab === "create" ? "secondary" : "outline"}
-            aria-expanded={tab === "create"}
-            aria-controls={tab === "create" ? CREATE_PANEL_ID : undefined}
-            onClick={() => setTab("create")}
-            // Nothing chosen AND nothing waiting: creating is the only way
-            // forward, so the chip wears the butter-pale nudge fill until it is
-            // either picked or made moot by an invite arriving.
-            className={tab === "create" ? "rounded-full shadow-pop-sm" : tab === null && count === 0 ? "rounded-full bg-accent" : "rounded-full"}
-          >
-            <Plus data-icon="inline-start" aria-hidden="true" />
-            Create a household
-          </Button>
-        </div>
-
-        {tab === null ? <NoChoiceYetCard onChooseCreate={() => setTab("create")} /> : null}
-
-        {tab === "join" ? (
-          <div id={JOIN_PANEL_ID} role="region" aria-labelledby={JOIN_CHIP_ID} className="flex flex-col gap-4">
-            {pendingInvites.map((invite) => (
-              <PendingInviteCard key={invite.inviteId} invite={invite} />
-            ))}
-            <JoinHelpCard hasInvites={count > 0} />
+          <div role="group" aria-label="How you're getting in" className="flex flex-wrap gap-3">
+            <Button
+              id={JOIN_CHIP_ID}
+              type="button"
+              size="lg"
+              variant={tab === "join" ? "secondary" : "outline"}
+              aria-expanded={tab === "join"}
+              // Only while the panel exists — `aria-controls` pointing at an id
+              // that is not in the document is worse than saying nothing.
+              aria-controls={tab === "join" ? JOIN_PANEL_ID : undefined}
+              onClick={() => setTab("join")}
+              className={tab === "join" ? "rounded-full shadow-pop-sm" : "rounded-full"}
+            >
+              <Mail data-icon="inline-start" aria-hidden="true" />
+              Join a household
+              {count > 0 ? (
+                <span className="ml-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-border bg-primary px-1.5 text-[0.6875rem] font-bold text-primary-foreground">
+                  {count}
+                </span>
+              ) : null}
+            </Button>
+            <Button
+              id={CREATE_CHIP_ID}
+              type="button"
+              size="lg"
+              variant={tab === "create" ? "secondary" : "outline"}
+              aria-expanded={tab === "create"}
+              aria-controls={tab === "create" ? CREATE_PANEL_ID : undefined}
+              onClick={() => setTab("create")}
+              // Nothing chosen AND nothing waiting: creating is the only way
+              // forward, so the chip wears the butter-pale nudge fill until it is
+              // either picked or made moot by an invite arriving.
+              className={tab === "create" ? "rounded-full shadow-pop-sm" : tab === null && count === 0 ? "rounded-full bg-accent" : "rounded-full"}
+            >
+              <Plus data-icon="inline-start" aria-hidden="true" />
+              Create a household
+            </Button>
           </div>
-        ) : null}
 
-        {tab === "create" ? (
-          <div id={CREATE_PANEL_ID} role="region" aria-labelledby={CREATE_CHIP_ID}>
-            <CreateHouseholdCard />
-          </div>
-        ) : null}
-      </div>
-    </div>
+          {tab === null ? <NoChoiceYetCard onChooseCreate={() => setTab("create")} /> : null}
+
+          {tab === "join" ? (
+            <div id={JOIN_PANEL_ID} role="region" aria-labelledby={JOIN_CHIP_ID} className="flex flex-col gap-4">
+              {pendingInvites.map((invite) => (
+                <PendingInviteCard key={invite.inviteId} invite={invite} />
+              ))}
+              <JoinHelpCard hasInvites={count > 0} />
+            </div>
+          ) : null}
+
+          {tab === "create" ? (
+            <div id={CREATE_PANEL_ID} role="region" aria-labelledby={CREATE_CHIP_ID}>
+              <CreateHouseholdCard />
+            </div>
+          ) : null}
+        </Stack>
+      </Container>
+    </Page>
   );
 }
 

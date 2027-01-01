@@ -4,6 +4,7 @@ import React from "react";
  * badge, a button and an input at the same `size` line up exactly. The source
  * app's inline badge is the 24px step — that's `size="xs"` here. */
 const CSS = `
+.bt-badge:not(a,button){--control-h-xs:24px;--control-h-sm:28px;--control-h:32px;--control-h-lg:36px}
 .bt-badge{display:inline-flex;width:fit-content;flex-shrink:0;align-items:center;justify-content:center;gap:.375rem;border:2px solid transparent;border-radius:var(--radius-pill);font-family:var(--font-sans);font-weight:600;line-height:1;white-space:nowrap;overflow:hidden;transition:all .12s ease}
 .bt-badge>svg{flex-shrink:0;pointer-events:none;width:1em;height:1em}
 .bt-badge--default-size{height:var(--control-h);padding:0 var(--control-px);font-size:var(--text-sm)}

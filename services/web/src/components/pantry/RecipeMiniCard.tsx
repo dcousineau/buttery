@@ -72,7 +72,7 @@ function CardMedia({ src, zoom }: { src: string | null; zoom: boolean }) {
   return (
     <div className="aspect-[4/3] w-full overflow-hidden border-b-2 border-border bg-muted">
       {src ? (
-        <img src={src} alt="" loading="lazy" className={cn("h-full w-full object-cover", zoom && "transition-transform duration-300 group-hover/mini:scale-[1.03]")} />
+        <img src={src} alt="" loading="lazy" className={cn("h-full w-full object-cover", zoom && "transition-transform duration-300 motion-safe:group-hover/mini:scale-[1.03]")} />
       ) : (
         <div className="flex h-full w-full items-center justify-center text-muted-foreground">
           <UtensilsCrossed className="size-10" aria-hidden="true" />
@@ -100,7 +100,7 @@ function BoxCard({ recipe, addedByYou = false }: RecipeMiniCardBoxProps) {
   const when = formatPublished(recipe.addedAt);
 
   return (
-    <Card className="group/mini overflow-hidden p-0 transition-transform hover:-translate-y-0.5">
+    <Card className="group/mini overflow-hidden p-0 transition-transform motion-safe:hover:-translate-y-0.5">
       <Link to="/household/recipes/$id" params={{ id: recipe.recipeId }} className="flex h-full flex-col no-underline">
         <CardMedia src={recipe.thumbUrl} zoom />
         <div className="flex min-w-0 flex-1 flex-col gap-1.5 px-4 pt-3.5 pb-4">
@@ -120,7 +120,7 @@ function NetworkCard({ recipe, onSave, onPreview, saving = false }: RecipeMiniCa
   // `gap-0` cancels `Card`'s own `--card-spacing` gap: with `p-0` the media and
   // the body are the card's two direct children and must sit flush.
   return (
-    <Card className="group/mini gap-0 overflow-hidden p-0 transition-transform hover:-translate-y-0.5">
+    <Card className="group/mini gap-0 overflow-hidden p-0 transition-transform motion-safe:hover:-translate-y-0.5">
       {/*
         Media and copy are one button rather than a linked card: there is no page
         to route to, and a preview is a dialog, so the affordance has to be a

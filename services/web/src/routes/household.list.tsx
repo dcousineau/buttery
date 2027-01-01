@@ -1,3 +1,4 @@
+import { PaneTitleBar, Container } from "#/components/ui/layout";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
@@ -238,43 +239,44 @@ function GroceryListPage() {
             It collapses: the sweeps and the two "add" buttons are what you press
             before you leave the house, not in the aisle, so they give the screen
             back once you start shopping. */}
-            <PaneHeader collapseOnScroll className="flex px-3 py-2.5 md:px-4">
-              <div className="mx-auto flex w-full max-w-3xl flex-wrap items-center gap-x-2.5 gap-y-2">
-                <div className="flex min-w-0 basis-full flex-wrap items-baseline gap-x-2 gap-y-0.5 sm:flex-1 sm:basis-auto">
-                  <h1 className="display-title m-0 text-base leading-[1.1] md:text-[1.625rem]">Shopping list</h1>
-                  <p className="m-0 text-xs font-semibold text-muted-foreground">
-                    {items.length === 0 ? "Nothing on it yet" : `${remaining} to get${checked > 0 ? ` · ${checked} in the cart` : ""}`}
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-1.5 sm:ml-auto md:gap-2">
-                  {/* The list is a household's, not a week's (D1), so pulling a plan
+            <PaneHeader collapseOnScroll>
+              <Container size="reading">
+                <PaneTitleBar
+                  title="Shopping list"
+                  description={
+                    <p className="m-0 text-xs font-semibold text-muted-foreground">
+                      {items.length === 0 ? "Nothing on it yet" : `${remaining} to get${checked > 0 ? ` · ${checked} in the cart` : ""}`}
+                    </p>
+                  }
+                >
+                  <div className="flex flex-wrap items-center gap-1.5 sm:ml-auto md:gap-2">
+                    {/* The list is a household's, not a week's (D1), so pulling a plan
                 week in is an action the list itself offers — not something you
                 have to go back to the planner to do. The server snaps the date
                 to the household's own week start. */}
-                  {/* Every "add" here reads the household's recipes and the food
+                    {/* Every "add" here reads the household's recipes and the food
                   lexicon server-side, so there is nothing to do offline but
                   say so. The list itself stays fully readable. */}
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={!online}
-                    title={online ? undefined : OFFLINE_WRITE_HINT}
-                    onClick={() => setAddRequest({ planWeek: todayIn(Intl.DateTimeFormat().resolvedOptions().timeZone), label: "This week's plan" })}
-                  >
-                    <CalendarRange data-icon="inline-start" aria-hidden="true" />
-                    Add this week
-                  </Button>
-                  {/* D3's fourth source: several boxed recipes at once. Picking is a
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={!online}
+                      title={online ? undefined : OFFLINE_WRITE_HINT}
+                      onClick={() => setAddRequest({ planWeek: todayIn(Intl.DateTimeFormat().resolvedOptions().timeZone), label: "This week's plan" })}
+                    >
+                      <CalendarRange data-icon="inline-start" aria-hidden="true" />
+                      Add this week
+                    </Button>
+                    {/* D3's fourth source: several boxed recipes at once. Picking is a
                 separate step from confirming — the picker answers "which
                 recipes", the preview answers "which rows", and collapsing them
                 into one dialog would ask both questions before either has an
                 answer. */}
-                  <Button variant="outline" size="sm" disabled={!online} title={online ? undefined : OFFLINE_WRITE_HINT} onClick={() => setPickerOpen(true)}>
-                    <BookOpenText data-icon="inline-start" aria-hidden="true" />
-                    Add recipes
-                  </Button>
-                  {/* Every way of emptying the list lives behind one triple-dot:
+                    <Button variant="outline" size="sm" disabled={!online} title={online ? undefined : OFFLINE_WRITE_HINT} onClick={() => setPickerOpen(true)}>
+                      <BookOpenText data-icon="inline-start" aria-hidden="true" />
+                      Add recipes
+                    </Button>
+                    {/* Every way of emptying the list lives behind one triple-dot:
                 they are rare, they are irreversible from the UI, and none of
                 them deserves a permanent button beside the two you press every
                 week.
@@ -285,25 +287,25 @@ function GroceryListPage() {
                 move around between openings is a menu you have to read every
                 time. On an empty list the two sweeps are simply inert; the
                 delete is not, because a swept list is not an empty one. */}
-                  <DropdownMenu>
-                    <DropdownMenuTrigger
-                      render={
-                        <Button variant="outline" size="icon-sm" aria-label="List actions" title="List actions">
-                          <EllipsisVertical aria-hidden="true" />
-                        </Button>
-                      }
-                    />
-                    <DropdownMenuContent align="end" className="min-w-52">
-                      <DropdownMenuItem disabled={checked === 0 || !online} onClick={() => setConfirmClearPurchased(true)}>
-                        <Check aria-hidden="true" />
-                        {checked > 0 ? `Clear purchased (${checked})` : "Clear purchased"}
-                      </DropdownMenuItem>
-                      <DropdownMenuItem disabled={items.length === 0 || !online} onClick={() => setConfirmClearAll(true)}>
-                        <ListX aria-hidden="true" />
-                        Clear all
-                      </DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                      {/* The only one that is not a sweep. It gets the destructive
+                    <DropdownMenu>
+                      <DropdownMenuTrigger
+                        render={
+                          <Button variant="outline" size="icon-sm" aria-label="List actions" title="List actions">
+                            <EllipsisVertical aria-hidden="true" />
+                          </Button>
+                        }
+                      />
+                      <DropdownMenuContent align="end" className="min-w-52">
+                        <DropdownMenuItem disabled={checked === 0 || !online} onClick={() => setConfirmClearPurchased(true)}>
+                          <Check aria-hidden="true" />
+                          {checked > 0 ? `Clear purchased (${checked})` : "Clear purchased"}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem disabled={items.length === 0 || !online} onClick={() => setConfirmClearAll(true)}>
+                          <ListX aria-hidden="true" />
+                          Clear all
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        {/* The only one that is not a sweep. It gets the destructive
                     styling the other two deliberately do not: they keep what
                     they take.
 
@@ -313,14 +315,15 @@ function GroceryListPage() {
                     one action that reclaims them. Disabling it then would leave
                     them unreachable forever. On a genuinely empty list it is a
                     server-side no-op. */}
-                      <DropdownMenuItem variant="destructive" disabled={!online} onClick={() => setConfirmDeleteAll(true)}>
-                        <Trash2 aria-hidden="true" />
-                        Delete everything
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </div>
-              </div>
+                        <DropdownMenuItem variant="destructive" disabled={!online} onClick={() => setConfirmDeleteAll(true)}>
+                          <Trash2 aria-hidden="true" />
+                          Delete everything
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
+                </PaneTitleBar>
+              </Container>
             </PaneHeader>
 
             {/* The stated reason the input and every row control below are
@@ -332,19 +335,20 @@ function GroceryListPage() {
             how this field actually gets used, and scrolling back to the top
             between each one is not something a hand holding a basket wants to
             do. Once the title scrolls away this takes the top edge. */}
-            <PaneHeader className="px-3 py-2.5 md:px-4">
-              <ManualItemInput
-                className="mx-auto w-full max-w-3xl"
-                disabled={!online}
-                onAdded={(text, result) => {
-                  // No optimistic row: the aisle, the parsed amount and whether it
-                  // merged are the lexicon's answers, not the client's.
-                  push({ variant: "success", title: result.merged ? `${text} merged into the list` : `${text} added` });
-                  setAnnouncement(`${text} added to the list`);
-                  void refreshList();
-                }}
-                onError={(message) => push({ variant: "destructive", title: message })}
-              />
+            <PaneHeader>
+              <Container size="reading" className="px-3 py-2.5 md:px-4">
+                <ManualItemInput
+                  disabled={!online}
+                  onAdded={(text, result) => {
+                    // No optimistic row: the aisle, the parsed amount and whether it
+                    // merged are the lexicon's answers, not the client's.
+                    push({ variant: "success", title: result.merged ? `${text} merged into the list` : `${text} added` });
+                    setAnnouncement(`${text} added to the list`);
+                    void refreshList();
+                  }}
+                  onError={(message) => push({ variant: "destructive", title: message })}
+                />
+              </Container>
             </PaneHeader>
 
             {/* Announces what changed on the list. Toasts carry the same news
@@ -358,9 +362,9 @@ function GroceryListPage() {
             slats and own their own inset, so on a phone the divider runs edge to
             edge and only the text is inset. */}
             <PaneBody>
-              <div className="mx-auto w-full max-w-3xl">
+              <Container size="reading">
                 <GroceryList items={items} onToggle={toggleItem} onEdit={editItem} onRemove={askRemove} writable={online} />
-              </div>
+              </Container>
             </PaneBody>
           </PaneScroller>
         </section>

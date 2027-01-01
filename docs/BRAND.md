@@ -129,7 +129,7 @@ Brand utilities in `src/styles.css`: `.display-title`, `.page-wrap`, `.gingham`,
 
 ### One control-height scale (non-negotiable)
 
-Every inline control — `Button`, `Badge`, `Input`, `Select`, `Textarea` — takes the
+At desktop pointer density, every inline control — `Button`, `Badge`, `Input`, `Select`, `Textarea` — takes the
 same `size` prop and resolves to the same height. Never set a control height by
 hand; pick a size.
 
@@ -146,9 +146,13 @@ This deliberately harmonises what used to be a 32px button sitting next to a 36p
 input. `Badge`'s default is now 32px so it aligns with a default button; the old
 24px chip is `size="xs"`.
 
+On coarse pointers or below 768px, interactive xs, sm and default heights
+rise to 44px and lg to 48px. Keep at least 8px between separate touch targets.
+Static badges retain their compact size. The table describes pointer density.
+
 ### Cook mode: the extra-large tier
 
-Cook mode isn't designed yet, but it is the stated top priority and it is
+Cook mode is
 **full-screen, arm's-length UI operated with flour on your hands**. Every primitive
 already carries an oversized tier so cook mode is assembled from this system
 rather than a parallel one:
@@ -298,13 +302,61 @@ Avoid LLM-default prose habits across both UI copy and documentation:
 
 ## Layout
 
-- Logged-in app: **top bar** (brand + auth state + theme toggle) and **left nav
-  rail** (desktop ≥1024px) / slide-in drawer (mobile). Nav lists features; unbuilt
-  ones show a "soon" chip and are non-interactive.
-- Home (`/`) is a marketing-ish landing while logged out; still shows the shell.
-- Content column: `min(1080px, 100% - 2rem)`.
-- The header is `fixed` (not `sticky`) so macOS overscroll can't rubber-band it,
-  and publishes its measured height to `--header-height`.
+Use the production components in `services/web/src/components/ui/` as the reference.
+The standalone gallery exercises the same TSX with the production stylesheet.
+
+- Document pages use `Page` for a single 16px gutter, then `Container`, `Stack`,
+  `PageHeader` and `Section`. Keep `.page-wrap` for legacy standalone pages.
+- Container widths are compact 448px, form 576px, settings 672px, reading 768px,
+  detail 864px, page 1080px and fluid. `AutoGrid` wraps at 18rem per card.
+- The fixed header publishes `--header-height`. The 16rem rail becomes a
+  `min(85vw, 24rem)` drawer below 768px. The document scrolls on phones.
+  At 768px and up each `PaneScroller` scrolls independently.
+- In a `Pane`, put a collapsing `PaneHeader` before the single pinned header.
+  Use `PaneTitleBar` for a title with wrapping actions and `Toolbar` for controls.
+  Keep edge-to-edge lists flush and give their rows the inset.
+- Measure the space left after navigation. Recipe `SplitView` shows the list
+  or detail below 45rem, both from 45rem, and allows the collections rail
+  from 60rem. Below 60rem use the sheet. The planner uses days below 768px
+  of available width and a sheet below 1040px to reserve room for the week.
+- Use `Cluster` for wrapping actions and `ActionBar` for form footers.
+  Keep the last action above the home indicator when pinned.
+
+### Rhythm and type
+
+`--space-*` roles in order are inline 6px, related 8px, field 12px, inset 16px,
+block 24px, section 32px and page 48px. Use the built-in spacing before adding
+margins. Keep headings semantic regardless of visual size.
+
+| Tailwind role                                        | Size                   | Use                                 |
+| ---------------------------------------------------- | ---------------------- | ----------------------------------- |
+| `text-hero`                                          | 40–60px                | Marketing display                   |
+| `text-page-title`                                    | 30–36px                | Document title                      |
+| `text-pane-title`                                    | 20–26px                | Application title                   |
+| `text-dialog-title`                                  | 20px                   | Dialog base, larger sizes inherited |
+| `text-section-title`, `text-item-title`              | 18px, 16px             | Rubik hierarchy                     |
+| `text-body`, `text-ui`, `text-dense`, `text-caption` | 16px, 14px, 13px, 12px | Reading, controls, rows, captions   |
+| `text-cook-body`                                     | 20–24px                | Arm’s-length reading                |
+
+### Surfaces and states
+
+Use a cream canvas and paper panels with dividing rules. Group settings with a
+muted fill or `ListGroup` dividers. Reserve a raised card for a distinct object.
+Choose `InteractiveCard` for a single button action and keep nested controls
+outside it. Use pop-sm for compact objects, pop for raised controls, pop-md for
+cards and floating surfaces, pop-lg for lifted or oversized objects.
+
+Red marks primary actions. Butter marks selected segments, filters and tabs.
+Selection persists independently of focus. Use `focus-control` for an exterior
+outline and `focus-inset` in clipped groups. Preserve focus when clearing a
+`SearchField`. Use `SegmentedControl` to change a setting and `Tabs` for
+switching panels. `ResponsiveDialog` keeps one form mounted as it moves from a
+centered dialog to a bottom sheet on narrow screens.
+
+Use `EmptyState` page for a fresh start, inline for a local result, compact for
+a picker. Explain the next useful action. Keep loading, failure, completed and
+filtered states distinct. Use `LoadingState`, `ErrorState` and `StatusBanner`
+when the change needs announcing, avoiding duplicate live regions.
 
 ## Motion
 
@@ -320,7 +372,7 @@ scroll animation. `prefers-reduced-motion` kills all of it.
   never away.
 - Focus visible everywhere: 3px `--ring` outline, 2px offset. Inputs additionally
   gain a hard `pop` shadow on focus.
-- `prefers-reduced-motion`: all transforms/animations off.
+- `prefers-reduced-motion`: disable decorative movement and animations, preserve positioning transforms.
 - Body text stays high-contrast in both themes (ink-on-cream, cream-on-toast); red
   is for large text/borders/fills with cream text, not small body text.
 - Keyboard operability, labels/roles, and touch targets are strict-AA territory —

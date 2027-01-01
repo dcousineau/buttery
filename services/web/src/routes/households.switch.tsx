@@ -1,3 +1,4 @@
+import { Page, Container, Stack } from "#/components/ui/layout";
 import { useState } from "react";
 import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { Check, Users } from "lucide-react";
@@ -27,30 +28,32 @@ export const Route = createFileRoute("/households/switch")({
 function PickerPage() {
   const { households } = Route.useLoaderData();
   return (
-    <div className="page-wrap px-4 pt-10 pb-12 sm:pt-14">
-      <div className="rise-in mx-auto flex max-w-xl flex-col gap-6">
-        <header className="flex flex-col items-start">
-          <Badge variant="secondary" className="mb-3">
-            Your households
-          </Badge>
-          <h1 className="display-title m-0 text-3xl leading-[1.1] text-foreground sm:text-4xl">Choose a household</h1>
-          <p className="mt-3 mb-0 text-sm text-muted-foreground sm:text-base">Pick which household to work in. You can switch again anytime from the account menu.</p>
-        </header>
+    <Page>
+      <Container size="form">
+        <Stack className="rise-in">
+          <header className="flex flex-col items-start">
+            <Badge variant="secondary" className="mb-3">
+              Your households
+            </Badge>
+            <h1 className="m-0 text-page-title wrap-anywhere">Choose a household</h1>
+            <p className="mt-3 mb-0 text-sm text-muted-foreground sm:text-base">Pick which household to work in. You can switch again anytime from the account menu.</p>
+          </header>
 
-        <div className="flex flex-col gap-3">
-          {households.map((h) => (
-            <PickerCard key={h.id} household={h} />
-          ))}
-        </div>
+          <div className="flex flex-col gap-3">
+            {households.map((h) => (
+              <PickerCard key={h.id} household={h} />
+            ))}
+          </div>
 
-        <p className="m-0 text-center text-xs text-muted-foreground">
-          Need a new one?{" "}
-          <Link to="/onboarding" className="font-semibold text-primary underline underline-offset-4">
-            Get started
-          </Link>
-        </p>
-      </div>
-    </div>
+          <p className="m-0 text-center text-xs text-muted-foreground">
+            Need a new one?{" "}
+            <Link to="/onboarding" className="font-semibold text-primary underline underline-offset-4">
+              Get started
+            </Link>
+          </p>
+        </Stack>
+      </Container>
+    </Page>
   );
 }
 

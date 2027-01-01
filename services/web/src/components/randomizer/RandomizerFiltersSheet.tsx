@@ -56,7 +56,7 @@ export function RandomizerFiltersSheet({
         <div className="flex flex-col gap-5 px-4 pb-6">
           {/* Diets */}
           <section className="flex flex-col gap-2">
-            <h3 className="m-0 text-[0.8125rem] font-bold text-foreground">Diets</h3>
+            <h3 className="m-0 text-dense font-bold text-foreground">Diets</h3>
             <p className="m-0 text-[0.75rem] text-muted-foreground">Only draws recipes that match every diet you select.</p>
             {facets.diets.length === 0 ? (
               <p className="m-0 text-[0.75rem] text-muted-foreground italic">No diet labels in this scope yet.</p>
@@ -79,7 +79,7 @@ export function RandomizerFiltersSheet({
 
           {/* Avoid… — the allergen exclusion (§4.2, the predicate with teeth). */}
           <section className="flex flex-col gap-2">
-            <h3 className="m-0 text-[0.8125rem] font-bold text-foreground">Avoid…</h3>
+            <h3 className="m-0 text-dense font-bold text-foreground">Avoid…</h3>
             <p className="m-0 text-[0.75rem] text-muted-foreground">Hides recipes where we've detected these ingredients. Always check the ingredient list yourself.</p>
             {facets.allergens.length === 0 ? (
               <p className="m-0 text-[0.75rem] text-muted-foreground italic">Nothing spotted in this scope yet.</p>
@@ -102,7 +102,7 @@ export function RandomizerFiltersSheet({
 
           {/* Spice level */}
           <section className="flex flex-col gap-2">
-            <h3 className="m-0 text-[0.8125rem] font-bold text-foreground">Spice level</h3>
+            <h3 className="m-0 text-dense font-bold text-foreground">Spice level</h3>
             {facets.spiceLevels.length === 0 ? (
               <p className="m-0 text-[0.75rem] text-muted-foreground italic">No spice labels in this scope yet.</p>
             ) : (
@@ -140,7 +140,7 @@ export function RandomizerFiltersSheet({
             with no explanation would just look broken.
           */}
           <section className="flex flex-col gap-2">
-            <h3 className="m-0 text-[0.8125rem] font-bold text-foreground">Collections</h3>
+            <h3 className="m-0 text-dense font-bold text-foreground">Collections</h3>
             <p className="m-0 text-[0.75rem] text-muted-foreground">Select one or more collections to draw from.</p>
             {collections === undefined ? (
               <p className="m-0 text-[0.75rem] text-muted-foreground italic">Loading collections…</p>

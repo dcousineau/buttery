@@ -24,7 +24,7 @@ export function TimersPanel({ recipeId, hideHeading = false }: { recipeId: strin
         <div className="flex min-w-0 items-baseline gap-2">
           {/* In the mobile drawer the drawer's own header already reads "Timers",
               so we drop this heading and keep just the summary. */}
-          {!hideHeading && <h2 className="display-title m-0 text-base text-foreground">Timers</h2>}
+          {!hideHeading && <h2 className="text-section-title m-0 text-foreground">Timers</h2>}
           <span className="truncate text-xs font-semibold text-muted-foreground">{summary}</span>
         </div>
         <button
@@ -32,7 +32,7 @@ export function TimersPanel({ recipeId, hideHeading = false }: { recipeId: strin
           onClick={() => setMuted(!muted)}
           aria-pressed={muted}
           aria-label={muted ? "Unmute timer alarms" : "Mute timer alarms"}
-          className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-1 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          className="focus-control inline-flex min-h-(--control-h-touch) shrink-0 items-center gap-1 rounded-md px-1.5 py-1 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
         >
           {muted ? <BellOff className="size-3.5" aria-hidden="true" /> : <BellRing className="size-3.5" aria-hidden="true" />}
           {muted ? "Muted" : "Sound on"}

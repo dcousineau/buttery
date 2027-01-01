@@ -18,7 +18,7 @@ import { cn } from "#/lib/utils.ts";
  */
 
 const checkboxVariants = cva(
-  "flex shrink-0 items-center justify-center border-2 border-border bg-card shadow-pop-sm transition-all peer-checked:bg-secondary peer-indeterminate:bg-secondary peer-active:translate-x-px peer-active:translate-y-px peer-active:shadow-none peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring peer-checked:[&>svg]:scale-100 peer-checked:[&>svg]:opacity-100 peer-indeterminate:[&>svg]:scale-100 peer-indeterminate:[&>svg]:opacity-100",
+  "flex shrink-0 items-center justify-center border-2 border-border bg-card shadow-pop-sm transition-all peer-checked:bg-secondary peer-indeterminate:bg-secondary motion-safe:peer-active:translate-x-px motion-safe:peer-active:translate-y-px peer-active:shadow-none peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring peer-checked:[&>svg]:scale-100 peer-checked:[&>svg]:opacity-100 peer-indeterminate:[&>svg]:scale-100 peer-indeterminate:[&>svg]:opacity-100",
   {
     variants: {
       size: {
@@ -76,7 +76,7 @@ function Checkbox({
 }
 
 const checkboxRowVariants = cva(
-  "flex w-full cursor-(--cursor-interactive) items-center border-2 border-border bg-card text-left text-card-foreground shadow-pop-sm transition-all hover:bg-accent active:translate-x-px active:translate-y-px active:shadow-none",
+  "flex w-full cursor-(--cursor-interactive) items-center border-2 border-border bg-card text-left text-card-foreground shadow-pop-sm transition-all hover:bg-accent motion-safe:active:translate-x-px motion-safe:active:translate-y-px active:shadow-none",
   {
     variants: {
       size: {
@@ -144,7 +144,7 @@ function CheckboxRow({
       data-disabled={disabled || undefined}
       className={cn(
         checkboxRowVariants({ size, tone }),
-        disabled && "cursor-default opacity-70 shadow-none hover:bg-card active:translate-x-0 active:translate-y-0 active:shadow-none",
+        disabled && "cursor-default opacity-70 shadow-none hover:bg-card motion-safe:active:translate-x-0 motion-safe:active:translate-y-0 active:shadow-none",
         className,
       )}
       {...props}

@@ -136,7 +136,7 @@ export function PlanEntryCard({ entry, date, slot, variant, isPast = false }: Pl
             <span
               className={cn(
                 "min-w-0 break-words",
-                isDays ? "text-[0.8125rem] leading-[1.35]" : "text-[0.6875rem] leading-[1.25]",
+                isDays ? "text-dense leading-[1.35]" : "text-[0.6875rem] leading-[1.25]",
                 isNote ? "font-medium" : "font-bold",
                 (isNote || cooked) && "text-muted-foreground",
                 cooked && "line-through",
