@@ -12,10 +12,12 @@ import { bucket, defineRailway, github, postgres, preserve, project, redis, ref,
 // Each environment gets its own Postgres, Redis, bucket and generated secrets;
 // nothing is shared but the code. See docs/STAGING.md.
 const ENVIRONMENTS = {
-  production: { host: "buttery.recipes", branch: "main" },
-  // Staging tracks `main` until there is something to stage; point `branch` at
-  // a long-lived branch (and push it first) to hold work back from production.
-  staging: { host: "staging.buttery.recipes", branch: "main" },
+  production: { host: "buttery.recipes", branch: "main", enabled: true },
+  // Staging is switched OFF: the Railway environment is deleted, and plan/apply
+  // against it throws below. To bring it back, flip `enabled`, point `branch`
+  // at what you want to stage (push it first), and run the bootstrap in
+  // docs/STAGING.md from the top — a deleted environment is a new one.
+  staging: { host: "staging.buttery.recipes", branch: "main", enabled: false },
 } as const;
 
 export default defineRailway((ctx) => {
@@ -26,6 +28,9 @@ export default defineRailway((ctx) => {
     throw new Error(`.railway/railway.ts has no entry for environment "${environmentName}". Add it to ENVIRONMENTS, or pass --environment.`);
   }
   const environment = ENVIRONMENTS[environmentName as keyof typeof ENVIRONMENTS];
+  if (!environment.enabled) {
+    throw new Error(`Environment "${environmentName}" is disabled in .railway/railway.ts. Set enabled: true and follow the bootstrap in docs/STAGING.md.`);
+  }
 
   // The one switch for "this is the real site". Everything keyed on it is an
   // allowlist: a new environment is non-production until this line says so, and

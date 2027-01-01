@@ -1,8 +1,18 @@
 # Staging
 
+> **Staging is currently switched off.** The Railway environment has been deleted, and its row in `ENVIRONMENTS` has `enabled: false`, so `railway config plan|apply --environment staging` throws. The rest of this page describes staging when it is on. To turn it back on, see [Re-enabling staging](#re-enabling-staging).
+
 Staging is a second Railway environment in the `buttery` project, at <https://staging.buttery.recipes>. It runs the same three services (`buttery`, `pipeline`, `pipeline-worker`) as production, built from a branch, so a change can be exercised on real infrastructure before it reaches `main`.
 
-One authoring file, [`.railway/railway.ts`](../.railway/railway.ts), describes every environment. Its `ENVIRONMENTS` table maps an environment name to its host and deploy branch; anything else that differs is a branch on the `production` boolean. An environment with no row in the table makes the file throw.
+One authoring file, [`.railway/railway.ts`](../.railway/railway.ts), describes every environment. Its `ENVIRONMENTS` table maps an environment name to its host, deploy branch and `enabled` flag; anything else that differs is a branch on the `production` boolean. An environment with no row in the table, or with `enabled: false`, makes the file throw.
+
+## Re-enabling staging
+
+A deleted environment comes back as a new one: empty database, new secrets, a new domain verification token.
+
+1. Set `enabled: true` on the `staging` row, and set `branch` to what you want to stage.
+2. Follow [Bootstrapping a new environment](#bootstrapping-a-new-environment) from step 1, skipping step 2 (the row exists).
+3. In step 4, the DNS records at Namecheap must match the new values Railway prints. While staging is off, the old `staging` CNAME and `_railway-verify.staging` TXT records should not exist: a CNAME left pointing at a Railway host nobody owns is a subdomain-takeover risk.
 
 ## How staging differs from production
 
