@@ -12,6 +12,6 @@ export function resolveGroupHostUrl(configured: string | undefined, isLocalApp: 
 }
 
 /** `/xrpc/<nsid>?<params>`, relative to whichever server answers it. */
-export function xrpcPath(nsid: string, params?: Record<string, string>): string {
+export function xrpcPath(nsid: string, params?: Record<string, string>): `/${string}` {
   return `/xrpc/${nsid}${params ? `?${new URLSearchParams(params).toString()}` : ""}`;
 }

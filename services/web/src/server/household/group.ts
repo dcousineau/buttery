@@ -124,7 +124,7 @@ export async function callAsHousehold<T = unknown>(group: GroupRef, nsid: string
 }
 
 /** {@link callAsHousehold} for a request whose body is not JSON (blobs). */
-export async function fetchAsHousehold(group: GroupRef, path: string, init: RequestInit): Promise<Response> {
+export async function fetchAsHousehold(group: GroupRef, path: `/${string}`, init: RequestInit): Promise<Response> {
   return noticeLostGrant(group, () => fetchAsGroup(group.groupDid, path, init));
 }
 

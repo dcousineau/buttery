@@ -168,7 +168,7 @@ export async function revokeGroupSession(groupDid: string): Promise<void> {
  * error for any non-2xx answer. `init.body` must not be a stream: a refused token
  * is refreshed and the request sent again.
  */
-export async function fetchAsGroup(groupDid: string, path: string, init?: RequestInit): Promise<Response> {
+export async function fetchAsGroup(groupDid: string, path: `/${string}`, init?: RequestInit): Promise<Response> {
   const session = await restoreGroupSession(groupDid);
   let res: Response;
   try {
