@@ -18,7 +18,8 @@
     "lint": "oxlint",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
-    "prepare": "husky"
+    "prepare": "husky",
+    "mcp:inspect": "pnpm --filter @buttery/web mcp:inspect"
   },
   "devDependencies": {
     "@posthog/coherence": "^1.18.0",

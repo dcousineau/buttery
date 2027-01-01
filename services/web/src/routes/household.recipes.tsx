@@ -131,8 +131,10 @@ function RecipesLayoutColumns({ householdId }: { householdId: string }) {
   const { data: selectedDetail } = useQuery({ ...householdRecipeQuery(householdId, selectedId ?? ""), enabled: selectedOutsideBox });
   const notInBox = selectedOutsideBox && selectedDetail?.inBox === false ? selectedDetail : null;
   // The `$id` child's `?replaces=`, read loosely from up here so the lead row
-  // offers the same swap as the detail pane's bar.
-  const { replaces } = useSearch({ strict: false });
+  // offers the same swap as the detail pane's bar. The loose read unions every
+  // route's search, and `/mcp/auth` passes its OAuth params through untyped.
+  const looseSearch = useSearch({ strict: false });
+  const replaces = typeof looseSearch.replaces === "string" ? looseSearch.replaces : undefined;
 
   // The full-page create form (`/household/recipes/new`) renders full width — the
   // ledger + column + picker are suppressed for it (plan §A5: the form is a full page).
