@@ -345,6 +345,40 @@ Avoid LLM-default prose habits across both UI copy and documentation:
 - **Pragmatic field guide.** Keep the historical context, standards lineage, and real-world wire caveats, but write them as clear, grounded technical prose rather than a magazine essay.
 - **Lead with the facts.** Tables, examples, and concrete behavior come first; commentary earns its keep only when it saves someone a debugging session.
 
+### Tone: crisp, practical kitchen companion
+
+- **Short sentences, concrete nouns, zero fluff.** Lead with what the feature or
+  control does for the cook right now.
+- **Dry warmth over chatty filler.** One well-placed wry line is plenty; don't
+  stack folksy metaphors in the same paragraph.
+- **Outcome-first helper & dialog copy.** In empty states, tooltips, and confirm
+  dialogs, state the user-visible outcome in one or two crisp sentences. Never
+  lecture the user on database internals, soft-deletes, or why two database
+  tables can't be merged.
+
+### Anti-patterns (no "Claudisms")
+
+- **No negative-parallelism wind-ups.** Never write _"It's not X — it's Y"_,
+  _"That's not a limitation, it's the point"_, _"The tension worth naming"_, or
+  dramatic one-word/two-word sentence fragments (_"The whole point."_, _"Both do
+  the same thing."_). State what the thing _is_ directly.
+- **No over-explaining.** Don't narrate what a button isn't before saying what it
+  is (_"It doesn't install and it isn't a link to click here — click and drag it"_
+  → _"Drag this button to your bookmarks bar"_).
+- **No forced kitchen metaphors where plain words are clearer.** Use _pantry_ and
+  _recipe box_ as established product nouns, not as an excuse to call every empty
+  state _"half-full pantries"_ or network recipes _"things worth stealing"_.
+- **No repetitive disclaimers.** Say a caveat once, clearly, in the section that
+  owns it.
+
+### Docs voice (`services/docs`)
+
+- **Pragmatic field guide.** Keep the historical context, standards lineage, and
+  real-world wire caveats (where live records diverge from published schemas),
+  but cut the essayistic throat-clearing and rhetorical drama.
+- Open each page with what the standard or lexicon is and how Buttery uses it.
+  Prefer tables and concrete examples over long transitions.
+
 ## Layout
 
 Use the production components in `services/web/src/components/ui/` as the reference.

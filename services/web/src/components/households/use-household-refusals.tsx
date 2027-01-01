@@ -37,7 +37,7 @@ export function useHouseholdRefusals(onError: (message: string) => void, returnT
         open={reauthOpen}
         onOpenChange={setReauthOpen}
         returnTo={returnTo}
-        description="A household has its own account now, and working with it needs a permission that was added after you last signed in. Reconnect to grant it — you’ll come back here and can try again."
+        description="Managing a household account requires a permission added after you last signed in. Reconnect your account to grant it, then try again."
       />
     ),
   };

@@ -4,7 +4,7 @@ import { useHydratedSession } from "#/lib/auth-client";
 import { ConfirmDialog } from "#/components/ConfirmDialog";
 
 const PUBLISHING =
-  "Publishing writes to your own Atmosphere account, and that permission was added after you last signed in. Reconnect to grant it — you'll come back here and can try again. Nothing is published until then.";
+  "Publishing writes to your Atmosphere account, which requires a permission added after you last signed in. Reconnect to grant it — nothing is published until you try again.";
 
 /**
  * "Buttery needs new permissions" — the one prompt every `scope_error` routes to.

@@ -166,6 +166,22 @@ Never hide where recipes live — say plainly that they are in the user's own ac
 and that they can leave with everything. "Buttery doesn't host accounts — you
 bring your own." Portability is a feature, described in plain words, not jargon.
 
+## Crisp, practical kitchen companion (no "Claudisms")
+
+- **Short sentences, concrete nouns, zero fluff.** Lead with what the control or
+  screen does for the cook right now.
+- **Outcome-first helper & dialog copy.** State the user-visible outcome in one
+  or two crisp sentences. Never lecture the user on database internals,
+  soft-deletes, or why two tables can't be merged.
+- **No negative-parallelism wind-ups.** Never write *"It's not X — it's Y"*,
+  *"That's not a limitation, it's the point"*, *"The tension worth naming"*, or
+  dramatic fragments (*"The whole point."*). State what the thing *is* directly.
+- **No over-explaining.** Don't narrate what a control isn't before saying what
+  it is.
+- **No forced metaphors where plain words are clearer.** Use *pantry* and *recipe
+  box* as product nouns, not as an excuse for *"two half-full pantries"* or
+  *"things worth stealing"*.
+
 ## Emoji
 
 **None.** Zero emoji appear anywhere in the product, and none belong in Buttery

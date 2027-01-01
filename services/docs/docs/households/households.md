@@ -7,17 +7,14 @@ description: What a Buttery household is, who can see what you put in it, how pe
 
 # Households and Groups
 
-A household is the people you cook with, and the recipe box you share with them.
+A household is a shared recipe box for the people you cook with. Every new
+Buttery household is an **[Atmosphere Group](https://www.atmospheregroups.org/)**
+— a shared account on the [Atmosphere](https://atmosphereaccount.com/) (the open
+network built on the AT Protocol) with its own ID, its own **handle**, and its
+own records.
 
-Every new Buttery household is also an **Atmosphere Group**. The
-[Atmosphere](https://atmosphereaccount.com/) is the open network of apps built on
-the AT Protocol. The account you sign in with is an Atmosphere account. A
-[Group](https://www.atmospheregroups.org/) is an account on that
-network that belongs to several people instead of one. It has its own ID, its own
-**handle** (a readable name, like the one you sign in with), and its own records.
-
-So your household's recipe box and collections belong to the household, not to
-whoever added them.
+Because the recipe box and collections live in the Group, they belong to the
+household rather than whichever member added them.
 
 ## Draft, household only, public
 

@@ -69,20 +69,8 @@ function PrivacyPage() {
         sent (with no cookies or account details), though as with any web request, that service sees your IP address and the referring origin.
       </p>
       <p>
-        Handle suggestions may include profile pictures loaded directly from each account&rsquo;s host (typically Bluesky&rsquo;s CDN), which also sees your IP address. Buttery does
-        not store these images.
-      </p>
-
-      <h3>Handle suggestions when you sign in</h3>
-      <p>
-        The sign-in page suggests handles as you type. To do that, your browser sends the letters you have typed in the handle box to{" "}
-        <LegalLink href="https://typeahead.waow.tech/">typeahead.waow.tech</LegalLink>, a public handle-search service that Buttery does not run. This happens before you sign in.
-        We send only the typed text, once you have typed at least three characters; no cookies and no account details go with it. As with any web request, that service can see your
-        IP address and that the request came from Buttery.
-      </p>
-      <p>
-        The suggestions can include profile pictures. Your browser loads those straight from the image server of the account&rsquo;s host (usually Bluesky&rsquo;s), which can
-        likewise see your IP address. Buttery does not store these pictures. You can ignore the suggestions and type your handle in full.
+        Handle suggestions may include profile pictures loaded directly from each account&rsquo;s host (typically Bluesky&rsquo;s CDN), which also sees your IP address. Buttery
+        does not store these images.
       </p>
 
       <h2>Data requests</h2>

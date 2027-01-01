@@ -666,8 +666,8 @@ export function DetailPane({
         title="Make this recipe public?"
         description={
           <>
-            This writes the recipe to your Atmosphere account{myHandle ? ` (${myHandle})` : ""} as a public record any app on the network can read. Future edits from anyone in
-            your household will also publish from {myHandle ?? "your account"}.
+            This writes the recipe to your Atmosphere account{myHandle ? ` (${myHandle})` : ""} as a public record any app on the network can read. Future edits from anyone in your
+            household will also publish from {myHandle ?? "your account"}.
           </>
         }
         confirmLabel="Make public"

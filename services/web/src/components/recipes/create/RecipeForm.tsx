@@ -296,8 +296,8 @@ export function RecipeForm({
             <div className="flex flex-col items-start gap-2">
               <div className="text-sm font-semibold text-foreground">Buttery needs new permissions on your Atmosphere account</div>
               <p className="m-0 text-sm text-muted-foreground">
-                Your recipe is saved in {householdName}. Publishing writes it to your own account, and that permission was added after you last signed in — reconnect to grant it,
-                then publish again.
+                Your recipe is saved in {householdName}. Publishing writes it to your account, which requires a permission added after you last signed in. Reconnect your account to
+                grant it, then publish again.
               </p>
               <Button size="sm" disabled={reauthPending} onClick={onReconnect}>
                 {reauthPending ? <Spinner /> : null}
@@ -550,7 +550,7 @@ export function RecipeForm({
         open={confirmPublish}
         onOpenChange={setConfirmPublish}
         title="Publish this recipe?"
-        description="This makes the recipe public on the Atmosphere — a portable record in your account that other apps can read. It's hard to undo."
+        description="This publishes the recipe to your Atmosphere account as a portable record other apps can read."
         confirmLabel="Publish"
         pending={pending === "publish"}
         onConfirm={() => {

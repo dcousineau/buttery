@@ -7,9 +7,9 @@ description: The records behind a Buttery household — an entity diagram, where
 
 # Households on the protocol
 
-This page is for people who want to know which records make up a household, and
-where they are kept. For the plain version, see
-[Households and Groups](./households.md).
+This page covers the AT Protocol records that make up a Buttery household and
+where each piece of data lives. For an overview of how households work in the
+app, see [Households and Groups](./households.md).
 
 ## Words used here
 

@@ -24,8 +24,8 @@ function TermsPage() {
       <p>
         Buttery lets you save, organize, plan, and share cooking recipes. You sign in with your{" "}
         <LegalLink href="https://atmosphereaccount.com/">Atmosphere (AT Protocol) account</LegalLink>, and Buttery reads and writes public recipe records to your personal data
-        server (PDS) on your behalf. Because the authoritative copy of your public recipes lives in your own PDS, you own those records and can access or move them independently
-        of Buttery at any time.
+        server (PDS) on your behalf. Because the authoritative copy of your public recipes lives in your own PDS, you own those records and can access or move them independently of
+        Buttery at any time.
       </p>
       <p>
         Household features — including your shared recipe box, meal plans, shopping lists, and private collections — are stored in <strong>Buttery&rsquo;s database</strong> rather

@@ -80,9 +80,9 @@ export function ImportDoneScreen({
             </p>
           ) : (
             <p className="mt-3 mb-0 text-base text-pretty text-muted-foreground">
-              {added} {added === 1 ? "recipe" : "recipes"} from {importerLabel} are in <strong className="text-foreground">{householdName}</strong>
-              {hasAccount ? ", where everyone in your household can read them. " : ". They're drafts — only in Buttery, where your household can read them. "}
-              Nothing was published to the network. Open any one and publish it yourself when you're ready.
+              {added} {added === 1 ? "recipe" : "recipes"} from {importerLabel} are now in <strong className="text-foreground">{householdName}</strong>
+              {hasAccount ? ", where everyone in your household can read them. " : ". They're drafts in Buttery, where your household can read them. "}
+              Nothing was published publicly — open any recipe to publish it when you're ready.
             </p>
           )}
         </div>
