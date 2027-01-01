@@ -85,6 +85,7 @@ import {
 import {
   checkHouseholdHandle as checkHouseholdHandleFn,
   convertHousehold as convertHouseholdFn,
+  getConversionNudge as getConversionNudgeFn,
   getHandleDomain as getHandleDomainFn,
   getHouseholdAccount as getHouseholdAccountFn,
   joinHouseholdGroup as joinHouseholdGroupFn,
@@ -146,6 +147,7 @@ import {
 import type {
   CollectionSummary,
   CollectionSync,
+  ConversionNudge,
   CopiedWeek,
   CreatedPlanEntry,
   GlobalRecipeResult,
@@ -444,6 +446,10 @@ export function deleteHousehold(householdId: string) {
 
 export function getHouseholdAccount(householdId: string): Promise<HouseholdAccountView> {
   return getHouseholdAccountFn({ data: { householdId } });
+}
+
+export function getConversionNudge(householdId: string): Promise<ConversionNudge> {
+  return getConversionNudgeFn({ data: { householdId } });
 }
 
 export function reconnectHouseholdAccount(householdId: string) {

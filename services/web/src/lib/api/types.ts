@@ -543,6 +543,11 @@ export type HouseholdAccountView =
       unsynced: UnsyncedCount;
     };
 
+/** Whether the app chrome should ask the caller to convert their household: true only for an owner of a household with no account. */
+export interface ConversionNudge {
+  convert: boolean;
+}
+
 /** A pending BOUND invite for the caller, surfaced on the onboarding screen. */
 export interface PendingInvite {
   /**

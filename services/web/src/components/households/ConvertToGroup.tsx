@@ -8,6 +8,7 @@ import { Spinner } from "#/components/ui/spinner";
 import { HandleField } from "./HandleField";
 import { HouseholdAccountDisclosure } from "./HouseholdAccountDisclosure";
 import { useHandlePick } from "./use-handle-pick";
+import { useRefreshConversionNudge } from "./use-conversion-nudge";
 import { useHouseholdRefusals } from "./use-household-refusals";
 
 /** For an owner of a household made before groups: give it the account every newer one has. */
@@ -28,6 +29,7 @@ export function ConvertToGroup({
   onConverted: (converted: ConvertedHousehold) => void;
 }) {
   const router = useRouter();
+  const refreshNudge = useRefreshConversionNudge();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const pick = useHandlePick({ name, initial: initialHandle, householdId });
@@ -49,7 +51,7 @@ export function ConvertToGroup({
       const result = await convertHousehold({ householdId, handle });
       if (accepted(result)) {
         onConverted(result);
-        await router.invalidate();
+        await Promise.all([router.invalidate(), refreshNudge()]);
       } else if (result.status === "handle_taken") {
         pick.refused(handle);
       }

@@ -1,8 +1,10 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { BookOpenText, CalendarRange, Dices, Home, ShoppingBasket } from "lucide-react";
+import { BookOpenText, CalendarRange, Dices, Home, Settings, ShoppingBasket } from "lucide-react";
+import { useConversionNudge } from "#/components/households/use-conversion-nudge";
 import {
   Sidebar,
   SidebarContent,
+  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
@@ -32,9 +34,12 @@ const NAV_ENTRIES: Array<NavEntry> = [
   { label: "Randomizer", icon: Dices, to: "/household/randomizer" },
 ];
 
+const ACTIVE = "data-active:border-2 data-active:border-border data-active:shadow-pop-sm";
+
 export default function AppSidebar() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { setOpenMobile } = useSidebar();
+  const needsAttention = useConversionNudge();
 
   return (
     <Sidebar>
@@ -55,7 +60,7 @@ export default function AppSidebar() {
                           // /household/recipes/{id}). Home is "/household", the
                           // parent of every other section, so it opts out.
                           isActive={pathname === entry.to || (!entry.exact && pathname.startsWith(`${entry.to}/`))}
-                          className="data-active:border-2 data-active:border-border data-active:shadow-pop-sm"
+                          className={ACTIVE}
                           render={<Link to={entry.to} onClick={() => setOpenMobile(false)} />}
                         >
                           <Icon />
@@ -79,6 +84,31 @@ export default function AppSidebar() {
             </SidebarGroupContent>
           </SidebarGroup>
         </SidebarContent>
+        {/* Settings sinks to the bottom: SidebarContent is flex-1. */}
+        <SidebarFooter>
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton isActive={pathname === "/households"} className={ACTIVE} render={<Link to="/households" onClick={() => setOpenMobile(false)} />}>
+                <span className="relative flex shrink-0">
+                  <Settings />
+                  {needsAttention ? (
+                    // Alert badge, bottom right of the gear; the sr-only words below carry it for screen readers.
+                    <span
+                      aria-hidden="true"
+                      className="absolute -right-1.5 -bottom-1.5 flex size-3.5 items-center justify-center rounded-full bg-destructive text-[0.625rem] leading-none font-bold text-primary-foreground ring-2 ring-sidebar"
+                    >
+                      !
+                    </span>
+                  ) : null}
+                </span>
+                <span>
+                  Settings
+                  {needsAttention ? <span className="sr-only"> (needs attention)</span> : null}
+                </span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        </SidebarFooter>
       </nav>
     </Sidebar>
   );

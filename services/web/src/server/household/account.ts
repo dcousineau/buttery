@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import * as z from "zod";
-import type { ConvertedHousehold, HandleCheck, HouseholdAccountView, HouseholdActionResult, UnsyncedCount } from "#/lib/api/types";
+import type { ConversionNudge, ConvertedHousehold, HandleCheck, HouseholdAccountView, HouseholdActionResult, UnsyncedCount } from "#/lib/api/types";
 import { parseHandleLabel } from "#/lib/household-handle";
 
 /**
@@ -25,6 +25,23 @@ export const getHouseholdAccount = createServerFn({ method: "GET" })
     // Looking at what is still unwritten is a good time to write it.
     if (account.state !== "none" && account.unsynced.recipes + account.unsynced.collections > 0) void flushHousehold(data.householdId);
     return account;
+  });
+
+/**
+ * Whether to ask the caller to convert, on every page. Cheaper than
+ * {@link getHouseholdAccount}: one row, no group host. Only owners can convert,
+ * so a member is never asked.
+ */
+export const getConversionNudge = createServerFn({ method: "GET" })
+  .validator((data: unknown) => householdIdInput.parse(data))
+  .handler(async ({ data }): Promise<ConversionNudge> => {
+    const { requireSessionDid } = await import("./session");
+    const { assertMember } = await import("../authz");
+    const { loadHouseholdGroup } = await import("./group");
+
+    const membership = await assertMember(await requireSessionDid(), data.householdId);
+    if (membership.role !== "owner") return { convert: false };
+    return { convert: (await loadHouseholdGroup(data.householdId)) === null };
   });
 
 /** Join the household's group, for a member who is not in it yet. */

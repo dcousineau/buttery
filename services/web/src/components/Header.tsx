@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useHydratedSession } from "../lib/auth-client";
 import { useSessionSnapshot } from "#/lib/offline/use-household";
+import { ConvertBanner } from "./households/ConvertBanner";
 import UserMenu from "./UserMenu";
 import { ButteryLogo } from "./ButteryLogo";
 import { HeaderTimerIndicator } from "./timers/HeaderTimerIndicator";
@@ -50,6 +51,7 @@ export default function Header({ ref, leftSlot }: { ref?: Ref<HTMLElement>; left
         </div>
       </div>
       <div className="gingham-band" aria-hidden="true" />
+      <ConvertBanner />
     </header>
   );
 }
