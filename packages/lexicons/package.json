@@ -13,9 +13,9 @@
     "typecheck": "tsc"
   },
   "dependencies": {
-    "@atproto/lex": "^0.8.3"
+    "@atproto/lex": "^0.8.5"
   },
   "devDependencies": {
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   }
 }

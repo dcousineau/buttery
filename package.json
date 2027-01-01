@@ -25,12 +25,12 @@
     "@resvg/resvg-js": "^2.6.2",
     "@types/node": "^26.6.12",
     "husky": "^9.1.7",
-    "lint-staged": "^17.7.0",
-    "oxfmt": "^0.81.0",
-    "oxlint": "^1.97.0",
-    "oxlint-tsgolint": "^7.0.2009",
+    "lint-staged": "^17.7.1",
+    "oxfmt": "^0.85.0",
+    "oxlint": "^1.100.0",
+    "oxlint-tsgolint": "^7.1.2000",
     "railway": "^3.26.0",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   },
   "lint-staged": {
     "*.{js,jsx,ts,tsx,json,md,yaml,yml,css}": "oxfmt --no-error-on-unmatched-pattern",
@@ -39,9 +39,9 @@
   "devEngines": {
     "runtime": {
       "name": "node",
-      "version": "^26.15.0",
+      "version": "^26.15.1",
       "onFail": "error"
     }
   },
-  "packageManager": "pnpm@12.29.0"
+  "packageManager": "pnpm@12.31.0"
 }
