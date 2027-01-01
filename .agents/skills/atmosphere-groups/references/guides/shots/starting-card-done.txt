@@ -1,0 +1,8 @@
+- heading "Book club" [level=1]
+- paragraph: bookclub.groups.test
+- navigation "The group":
+  - link "Moderation":
+  - link "Settings":
+- paragraph: We read one book a month and meet to talk it over.
+- text: You're a member with the admin role.
+- button "Leave the group"

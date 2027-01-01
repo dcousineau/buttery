@@ -1,0 +1,8 @@
+- heading "Changes made as the group" [level=2]
+- paragraph: By apps, and by members in the console, newest first.
+- list:
+  - listitem: Phone deleted a post App password created by bob.test , <date>
+  - listitem: Phone posted App password created by bob.test , <date>
+  - listitem: Phone posted App password created by bob.test , <date>
+  - listitem: "@bob.test made the group members-only In the console, <date>"
+  - listitem: Darkroom (localhost) created the group's Darkroom profile Approved by bob.test , <date>

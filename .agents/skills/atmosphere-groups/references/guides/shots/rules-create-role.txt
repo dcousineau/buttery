@@ -1,0 +1,57 @@
+- dialog "Create a role":
+  - heading "Create a role" [level=2]
+  - button "Close": ×
+  - paragraph: Choose what people with this role can do, and which roles they can give. You give roles to members from the group's page.
+  - text: Its ID
+  - textbox "Its ID":
+    - /placeholder: moderator
+    - text: ride-leader
+  - text: Its name (optional)
+  - textbox "Its name (optional)":
+    - /placeholder: Moderator
+    - text: Ride leader
+  - paragraph: The ID is lowercase letters and hyphens, at least 3 of them. You can't change it later.
+  - group "Running the group":
+    - text: Running the group
+    - checkbox "Profile and rules Change the group's profile and rules."
+    - text: Profile and rules Change the group's profile and rules.
+    - checkbox "Members Approve, invite and remove members, and change their roles."
+    - text: Members Approve, invite and remove members, and change their roles.
+    - checkbox "Moderation Label posts and members, remove members, and review reports."
+    - text: Moderation Label posts and members, remove members, and review reports.
+    - checkbox "The whole group Everything above, and the group's settings and roles."
+    - text: The whole group Everything above, and the group's settings and roles.
+  - group "It may":
+    - text: It may
+    - checkbox "mod.read" [checked]
+    - text: mod.read
+    - checkbox "mod.resolve"
+    - text: mod.resolve
+    - checkbox "label"
+    - text: label
+    - checkbox "invite" [checked]
+    - text: invite
+    - checkbox "admit" [checked]
+    - text: admit
+    - checkbox "eject"
+    - text: eject
+    - checkbox "role.assign"
+    - text: role.assign
+    - checkbox "space.create"
+    - text: space.create
+    - checkbox "space.configure"
+    - text: space.configure
+    - checkbox "space.delete"
+    - text: space.delete
+  - group "People with it can give":
+    - text: People with it can give
+    - checkbox "Admin"
+    - text: Admin
+    - checkbox "Member" [checked]
+    - text: Member
+    - checkbox "Any role, even ones made later"
+    - text: Any role, even ones made later
+  - checkbox "Every new member gets it"
+  - text: Every new member gets it
+  - button "Cancel"
+  - button "Create"

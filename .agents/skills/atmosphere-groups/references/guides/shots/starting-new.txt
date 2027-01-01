@@ -1,0 +1,27 @@
+- banner:
+  - link "Atmosphere Groups":
+  - group: "@alice.test"
+- main:
+  - heading "Start a group" [level=1]
+  - text: Name
+  - textbox "Name":
+    - /placeholder: Riverside Book Club
+  - text: Its address
+  - textbox "Its address .groups.test":
+    - /placeholder: riverside-book-club
+  - text: .groups.test
+  - paragraph: This is the group's handle and web address. You can change it.
+  - text: What it is for (optional)
+  - textbox "What it is for (optional)":
+    - /placeholder: We meet monthly to talk about our favorite books 📚
+  - text: How people join
+  - combobox "How people join":
+    - option "An admin approves who joins" [selected]
+    - option "Anyone can join right away"
+    - option "Only people who are invited"
+  - button "Start the group"
+  - paragraph:
+    - text: Or
+    - link "move an account you already have":
+    - text: here, to become a group.
+- contentinfo: console.group-host.internal runs Atmosphere Groups

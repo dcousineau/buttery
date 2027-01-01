@@ -1,0 +1,28 @@
+- dialog "Review":
+  - heading "Review" [level=2]
+  - button "Close": ×
+  - paragraph: maximilianaquinces.test · Account · Reported on <date>
+  - heading "Labels" [level=3]
+  - paragraph: No labels yet.
+  - paragraph: Press one of the group's labels to add it.
+  - button "Add the label off-topic": Off-topic
+  - text: Add a label
+  - textbox "Add a label":
+    - /placeholder: off-topic
+    - text: spam
+  - button "Add"
+  - paragraph: Apps that follow the group's labels decide what each one does.
+  - paragraph: Hides everything this account posted in the group's spaces, and asks apps that follow the group's labels to hide it too. They stay in the group.
+  - button "Take down"
+  - heading "Decision" [level=3]
+  - text: Note (optional)
+  - textbox "Note (optional)"
+  - button "Cancel"
+  - button "Escalate"
+  - button "Resolve"
+  - group:
+    - text: History
+    - list:
+      - listitem:
+        - strong: Reported
+        - text: by frank.test <date> Spam. Posts the same seed shop link in every thread.

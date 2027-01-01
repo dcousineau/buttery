@@ -1,0 +1,17 @@
+- main:
+  - link "Atmosphere Groups":
+  - group: "@bob.test"
+  - heading "Sign in an app" [level=1]
+  - paragraph:
+    - strong: Darkroom
+    - text: wants to sign in as one of your groups.
+  - link "Night shift":
+  - text: "@nightshift.groups.test"
+  - list:
+    - listitem: Bluesky Use parts of the group's Bluesky account
+    - listitem:
+      - text: Repository Publish changes
+      - button "Details"
+  - button "Decline"
+  - button "Sign it in as Night shift"
+  - button "Technical details"

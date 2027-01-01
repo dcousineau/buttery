@@ -1,0 +1,23 @@
+- main:
+  - link "← Garden share":
+  - heading "Moderation" [level=1]
+  - navigation "The queue":
+    - link "Open":
+    - link "Escalated":
+    - link "Resolved":
+  - heading "Subjects2" [level=2]
+  - search:
+    - text: Find an account
+    - combobox "Find an account"
+    - button "Review"
+  - list:
+    - listitem:
+      - text: frank.test Post · Reported on <date> Rude
+      - button "Review frank.test": Review
+      - paragraph: Calls people names under every swap.
+      - group: History
+    - listitem:
+      - text: maximilianaquinces.test Account · Reported on <date> Spam
+      - button "Review maximilianaquinces.test": Review
+      - paragraph: Posts the same seed shop link in every thread.
+      - group: History

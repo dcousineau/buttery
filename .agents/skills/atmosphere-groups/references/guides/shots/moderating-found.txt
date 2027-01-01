@@ -1,0 +1,19 @@
+- dialog "Review":
+  - heading "Review" [level=2]
+  - button "Close": ×
+  - paragraph: frank.test · Account · Not in the queue
+  - heading "Labels" [level=3]
+  - paragraph: No labels yet.
+  - paragraph: Press one of the group's labels to add it.
+  - button "Add the label off-topic": Off-topic
+  - button "Add the label spam": spam
+  - text: Add a label
+  - textbox "Add a label":
+    - /placeholder: off-topic
+  - button "Add"
+  - paragraph: Apps that follow the group's labels decide what each one does.
+  - paragraph: Hides everything this account posted in the group's spaces, and asks apps that follow the group's labels to hide it too. They stay in the group.
+  - button "Take down"
+  - heading "Decision" [level=3]
+  - paragraph: Nobody has reported them. Report them to put them in the queue, for you or another moderator to decide.
+  - button "Report this account"

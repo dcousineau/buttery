@@ -1,0 +1,15 @@
+- heading "Labels" [level=3]
+- list:
+  - listitem:
+    - text: spam
+    - button "Remove the label spam": ×
+  - listitem:
+    - text: "!takedown"
+    - button "Remove the label !takedown": ×
+- paragraph: Press one of the group's labels to add it.
+- button "Add the label off-topic": Off-topic
+- text: Add a label
+- textbox "Add a label":
+  - /placeholder: off-topic
+- button "Add"
+- paragraph: Apps that follow the group's labels decide what each one does.
