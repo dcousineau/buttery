@@ -6,6 +6,6 @@
   "link": {
     "type": "generated-index",
     "title": "Open Data",
-    "description": "The open datasets Buttery is built on — who maintains them, what they contain, which parts we use, and how to support the people doing the work."
+    "description": "The open datasets behind Buttery's ingredient parser and shopping list."
   }
 }

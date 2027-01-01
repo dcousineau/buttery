@@ -130,7 +130,7 @@ export function AddRecipeChooser({ open, onOpenChange, onAddExisting }: { open: 
             onSelect={() => setChoice("manual")}
             icon={<PencilLine className="size-4" aria-hidden="true" />}
             title="Enter it manually"
-            description="The empty form. You pick the attribution."
+            description="Write a recipe from scratch and choose its attribution."
           >
             {choice === "manual" && (
               <div className="mt-2">
@@ -147,7 +147,7 @@ export function AddRecipeChooser({ open, onOpenChange, onAddExisting }: { open: 
             onSelect={() => setChoice("bookmarklet")}
             icon={<Puzzle className="size-4" aria-hidden="true" />}
             title="Use the bookmarklet"
-            description="For sites that won't let Buttery read them."
+            description="Save recipes directly from your browser when a site blocks imports."
           >
             {choice === "bookmarklet" && (
               <div className="mt-2">

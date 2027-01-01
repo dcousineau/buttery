@@ -57,7 +57,7 @@ export function RandomizerEmptyState({
             {widening ? <Spinner /> : <Compass data-icon="inline-start" aria-hidden="true" />}
             {widening ? "Looking…" : "Look in public recipes"}
           </Button>
-          <p className="m-0 text-[0.75rem] text-muted-foreground">Widening looks outside your box, at public recipes on the network you haven't kept yet.</p>
+          <p className="m-0 text-[0.75rem] text-muted-foreground">Widening includes public recipes on the network that aren't in your box yet.</p>
         </div>
       )}
     </div>

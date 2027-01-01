@@ -85,9 +85,7 @@ export function FillTheBoxCard({ onNotify, className }: { onNotify?: (message: s
         <CardTitle role="heading" aria-level={2} className="display-title text-2xl leading-[1.1]">
           Fill the box
         </CardTitle>
-        <CardDescription>
-          Bring the recipes you already cook — in bulk from another app, or one at a time — and the planner, the shopping list and cook mode all have something to work with.
-        </CardDescription>
+        <CardDescription>Bring in your recipes from another app or add them one at a time.</CardDescription>
       </CardHeader>
 
       <CardContent className="flex flex-col gap-6">
@@ -110,7 +108,7 @@ export function FillTheBoxCard({ onNotify, className }: { onNotify?: (message: s
                 />
               }
               title="Import from Paprika 3"
-              body="Point Buttery at your Paprika account and it brings the whole box over — photos, notes and ratings included."
+              body="Drop your exported Paprika folder to bring over your recipes, photos, and notes."
             >
               <div>
                 <Button variant="outline" render={<Link to="/household/recipes/import" />} nativeButton={false}>
@@ -154,11 +152,7 @@ export function FillTheBoxCard({ onNotify, className }: { onNotify?: (message: s
               </div>
             </Tile>
 
-            <Tile
-              icon={<Pencil className="size-5 flex-none" aria-hidden="true" />}
-              title="Type one in by hand"
-              body="The one on the index card, in your grandmother’s handwriting."
-            >
+            <Tile icon={<Pencil className="size-5 flex-none" aria-hidden="true" />} title="Type one in by hand" body="Write down a family recipe or one from a cookbook.">
               <div>
                 <Button variant="outline" render={<Link to="/household/recipes/new" />} nativeButton={false}>
                   Write a recipe

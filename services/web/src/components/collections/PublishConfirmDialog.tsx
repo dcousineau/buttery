@@ -49,8 +49,8 @@ export function PublishConfirmDialog({
       title="Publish this collection?"
       description={
         <>
-          This writes <span className="font-semibold text-foreground">{collectionName}</span> to your own atproto account, {who} — the record lives on your PDS, where any app on
-          the network can read it. Everyone in your household can still edit the collection, and every future update to it goes out from {who} too, whichever member makes the edit.
+          This writes <span className="font-semibold text-foreground">{collectionName}</span> to your atproto account ({who}) as a public record any app on the network can read.
+          Everyone in your household can still edit the collection, and future updates will also publish from {who}.
         </>
       }
       confirmLabel="Publish collection"

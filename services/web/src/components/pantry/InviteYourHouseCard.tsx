@@ -42,9 +42,9 @@ export function InviteYourHouseCard({ householdId, className }: { householdId: s
       <CardContent className="flex flex-col gap-4 sm:flex-row sm:items-start">
         <UserPlus aria-hidden="true" className="mt-0.5 size-6 flex-none" />
         <div className="min-w-0 flex-1">
-          <h2 className="display-title m-0 text-lg leading-tight text-foreground">Nobody else is in here yet</h2>
+          <h2 className="display-title m-0 text-lg leading-tight text-foreground">Invite your household</h2>
           <p className="mt-1.5 mb-0 max-w-[42rem] text-sm text-pretty text-muted-foreground">
-            Buttery is better with the rest of the house in it — send them an invite and everything you add shows up for them too.
+            Send an invite link so everyone at home shares the same recipe box, meal plan, and shopping list.
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <Button render={<Link to="/households" />} nativeButton={false}>

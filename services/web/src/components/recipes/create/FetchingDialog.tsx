@@ -95,8 +95,8 @@ export function FetchingDialog({
               iconography, and a bordered box around a non-interactive alert
               icon borrowed a control's construction. The copy says it. */}
             <div className="min-w-0">
-              <DialogTitle>That page wouldn't open up</DialogTitle>
-              <DialogDescription className="mt-1">Some sites block anything that isn't a browser. The recipe is still gettable — here are the two ways in.</DialogDescription>
+              <DialogTitle>Couldn't reach that page</DialogTitle>
+              <DialogDescription className="mt-1">Some sites block automated imports. You can still save it with the bookmarklet or enter it by hand.</DialogDescription>
               <p className="mt-2 mb-0 truncate text-xs font-semibold text-muted-foreground">{url}</p>
             </div>
 

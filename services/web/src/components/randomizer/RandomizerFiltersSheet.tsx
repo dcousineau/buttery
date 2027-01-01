@@ -57,7 +57,7 @@ export function RandomizerFiltersSheet({
           {/* Diets */}
           <section className="flex flex-col gap-2">
             <h3 className="m-0 text-[0.8125rem] font-bold text-foreground">Diets</h3>
-            <p className="m-0 text-[0.75rem] text-muted-foreground">Every diet you pick has to be a likely read on the recipe.</p>
+            <p className="m-0 text-[0.75rem] text-muted-foreground">Only draws recipes that match every diet you select.</p>
             {facets.diets.length === 0 ? (
               <p className="m-0 text-[0.75rem] text-muted-foreground italic">No diet labels in this scope yet.</p>
             ) : (
@@ -80,7 +80,7 @@ export function RandomizerFiltersSheet({
           {/* Avoid… — the allergen exclusion (§4.2, the predicate with teeth). */}
           <section className="flex flex-col gap-2">
             <h3 className="m-0 text-[0.8125rem] font-bold text-foreground">Avoid…</h3>
-            <p className="m-0 text-[0.75rem] text-muted-foreground">Hides recipes we've spotted this in. We can't promise a recipe is free of anything.</p>
+            <p className="m-0 text-[0.75rem] text-muted-foreground">Hides recipes where we've detected these ingredients. Always check the ingredient list yourself.</p>
             {facets.allergens.length === 0 ? (
               <p className="m-0 text-[0.75rem] text-muted-foreground italic">Nothing spotted in this scope yet.</p>
             ) : (
@@ -141,7 +141,7 @@ export function RandomizerFiltersSheet({
           */}
           <section className="flex flex-col gap-2">
             <h3 className="m-0 text-[0.8125rem] font-bold text-foreground">Collections</h3>
-            <p className="m-0 text-[0.75rem] text-muted-foreground">Tick more than one and the draw comes from any of them.</p>
+            <p className="m-0 text-[0.75rem] text-muted-foreground">Select one or more collections to draw from.</p>
             {collections === undefined ? (
               <p className="m-0 text-[0.75rem] text-muted-foreground italic">Loading collections…</p>
             ) : collections.length === 0 ? (

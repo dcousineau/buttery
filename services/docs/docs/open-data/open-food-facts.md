@@ -2,24 +2,15 @@
 ail: 4
 title: Open Food Facts
 sidebar_position: 1
-description: The open food database behind Buttery's shopping list — what Open Food Facts is, what data it publishes, and the one part of it we actually use.
+description: How Buttery uses the Open Food Facts ingredients taxonomy to classify groceries and group your shopping list by aisle.
 ---
 
 # Open Food Facts
 
-[Open Food Facts](https://world.openfoodfacts.org/) is a collaborative, open
-database of food products, built the way Wikipedia is: volunteers photograph
-labels and type in what they say, and the result belongs to everyone. It has
-grown to cover several million products across more than a hundred countries,
-and it is run by a small non-profit rather than a company — the data is free
-because people chose to give it away, and it stays free because a handful of
-staff and a lot of contributors keep it that way.
+[Open Food Facts](https://world.openfoodfacts.org/) is a volunteer-built, open database of food products covering millions of items across more than a hundred countries. Run by a non-profit, its data is freely available under open licenses.
 
-> **Support them.** If Buttery's shopping list is useful to you, some of the
-> credit belongs upstream.
-> **[Donate to Open Food Facts](https://world.openfoodfacts.org/donate-to-open-food-facts)** —
-> they run on donations, and their data does real work in this app every time
-> you add a recipe to your list.
+> **Support Open Food Facts.** Every time Buttery sorts your shopping list by aisle or merges duplicate ingredients, their taxonomy does the work.
+> **[Donate to Open Food Facts](https://world.openfoodfacts.org/donate-to-open-food-facts)** to help keep the dataset open.
 
 ## Links
 
@@ -34,39 +25,25 @@ staff and a lot of contributors keep it that way.
 
 ## What they publish
 
-Most of Open Food Facts is **product data** — barcodes, brands, ingredient
-lists, nutrition facts, allergens, packaging, Nutri-Score and NOVA
-classifications, and label photographs. You can reach it through a JSON API for
-single lookups, or as bulk exports (MongoDB dumps, JSONL, CSV, Parquet) for
-anything larger.
+Open Food Facts is best known for **product data** — barcodes, brands, ingredient lists, nutrition facts, allergens, Nutri-Score and NOVA ratings, and packaging photos, available via a JSON API and bulk data dumps.
 
-Alongside the products they maintain a set of hierarchical **taxonomies**:
-controlled vocabularies for ingredients, additives, allergens, categories,
-labels and more, each one a tree of canonical terms with synonyms and
-translations.
+Alongside product records, they maintain hierarchical **taxonomies**: controlled vocabularies for ingredients, allergens, additives, categories, and labels, complete with canonical IDs, synonyms, and translations.
 
-## What Buttery uses
+## How Buttery uses it
 
-Just one file: **`taxonomies/food/ingredients.txt`** — roughly 5,600 ingredient
-entries, about 4,700 of which carry English names. None of the product data, no
-nutrition, no barcodes.
+Buttery uses one file from their repository: **`taxonomies/food/ingredients.txt`**, which contains roughly 5,600 ingredient entries (around 4,700 with English names).
 
-We use it to answer a question the recipe itself cannot: _what food is this line
-about, and which aisle is it in?_ At build time we generate a lexicon from the
-taxonomy, hand-assign aisles to around 170 nodes, and let every other food
-inherit from its nearest mapped ancestor. That is how "chicken breast" ends up
-under **Meat & seafood** without anyone typing it. Their canonical ids also give
-us a stable identity for a food, which is what lets "1 lb chicken breast" from
-one recipe and "8 oz chicken breast" from another become a single line on your
-list.
+At build time, Buttery compiles this taxonomy into a local food lexicon:
 
-This all happens **when Buttery is built, not when you use it**. The running app
-never calls Open Food Facts.
+1. **Aisle mapping:** Around 170 parent nodes in the hierarchy are mapped to grocery store aisles, and specific ingredients inherit their aisle from their nearest mapped ancestor (so `"chicken breast"` automatically lands under **Meat & seafood**).
+2. **Ingredient merging:** Canonical food IDs and synonyms let the shopping list recognize that `"1 lb chicken breast"` from one recipe and `"8 oz chicken breast meat"` from another are the same item and combine them.
+3. **Dietary & allergen rules:** Parent-child relationships and allergen annotations feed Buttery's rule-based dietary and allergen classifiers.
 
-## The shape of the data
+All of this happens **at build time**. The running Buttery app never makes network requests to Open Food Facts.
 
-The taxonomy is a plain text file of blocks separated by blank lines. One entry
-looks like this:
+## Format of the taxonomy
+
+`ingredients.txt` is a plain-text file of blank-line-separated blocks:
 
 ```text
 < en: chicken meat
@@ -76,28 +53,13 @@ de: Hähnchenbrust, Hähnchenbrustfleisch
 ciqual_proxy_food_name:en: Chicken, breast, without skin, raw
 ```
 
-That is the whole format:
-
-- `< en: chicken meat` — the **parent**, which is where the hierarchy comes from.
-  An entry can have more than one.
-- `en: chicken breast, chicken breast meat` — names in a language, canonical
-  first, synonyms after. The first language line mints the entry's id, here
-  `en:chicken-breast`.
-- Other language lines add translations in 15+ languages.
-- `ciqual_proxy_food_name:en:` and friends are **properties**, not names — links
-  to other food databases, carbon-footprint figures, allergen flags. The colon
-  inside the key is what tells a property apart from a language.
+- `< en: chicken meat` declares a parent node in the hierarchy (an entry can have multiple parents).
+- `en: chicken breast, chicken breast meat` lists the canonical name first, followed by synonyms. The first language line defines the canonical ID (`en:chicken-breast`).
+- Additional language prefixes (`fr:`, `de:`, etc.) provide translations.
+- Key-value lines like `ciqual_proxy_food_name:en:` attach metadata such as external database IDs and allergen flags.
 
 ## Licensing
 
-Open Food Facts data is published under the
-[Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/),
-with individual contents under the Database Contents License and product images
-under CC BY-SA 3.0.
+Open Food Facts publishes its database under the [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/) and its individual contents under the Database Contents License.
 
-Buttery's generated lexicon is a **derived database** under the ODbL: it reuses
-their identifiers, English names and hierarchy, and adds our own aisle
-assignments on top. It is offered under the ODbL in turn, and it ships with a
-notice recording the exact source revision it was generated from. Open Food
-Facts is credited on Buttery's
-[acknowledgements page](https://buttery.recipes/acknowledgements).
+Buttery's compiled food lexicon (`packages/food/src/lexicon.json` and `traits.json`) is a **derived database** under the ODbL. It is distributed under the same ODbL 1.0 terms alongside a license notice (`lexicon.LICENSE.md`) recording the exact upstream commit it was built from, and credited on Buttery's [acknowledgements page](https://buttery.recipes/acknowledgements).

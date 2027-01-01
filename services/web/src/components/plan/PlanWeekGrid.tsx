@@ -125,7 +125,7 @@ export function PlanWeekGrid({ week }: { week: PlanWeek }) {
         ))}
       </div>
 
-      <p className="m-0 text-[0.6875rem] font-semibold text-muted-foreground">Drag a card to any slot, or click it for “Move to…” — both do the same thing.</p>
+      <p className="m-0 text-[0.6875rem] font-semibold text-muted-foreground">Drag a card to another slot, or click it and choose “Move to…”.</p>
     </>
   );
 }

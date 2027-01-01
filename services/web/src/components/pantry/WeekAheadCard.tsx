@@ -5,7 +5,6 @@ import { MEAL_SLOTS, type PlanDate } from "#/lib/plan/week";
 import { formatPlanDate, shortDow } from "#/lib/plan/labels";
 import { Button } from "#/components/ui/button";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
-import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip";
 
 /**
  * "Coming up this week" — the pantry home's glance at the meal plan.
@@ -219,30 +218,16 @@ function EmptyWeek() {
           <div key={slot} className="h-12 w-10 rounded-[min(var(--radius-md),10px)] border-2 border-dashed border-border/60" />
         ))}
       </div>
-      <p className="m-0 text-sm text-muted-foreground text-pretty">
-        Nothing on the plan for this week. Lay the week out on the table before it starts — pick a few nights from your box and the rest of the week gets easier.
-      </p>
+      <p className="m-0 text-sm text-muted-foreground text-pretty">Nothing on the plan for this week. Pick a few meals from your box to get started.</p>
       <div className="flex flex-wrap gap-2">
         <Button size="lg" nativeButton={false} render={<Link to="/household/plan" />}>
           <CalendarRange data-icon="inline-start" aria-hidden="true" />
           Plan this week
         </Button>
-        {/*
-          The randomizer is a `soon` chip in the nav, not a feature, and a button
-          that silently does nothing is worse than one that says so.
-          `focusableWhenDisabled` renders `aria-disabled` instead of the native
-          attribute, so the control still takes focus and still fires hover —
-          which is the only way its tooltip is ever readable. Base UI suppresses
-          the click either way. Same construction as the shopping-list button in
-          `components/plan/ThisWeekPanel.tsx`; do not fork it.
-        */}
-        <Tooltip>
-          <TooltipTrigger render={<Button variant="outline" size="lg" disabled focusableWhenDisabled className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50" />}>
-            <Dices data-icon="inline-start" aria-hidden="true" />
-            Surprise me
-          </TooltipTrigger>
-          <TooltipContent>The randomizer isn’t built yet. When it is, you’ll roll the dice and dinner picks itself.</TooltipContent>
-        </Tooltip>
+        <Button variant="outline" size="lg" nativeButton={false} render={<Link to="/household/randomizer" />}>
+          <Dices data-icon="inline-start" aria-hidden="true" />
+          Surprise me
+        </Button>
       </div>
     </div>
   );

@@ -97,9 +97,15 @@ Every `.jsx` component has a sibling `.d.ts` (props contract) and `.prompt.md`
 
 ## Voice
 
-Warm, plain, a little cheeky. A knowledgeable friend in a kitchen, not a brand.
-Butter and pantry puns are allowed but **capped at one per screen** — the landing
-page spends its one on "spread generously" and then plays it straight.
+Warm, direct, and dry-witted — a crisp, practical kitchen companion, not a brand or an essayist. Short sentences, concrete nouns, zero fluff. Butter puns are allowed but **capped at one per screen** — the landing page spends its one on "spread generously" and then plays it straight.
+
+## Anti-patterns (no "Claudisms")
+
+- **No negative-parallelism ("It's not X — it's Y") drama.** Don't define things by what they aren't ("This isn't a separate document, it's the markup itself", "That's not a limitation, it's the point"). State what the thing is and what it does.
+- **No throat-clearing or self-important wind-ups.** Cut phrases like "The single most useful thing to know", "The tension worth naming", "The whole point."
+- **Don't over-explain mechanics in helper copy.** Tell the user the outcome in one crisp sentence rather than lecturing them on how the database or UI state works.
+- **Don't force kitchen metaphors where plain words are clearer.** "Pantry" is `/household` and "recipe box" is your saved recipes; don't stretch into "half-full pantries" or "stealing from the network" when plain words work better.
+- **Easy on the em dashes.** Don't chain em dashes into every sentence in place of periods, commas, or parentheses.
 
 ## Person
 

@@ -2,86 +2,59 @@
 ail: 4
 title: Lexicons
 sidebar_position: 1
-description: The recipe.exchange lexicons behind Buttery — the shape of your recipe data on atproto, field by field, plus how the network reality differs from the published schema.
+description: Field-by-field reference for the recipe.exchange lexicons Buttery reads and writes, plus where live network records differ from the published schema.
 ---
 
 # recipe.exchange lexicons
 
-Your recipes don't live inside Buttery. They live on the open [AT Protocol](https://atproto.com)
-network, in your own account, as portable records under the **`recipe.exchange`**
-namespace. Buttery reads and writes those records — but so can any other app that
-speaks the same lexicons. Leave Buttery whenever you like and your recipes come
-with you.
+Buttery stores your recipes on the [AT Protocol](https://atproto.com) network in your own account, using portable records under the **`exchange.recipe.*`** namespace. Any app that speaks these lexicons can read and write the same records. If you leave Buttery, your recipes stay in your account.
 
-This page is the reference for those record types: what fields exist, what they
-mean, and — the part worth reading twice — where the **published schema and the
-data you'll actually see on the network diverge**. Buttery isn't the only app in
-this part of the atproto ecosystem — see the [ecosystem page](./ecosystem.md) for
-others, and which lexicons each one speaks.
+This page documents those record types, their fields, and where **live records on the network differ from the published schema**. For other apps using these schemas, see the [ecosystem page](./ecosystem.md).
 
 ## About this reference
 
-|                               |                                                                      |
-| ----------------------------- | -------------------------------------------------------------------- |
-| **Namespace**                 | `exchange.recipe.*`                                                  |
-| **Published by**              | `did:plc:4cx7ts7lqgjtsfquo53qo3sz`                                   |
-| **Upstream reference**        | [recipe.exchange/lexicons](https://recipe.exchange/lexicons)         |
-| **Discover it**               | the `_lexicon.recipe.exchange` DNS TXT record resolves the publisher |
-| **Reflects the schema as of** | 2026-08-01                                                           |
+|                          |                                                              |
+| ------------------------ | ------------------------------------------------------------ |
+| **Namespace**            | `exchange.recipe.*`                                          |
+| **Published by**         | `did:plc:4cx7ts7lqgjtsfquo53qo3sz`                           |
+| **Upstream reference**   | [recipe.exchange/lexicons](https://recipe.exchange/lexicons) |
+| **Discovery**            | `_lexicon.recipe.exchange` DNS TXT record                    |
+| **Schema snapshot date** | 2026-08-01                                                   |
 
-`recipe.exchange` is an open, third-party lexicon — Buttery didn't author it and
-doesn't own it. Its authors publish their own human-readable reference at
-[recipe.exchange/lexicons](https://recipe.exchange/lexicons); read that for the
-canonical schema, and this page for how it behaves in practice. The tables below
-describe the schema as published on the network on the date above. Lexicons
-evolve, so treat this as a snapshot; the network is always the source of truth.
+`recipe.exchange` is an open, third-party lexicon maintained by its own authors at [recipe.exchange/lexicons](https://recipe.exchange/lexicons). The tables below reflect the schema published on the network as of 2026-08-01.
 
-### It borrows its vocabulary from schema.org {#schema-org-lineage}
+### Schema.org lineage {#schema-org-lineage}
 
-The field names on `exchange.recipe.recipe` are
-[schema.org `Recipe`](../microformats/schema-org-recipe.md) property names, not
-new ones. `name`, `text`, `keywords`, `cookTime`, `prepTime`, `totalTime`,
-`recipeYield`, `nutrition`, `cookingMethod`, `recipeCuisine`, `recipeCategory`
-and `suitableForDiet` all carry the same meanings they have there, and the
-[`#nutrition`](#nutrition) shape takes its property names from schema.org's
-`NutritionInformation`. If you already
-know how to read a recipe out of a web page, you already know most of this
-lexicon.
+Most field names on `exchange.recipe.recipe` come directly from [schema.org `Recipe`](../microformats/schema-org-recipe.md): `name`, `text`, `keywords`, `cookTime`, `prepTime`, `totalTime`, `recipeYield`, `nutrition`, `cookingMethod`, `recipeCuisine`, `recipeCategory`, and `suitableForDiet`. The [`#nutrition`](#nutrition) object likewise borrows its field names from schema.org's `NutritionInformation`.
 
-Two names diverge. `ingredients` and `instructions` are schema.org's
-**superseded** spellings — the current vocabulary calls them `recipeIngredient`
-and `recipeInstructions`. And `instructions` here is a flat `string[]`, where
-schema.org permits [four different shapes](../microformats/schema-org-recipe.md#in-practice)
-for the same property. The lexicon picks one and requires it, which is why a
-schema.org page needs coercing before it fits.
+Two fields differ from modern schema.org:
 
-## The record types
+- `ingredients` and `instructions` use schema.org's older property names (modern schema.org uses `recipeIngredient` and `recipeInstructions`).
+- `instructions` is a flat `string[]`, whereas schema.org allows [four different shapes](../microformats/schema-org-recipe.md#in-practice) for steps. Importing a schema.org recipe into `exchange.recipe.recipe` requires flattening those steps into strings.
 
-| Lexicon                                     | Kind               | One per…   | Read by Buttery today |
-| ------------------------------------------- | ------------------ | ---------- | --------------------- |
-| [`exchange.recipe.recipe`](#recipe)         | record             | recipe     | Yes                   |
-| [`exchange.recipe.collection`](#collection) | record             | collection | Not yet               |
-| [`exchange.recipe.profile`](#profile)       | record             | account    | Not yet               |
-| [`exchange.recipe.defs`](#defs)             | shared definitions | —          | Indirectly            |
+## Record types
 
-Three of these are records that live in your account; the fourth is a shared
-vocabulary the records draw on. Buttery reads recipes today — collections and
-profiles are part of the schema and coming later.
+| Lexicon                                     | Kind               | Scope      | Supported in Buttery |
+| ------------------------------------------- | ------------------ | ---------- | -------------------- |
+| [`exchange.recipe.recipe`](#recipe)         | record             | recipe     | Yes                  |
+| [`exchange.recipe.collection`](#collection) | record             | collection | Yes                  |
+| [`exchange.recipe.profile`](#profile)       | record             | account    | Not yet              |
+| [`exchange.recipe.defs`](#defs)             | shared definitions | —          | Yes                  |
 
 ---
 
 ## `exchange.recipe.recipe` {#recipe}
 
-> A single recipe. One record per recipe.
+> A single recipe record.
 
-**Always present:** `name`, `text`, `ingredients`, `instructions`, `createdAt`, `updatedAt`.
+**Required fields:** `name`, `text`, `ingredients`, `instructions`, `createdAt`, `updatedAt`.
 
-| Field             | Type                               | Required | What it holds                                                   |
+| Field             | Type                               | Required | Description                                                     |
 | ----------------- | ---------------------------------- | -------- | --------------------------------------------------------------- |
-| `name`            | string                             | Yes      | Recipe name, up to 255 characters.                              |
-| `text`            | string                             | Yes      | Description, up to 3000 characters.                             |
-| `ingredients`     | string[]                           | Yes      | Each item up to 500 characters.                                 |
-| `instructions`    | string[]                           | Yes      | Step-by-step, each step up to 1000 characters.                  |
+| `name`            | string                             | Yes      | Recipe title, up to 255 characters.                             |
+| `text`            | string                             | Yes      | Description or headnote, up to 3000 characters.                 |
+| `ingredients`     | string[]                           | Yes      | Ingredient lines, each up to 500 characters.                    |
+| `instructions`    | string[]                           | Yes      | Ordered steps, each up to 1000 characters.                      |
 | `createdAt`       | datetime                           | Yes      | ISO-8601 timestamp.                                             |
 | `updatedAt`       | datetime                           | Yes      | ISO-8601 timestamp.                                             |
 | `embed`           | [`#imagesEmbed`](#images-embed)    |          | Up to 4 photos.                                                 |
@@ -89,60 +62,56 @@ profiles are part of the schema and coming later.
 | `cookTime`        | string                             |          | ISO-8601 duration, e.g. `"PT30M"` (see [wire notes](#network)). |
 | `prepTime`        | string                             |          | ISO-8601 duration.                                              |
 | `totalTime`       | string                             |          | ISO-8601 duration.                                              |
-| `recipeYield`     | string                             |          | Servings or yield, free text (e.g. `"4 servings"`).             |
-| `nutrition`       | [`#nutrition`](#nutrition)         |          | Per-serving nutrition.                                          |
-| `attribution`     | one of [attribution](#attribution) |          | Where the recipe came from.                                     |
-| `cookingMethod`   | string                             |          | An open enum — see [`cookingMethod*`](#tokens).                 |
-| `recipeCuisine`   | string                             |          | An open enum — see [`cuisine*`](#tokens).                       |
-| `recipeCategory`  | string                             |          | An open enum — see [`category*`](#tokens).                      |
+| `recipeYield`     | string                             |          | Yield or servings as free text (e.g. `"4 servings"`).           |
+| `nutrition`       | [`#nutrition`](#nutrition)         |          | Per-serving nutrition facts.                                    |
+| `attribution`     | one of [attribution](#attribution) |          | Source attribution.                                             |
+| `cookingMethod`   | string                             |          | Open enum — see [`cookingMethod*`](#tokens).                    |
+| `recipeCuisine`   | string                             |          | Open enum — see [`cuisine*`](#tokens).                          |
+| `recipeCategory`  | string                             |          | Open enum — see [`category*`](#tokens).                         |
 | `suitableForDiet` | string[]                           |          | Open enum values — see [`diet*`](#tokens).                      |
 
 ### Nested shapes
 
 #### `#nutrition` {#nutrition}
 
-Per-serving nutrition. All fields optional:
+Per-serving nutrition. All fields are optional:
 
-| Field                 | Type    | Notes                                    |
-| --------------------- | ------- | ---------------------------------------- |
-| `calories`            | integer | A whole number.                          |
-| `fatContent`          | string  | A decimal carried as text, e.g. `"5.0"`. |
-| `proteinContent`      | string  | Decimal as text.                         |
-| `carbohydrateContent` | string  | Decimal as text.                         |
+| Field                 | Type    | Notes                                     |
+| --------------------- | ------- | ----------------------------------------- |
+| `calories`            | integer | Whole number.                             |
+| `fatContent`          | string  | Decimal serialized as text, e.g. `"5.0"`. |
+| `proteinContent`      | string  | Decimal serialized as text.               |
+| `carbohydrateContent` | string  | Decimal serialized as text.               |
 
 #### `#image` {#image}
 
-What you send when adding a photo:
+Uploaded photo record:
 
 | Field         | Type                                                                                  | Required | Notes                        |
 | ------------- | ------------------------------------------------------------------------------------- | -------- | ---------------------------- |
 | `image`       | blob                                                                                  | Yes      | Any `image/*`, up to 1 MB.   |
-| `alt`         | string                                                                                | Yes      | Alt text, for accessibility. |
-| `aspectRatio` | [`app.bsky.embed.defs#aspectRatio`](https://atproto.com/lexicons/app-bsky-embed-defs) |          | A shared atproto shape.      |
+| `alt`         | string                                                                                | Yes      | Alt text for accessibility.  |
+| `aspectRatio` | [`app.bsky.embed.defs#aspectRatio`](https://atproto.com/lexicons/app-bsky-embed-defs) |          | Shared atproto aspect ratio. |
 
 #### `#imagesEmbed` {#images-embed}
 
-A set of up to 4 [`#image`](#image) uploads — this is what
-[`recipe.embed`](#recipe) holds.
+An object containing up to 4 [`#image`](#image) items, stored on [`recipe.embed`](#recipe).
 
 #### `#viewImage` / `#view` {#view-image}
 
-The _hydrated_ form the network hands back when you read a recipe: each photo
-comes as a `thumb` and `fullsize` URL (served from a CDN) plus `alt` text and an
-optional aspect ratio. Worth noting the asymmetry — **you upload photos as blobs
-([`#image`](#image)); you read them back as URLs.**
+The hydrated image representation returned by read views: each photo has `thumb` and `fullsize` CDN URLs, `alt` text, and an optional `aspectRatio`. You write photos as blobs ([`#image`](#image)) and read them back as URLs.
 
 ---
 
 ## `exchange.recipe.collection` {#collection}
 
-> A named, ordered list of recipes. One record per collection.
+> A named, ordered list of recipes.
 
-**Always present:** `name`, `createdAt`, `updatedAt`.
+**Required fields:** `name`, `createdAt`, `updatedAt`.
 
-| Field       | Type                                                           | Required | What it holds                                 |
+| Field       | Type                                                           | Required | Description                                   |
 | ----------- | -------------------------------------------------------------- | -------- | --------------------------------------------- |
-| `name`      | string                                                         | Yes      | Up to 100 characters.                         |
+| `name`      | string                                                         | Yes      | Collection title, up to 100 characters.       |
 | `createdAt` | datetime                                                       | Yes      | ISO-8601 timestamp.                           |
 | `updatedAt` | datetime                                                       | Yes      | ISO-8601 timestamp.                           |
 | `text`      | string                                                         |          | Description, up to 1000 characters.           |
@@ -152,11 +121,11 @@ optional aspect ratio. Worth noting the asymmetry — **you upload photos as blo
 
 ## `exchange.recipe.profile` {#profile}
 
-> Public profile for a recipe.exchange account. One per account (record key `self`).
+> Public profile for a `recipe.exchange` account (record key `self`).
 
-**Always present:** `createdAt`, `profileType`.
+**Required fields:** `createdAt`, `profileType`.
 
-| Field          | Type                   | Required | What it holds                                       |
+| Field          | Type                   | Required | Description                                         |
 | -------------- | ---------------------- | -------- | --------------------------------------------------- |
 | `profileType`  | string                 | Yes      | [`profileType*`](#tokens) — personal or business.   |
 | `createdAt`    | datetime               | Yes      | ISO-8601 timestamp.                                 |
@@ -170,86 +139,58 @@ optional aspect ratio. Worth noting the asymmetry — **you upload photos as blo
 
 #### `#link` {#link}
 
-`title` (up to 100 chars) and `url` — both required.
+`title` (up to 100 characters) and `url` — both required.
 
 #### `#address` {#address}
 
-Optional `city`, `state`, `country`, `street1`, `street2`, `postalCode`, plus
-`latitude` / `longitude` carried as text (see [network notes](#network) — the
-exact encoding is unconfirmed, since no live profiles exist yet).
+Optional `city`, `state`, `country`, `street1`, `street2`, `postalCode`, plus `latitude` and `longitude` carried as strings.
 
 ---
 
 ## `exchange.recipe.defs` {#defs}
 
-The shared vocabulary the records above draw on: open enums (tokens) and the
-attribution shapes.
+Shared definitions used across the record types: open enum tokens and attribution unions.
 
 ### Tokens {#tokens}
 
-These are **open** enums — a record may carry a value outside the published list,
-so treat unknown values gracefully:
+All token groups are **open enums**. Records on the network may contain custom strings outside the published token list, so consumers should handle unknown values gracefully:
 
-| Group             | Prefix             | Roughly   | Used by                             |
-| ----------------- | ------------------ | --------- | ----------------------------------- |
-| Cuisines          | `cuisine*`         | 45 values | [`recipe.recipeCuisine`](#recipe)   |
-| Categories        | `category*`        | 20 values | [`recipe.recipeCategory`](#recipe)  |
-| Cooking methods   | `cookingMethod*`   | 13 values | [`recipe.cookingMethod`](#recipe)   |
-| Diets             | `diet*`            | 14 values | [`recipe.suitableForDiet`](#recipe) |
-| Licenses          | `license*`         | 6 values  | [attribution](#attribution)         |
-| Business types    | `businessType*`    | 21 values | [`profile.businessType`](#profile)  |
-| Profile types     | `profileType*`     | 2 values  | [`profile.profileType`](#profile)   |
-| Publication types | `publicationType*` | 2 values  | attribution                         |
+| Group             | Prefix             | Count | Used by                             |
+| ----------------- | ------------------ | ----- | ----------------------------------- |
+| Cuisines          | `cuisine*`         | ~45   | [`recipe.recipeCuisine`](#recipe)   |
+| Categories        | `category*`        | ~20   | [`recipe.recipeCategory`](#recipe)  |
+| Cooking methods   | `cookingMethod*`   | ~13   | [`recipe.cookingMethod`](#recipe)   |
+| Diets             | `diet*`            | ~14   | [`recipe.suitableForDiet`](#recipe) |
+| Licenses          | `license*`         | 6     | [attribution](#attribution)         |
+| Business types    | `businessType*`    | ~21   | [`profile.businessType`](#profile)  |
+| Profile types     | `profileType*`     | 2     | [`profile.profileType`](#profile)   |
+| Publication types | `publicationType*` | 2     | [attribution](#attribution)         |
 
 ### Attribution {#attribution}
 
-A recipe's `attribution` is exactly one of these six shapes, describing where it
-came from:
+A recipe's `attribution` is a union of six shapes describing its source:
 
-| Shape                     | Required           | For                                                      |
-| ------------------------- | ------------------ | -------------------------------------------------------- |
-| `#attributionOriginal`    | `license`          | Your own original recipe (with a [`license*`](#tokens)). |
-| `#attributionPerson`      | `name`             | Something a person shared (family, a friend).            |
-| `#attributionWebsite`     | `name`, `url`      | A website or blog.                                       |
-| `#attributionPublication` | `title`, `author`  | A book or magazine (plus `isbn`, `page`, `publisher`).   |
-| `#attributionShow`        | `title`, `network` | A TV or streaming show (plus `airDate`, `episode`).      |
-| `#attributionProduct`     | `brand`, `name`    | A product package or label (plus `upc`).                 |
+| Shape                     | Required fields    | Source type                                                |
+| ------------------------- | ------------------ | ---------------------------------------------------------- |
+| `#attributionOriginal`    | `license`          | Original recipe (with a [`license*`](#tokens) token).      |
+| `#attributionPerson`      | `name`             | A person (family member, friend, chef).                    |
+| `#attributionWebsite`     | `name`, `url`      | A website or blog.                                         |
+| `#attributionPublication` | `title`, `author`  | A book or magazine (optional `isbn`, `page`, `publisher`). |
+| `#attributionShow`        | `title`, `network` | A TV or streaming show (optional `airDate`, `episode`).    |
+| `#attributionProduct`     | `brand`, `name`    | A product package or label (optional `upc`).               |
 
 ---
 
-## The schema vs. the network {#network}
+## Wire behavior vs. the published schema {#network}
 
-The single most useful thing to know if you're reading this data yourself: **the
-published schema and the bytes on the wire don't always agree.** A few of these
-gaps exist because the schema predates today's stricter Lexicon validators. Here's
-what to actually expect:
+Because `exchange.recipe.*` predates stricter Lexicon 0.4.0 validators, live data on the network has a few quirks worth knowing before you write a parser:
 
-- **Durations are text.** `cookTime`, `prepTime`, and `totalTime` are ISO-8601
-  durations (`"PT30M"`), but they travel as plain strings — parse them yourself.
-- **Decimals are text.** Every non-whole number rides the wire as a string:
-  nutrition macros (`"5.0"`) and profile latitude/longitude. `calories` is the
-  only genuine integer.
-- **Photos go out as blobs, come back as URLs.** You upload an
-  [`#image`](#image) blob; a read gives you [`#viewImage`](#view-image) CDN URLs
-  (`thumb` + `fullsize`).
-- **A handful of fields are looser than they look.** Some fields the schema once
-  marked as an email, a date, or a numeric type are, on the network, just
-  strings. Validate defensively.
-- **Open enums stay open.** Cuisine, category, cooking method, and diet values can
-  legitimately be things not in the published token list. Don't reject a recipe
-  for using one.
+- **Durations are plain strings.** `cookTime`, `prepTime`, and `totalTime` use ISO-8601 duration syntax (`"PT30M"`), but travel as unvalidated strings.
+- **Decimals are strings.** Lexicon records do not have a floating-point primitive, so nutrition macros (`"5.0"`) and coordinates travel as strings. `calories` is the only integer.
+- **Photos write as blobs and read as URLs.** Writes send an [`#image`](#image) blob reference; reads from hydrated views return [`#viewImage`](#view-image) CDN URLs (`thumb` and `fullsize`).
+- **Loose string formats.** Several fields that represent emails, dates, or numbers are typed as plain strings on the wire. Parse defensively.
+- **Open enums.** Cuisine, category, cooking method, and diet fields accept arbitrary strings alongside known tokens. Do not reject a record for an unrecognized enum value.
 
-## How Buttery reads your recipes
+## How Buttery uses these records
 
-Buttery reads your `exchange.recipe.recipe` records straight from your account's
-public data — no special access, nothing you have to grant. When it shows a
-recipe, it validates it against the schema above and reads photos from the URLs
-the network provides. Because the records are public and portable, the same
-recipes are readable by any recipe.exchange-aware app — Buttery is just one door
-into a database you own.
-
-> **A living document.** This reference reflects the `recipe.exchange` schema as
-> of 2026-08-01. Open lexicons change over time; if something here disagrees with
-> what you see on the network, the network wins. For the publishers' own
-> human-readable reference, see
-> [recipe.exchange/lexicons](https://recipe.exchange/lexicons).
+When you publish a recipe or public collection in Buttery, it writes an `exchange.recipe.recipe` or `exchange.recipe.collection` record to your PDS. Buttery also sweeps the network to index public recipes so you can search and save them into your household box.

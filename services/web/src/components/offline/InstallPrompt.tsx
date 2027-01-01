@@ -152,9 +152,7 @@ export function InstallPrompt() {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogTitle>Keep Buttery on your home screen</DialogTitle>
-          <DialogDescription>
-            Installed, your recipe box, this week's plan and the shopping list stay readable with no signal — and this device stops forgetting them after a week unopened.
-          </DialogDescription>
+          <DialogDescription>Installing keeps your recipe box, meal plan, and shopping list available offline without your browser clearing them after a week.</DialogDescription>
 
           {platform === "ios" ? (
             // No programmatic install exists on iOS. Two taps, named, in order.

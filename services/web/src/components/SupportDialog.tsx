@@ -101,11 +101,11 @@ function SupportConversation({ onClose }: { onClose: () => void }) {
 
         {!ready ? (
           <>
-            <DialogDescription>Support didn’t load on this page. Reload and try again — nothing you’ve sent before is lost.</DialogDescription>
+            <DialogDescription>Support didn&rsquo;t load on this page. Reload to try again.</DialogDescription>
             <DialogFooter>
               <DialogClose render={<Button variant="ghost" size="sm" />}>Close</DialogClose>
               <Button size="sm" onClick={() => window.location.reload()}>
-                Reload the page
+                Reload page
               </Button>
             </DialogFooter>
           </>
@@ -113,8 +113,8 @@ function SupportConversation({ onClose }: { onClose: () => void }) {
           <>
             <DialogDescription>
               {thread && thread.length > 0
-                ? "Replies land here. The account menu shows a count when one arrives."
-                : "Tell us what’s going on and we’ll answer right here. Whatever page you were on comes along with the message."}
+                ? "Replies appear here, with an unread badge on the account menu."
+                : "Describe what went wrong and we’ll reply right here. The current page URL is included automatically."}
             </DialogDescription>
 
             <Thread thread={thread} loadFailed={loadFailed} bottom={bottom} />

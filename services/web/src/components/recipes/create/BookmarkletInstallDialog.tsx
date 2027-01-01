@@ -32,9 +32,7 @@ export function BookmarkletInstallDialog({ open, onOpenChange }: { open: boolean
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent size="sm">
         <DialogTitle>Get the bookmarklet</DialogTitle>
-        <DialogDescription>
-          Click and drag this to your bookmarks bar. It doesn't install and it isn't a link to click here — click and drag it onto your bookmarks bar.
-        </DialogDescription>
+        <DialogDescription>Drag the button below onto your bookmarks bar. When you're on a recipe page, click the bookmark to import it into Buttery.</DialogDescription>
 
         <div className="mt-3 flex justify-center rounded-lg border-2 border-dashed border-border bg-card p-4">
           {/* href is set imperatively (ref) to dodge React's javascript:-URL

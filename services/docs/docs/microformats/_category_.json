@@ -6,6 +6,6 @@
   "link": {
     "type": "generated-index",
     "title": "Microformats",
-    "description": "The semantic web's recipe vocabularies — schema.org and microformats.org, where they came from, how they mark up a recipe, and what each one gets right and wrong."
+    "description": "How websites mark up recipes for machines using schema.org/Recipe and h-recipe."
   }
 }

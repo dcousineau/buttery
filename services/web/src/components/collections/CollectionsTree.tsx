@@ -213,7 +213,7 @@ export function CollectionsTree({ householdId, onNavigate, className }: { househ
         <h3 className="m-0 px-2.5 pt-3 pb-1 text-[0.6875rem] font-bold tracking-[0.06em] text-muted-foreground uppercase">Your collections</h3>
 
         {collections.length === 0 ? (
-          <p className="m-0 px-2.5 pb-1 text-xs text-pretty text-muted-foreground">Nothing here yet. A collection is just a name and the recipes you file into it.</p>
+          <p className="m-0 px-2.5 pb-1 text-xs text-pretty text-muted-foreground">No collections yet. Create one below to group your recipes.</p>
         ) : (
           <ul
             className="m-0 list-none p-0"

@@ -29,7 +29,7 @@ export function ShoppingListTeaser({ className }: ShoppingListTeaserProps) {
           <ShoppingBasket className="size-5" aria-hidden="true" />
         </span>
         <CardTitle>Shopping list</CardTitle>
-        <CardDescription>One running list for the household — pull in a recipe or a whole week from the planner and it consolidates itself, grouped by aisle.</CardDescription>
+        <CardDescription>One shared list for the household. Add ingredients from a recipe or a full week on the planner, combined and sorted by aisle.</CardDescription>
       </CardHeader>
       <CardContent>
         <Button size="sm" nativeButton={false} render={<Link to="/household/list" />}>

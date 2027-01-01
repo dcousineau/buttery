@@ -53,9 +53,7 @@ export function NotInYourBoxYet({ recipes, onSave, onPreview, savingRecipeId = n
             <h2 id={headingId} className="display-title m-0 text-2xl text-foreground">
               Not in your box yet
             </h2>
-            <p className="mt-2 mb-0 max-w-[34rem] text-sm text-muted-foreground text-pretty">
-              Published to atproto by people outside your household. Save one and it becomes yours — copied into your own account, yours to edit.
-            </p>
+            <p className="mt-2 mb-0 max-w-[34rem] text-sm text-muted-foreground text-pretty">Public recipes on atproto. Save any of them to add it to your household's box.</p>
           </div>
           <Button variant="ghost" size="sm" onClick={onSeeMore}>
             See more

@@ -74,8 +74,8 @@ function OnboardingPage() {
           </Badge>
           <h1 className="display-title m-0 text-3xl leading-[1.1] text-foreground sm:text-4xl">Welcome to the pantry</h1>
           <p className="mt-3 mb-0 text-sm text-pretty text-muted-foreground sm:text-base">
-            A <strong className="text-foreground">household</strong> is your private, shared space in Buttery — the recipes, the list, the week&rsquo;s plan. You need one to get
-            going, and there are exactly two ways in.
+            A <strong className="text-foreground">household</strong> is your shared kitchen in Buttery — one recipe box, meal plan, and shopping list for everyone at home. Join an
+            existing household or start your own.
           </p>
         </header>
 
@@ -160,7 +160,7 @@ function NoChoiceYetCard({ onChooseCreate }: { onChooseCreate: () => void }) {
           <div>
             <p className="m-0 text-[0.9375rem] font-semibold text-foreground">Someone&rsquo;s inviting you</p>
             <p className="mt-1 mb-0 text-sm text-pretty text-muted-foreground">
-              Pick <strong className="text-foreground">join</strong> and any invitation shows up there the moment it lands. Nothing to do but wait.
+              Choose <strong className="text-foreground">Join a household</strong> to check for pending invitations or paste an invite link.
             </p>
           </div>
         </div>
@@ -170,8 +170,8 @@ function NoChoiceYetCard({ onChooseCreate }: { onChooseCreate: () => void }) {
         <div className="flex items-start gap-3">
           <House aria-hidden="true" className="mt-0.5 size-5 flex-none" />
           <div>
-            <p className="m-0 text-[0.9375rem] font-semibold text-foreground">Nobody&rsquo;s invited you yet</p>
-            <p className="mt-1 mb-0 text-sm text-pretty text-muted-foreground">Start your own. It takes one name, and you can invite the rest of the house the minute it exists.</p>
+            <p className="m-0 text-[0.9375rem] font-semibold text-foreground">Starting fresh</p>
+            <p className="mt-1 mb-0 text-sm text-pretty text-muted-foreground">Give your household a name now and invite everyone else once you&rsquo;re inside.</p>
             <div className="mt-3">
               <Button size="sm" variant="secondary" onClick={onChooseCreate}>
                 <Plus data-icon="inline-start" aria-hidden="true" />
@@ -286,9 +286,7 @@ function JoinHelpCard({ hasInvites }: { hasInvites: boolean }) {
               <MailQuestion aria-hidden="true" className="mt-0.5 size-6 flex-none text-muted-foreground" />
               <div className="min-w-0">
                 <p className="display-title m-0 text-lg leading-tight text-foreground">No invitations yet</p>
-                <p className="mt-1.5 mb-0 text-sm text-pretty text-muted-foreground">
-                  Waiting is the easiest way in — you don&rsquo;t have to build anything yourself. When someone adds you, the invite lands right here.
-                </p>
+                <p className="mt-1.5 mb-0 text-sm text-pretty text-muted-foreground">Ask a household owner to invite your handle, and the invitation will show up right here.</p>
                 <div className="mt-3">
                   <Button size="sm" variant="ghost" onClick={checkAgain} disabled={checking} className="-ml-2">
                     {checking ? <Spinner data-icon="inline-start" /> : <RotateCw data-icon="inline-start" aria-hidden="true" />}
@@ -352,8 +350,8 @@ function YourHandleRow({ handle }: { handle: string }) {
 
   return (
     <div>
-      <p className="m-0 text-[0.9375rem] font-semibold text-foreground">Give them your handle</p>
-      <p className="mt-1 mb-3 text-sm text-pretty text-muted-foreground">Whoever&rsquo;s inviting you needs your internet handle — it&rsquo;s how Buttery finds you.</p>
+      <p className="m-0 text-[0.9375rem] font-semibold text-foreground">Share your handle</p>
+      <p className="mt-1 mb-3 text-sm text-pretty text-muted-foreground">Send your handle to whoever is inviting you so they can add you directly.</p>
       <div className="flex flex-wrap items-center gap-2">
         <span className="inline-flex h-9 items-center rounded-full border-2 border-border bg-muted px-3.5 text-sm font-semibold text-foreground">@{handle}</span>
         <Button size="lg" variant="outline" onClick={onCopy}>
@@ -482,7 +480,7 @@ function CreateHouseholdCard() {
         <div>
           <p className="display-title m-0 text-lg leading-tight text-foreground">Name your household</p>
           <p className="mt-1.5 mb-0 text-[0.8125rem] text-pretty text-muted-foreground">
-            Only start one if nobody&rsquo;s invited you — two half-full pantries can&rsquo;t be merged later.
+            Only create a new household if no one is inviting you to theirs — separate households can&rsquo;t be merged later.
           </p>
         </div>
 
@@ -501,7 +499,7 @@ function CreateHouseholdCard() {
                 aria-invalid={error ? true : undefined}
                 aria-describedby={error ? "household-name-error" : undefined}
               />
-              <FieldDescription>You can rename it later — nothing here is permanent.</FieldDescription>
+              <FieldDescription>You can rename your household anytime.</FieldDescription>
             </Field>
           </FieldGroup>
 
@@ -510,7 +508,7 @@ function CreateHouseholdCard() {
               {pending ? <Spinner data-icon="inline-start" /> : <Plus data-icon="inline-start" aria-hidden="true" />}
               {pending ? "Creating…" : "Create a household"}
             </Button>
-            <span className="text-[0.8125rem] text-muted-foreground">You&rsquo;ll be the owner. Invite the rest of the house next.</span>
+            <span className="text-[0.8125rem] text-muted-foreground">You can invite everyone else once it&rsquo;s created.</span>
           </div>
 
           {error ? (

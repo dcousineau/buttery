@@ -58,7 +58,7 @@ export function OfflineRouteError({ error }: ErrorComponentProps) {
       <div>
         <h2 className="display-title m-0 text-lg text-foreground">Not saved for offline yet</h2>
         <p className="mt-1 mb-0 max-w-prose text-sm text-muted-foreground">
-          This page hasn't been open on this device since it was last online, so there's nothing stored to show. Open it once with a connection and it'll be here next time.
+          This page hasn't been opened on this device while online. Open it once with a connection and it will stay available offline.
         </p>
       </div>
       <Button size="sm" variant="outline" onClick={retry} disabled={retrying}>

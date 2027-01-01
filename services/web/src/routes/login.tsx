@@ -45,8 +45,7 @@ function LoginPage() {
           </Badge>
           <h1 className="display-title m-0 text-3xl leading-[1.1] text-foreground sm:text-4xl">Welcome to the pantry</h1>
           <p className="mt-3 mb-0 text-sm text-muted-foreground sm:text-base">
-            Buttery keeps your recipes on <strong className="text-foreground">your own atproto account</strong> — not our servers. Sign in with your internet handle to open your
-            pantry.
+            Your recipes live on <strong className="text-foreground">your own atproto account</strong>. Sign in with your handle to open your pantry.
           </p>
         </header>
 
@@ -55,7 +54,7 @@ function LoginPage() {
         <CreateAccountCard />
 
         <p className="m-0 text-center text-xs text-muted-foreground">
-          New to accounts that work like this? <ExternalTextLink href="https://internethandle.org/">Learn about internet handles</ExternalTextLink>
+          New to atproto handles? <ExternalTextLink href="https://internethandle.org/">Learn how internet handles work</ExternalTextLink>
         </p>
       </div>
     </div>
@@ -67,15 +66,15 @@ function CreateAccountCard() {
     <Card size="sm" className="bg-secondary text-secondary-foreground">
       <CardHeader>
         <CardTitle role="heading" aria-level={2} className="display-title text-lg">
-          Don't have an account yet?
+          Need an account?
         </CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col items-start gap-4">
         <p className="m-0 text-sm text-secondary-foreground">
-          Buttery doesn't host accounts — you bring your own. The easiest place to start is a free Bluesky account, which gives you an internet handle that works here.
+          Buttery uses existing atproto accounts rather than creating another password to remember. A free Bluesky account gives you a handle that works right away.
         </p>
         <Button variant="outline" render={<a href="https://bsky.app" target="_blank" rel="noreferrer" />} nativeButton={false}>
-          Create an account with Bluesky
+          Create an account on Bluesky
           <ExternalLink data-icon="inline-end" aria-hidden="true" />
         </Button>
       </CardContent>
@@ -156,7 +155,7 @@ function SignInCard() {
         <form onSubmit={onSubmit}>
           <FieldGroup>
             <Field data-invalid={failureMessage ? true : undefined}>
-              <FieldLabel htmlFor="atproto-handle">Internet Handle</FieldLabel>
+              <FieldLabel htmlFor="atproto-handle">Internet handle</FieldLabel>
               <Input
                 id="atproto-handle"
                 type="text"
@@ -174,7 +173,7 @@ function SignInCard() {
             </Field>
           </FieldGroup>
           <p id="atproto-handle-hint" className="mt-2 mb-0 text-xs text-muted-foreground">
-            The handle from your account provider — for most people that's a Bluesky handle like <code>alice.bsky.social</code>.
+            Enter your Bluesky or atproto handle, like <code>alice.bsky.social</code>.
           </p>
           <Button type="submit" disabled={pending} className="mt-4">
             {pending ? <Spinner data-icon="inline-start" /> : null}

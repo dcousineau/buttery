@@ -27,7 +27,7 @@ export function GroceryEmptyState({ variant = "empty", className }: GroceryEmpty
         <ShoppingBasket className="size-10 text-muted-foreground" aria-hidden="true" />
         <p className="m-0 text-base font-bold text-foreground">That's everything.</p>
         <p className="m-0 max-w-sm text-sm text-muted-foreground text-pretty">
-          Every line is in the cart. Checked items stay visible for an hour, then retire on their own — or clear them now and start the next trip clean.
+          Everything is checked off. Checked items clear automatically after an hour, or you can clear them now.
         </p>
       </div>
     );
@@ -39,7 +39,7 @@ export function GroceryEmptyState({ variant = "empty", className }: GroceryEmpty
       <div className="flex flex-col gap-1">
         <p className="m-0 text-base font-bold text-foreground">Nothing on the list yet</p>
         <p className="m-0 max-w-sm text-sm text-muted-foreground text-pretty">
-          Pull a recipe in from your box, roll up a week from the planner, or type what you need above. Everything lands in one running list, grouped by aisle.
+          Add a recipe from your box, pull in a week from the planner, or type items above. Everything is combined and grouped by aisle.
         </p>
       </div>
       <div className="flex flex-wrap justify-center gap-2">
