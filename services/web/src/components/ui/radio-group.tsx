@@ -11,7 +11,7 @@ import { cn } from "#/lib/utils.ts";
  */
 
 const radioVariants = cva(
-  "flex shrink-0 items-center justify-center rounded-full border-2 border-border bg-card shadow-pop-sm transition-all peer-checked:bg-secondary peer-active:translate-x-px peer-active:translate-y-px peer-active:shadow-none peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring peer-checked:[&>span]:scale-100 peer-checked:[&>span]:opacity-100",
+  "flex shrink-0 items-center justify-center rounded-full border-2 border-border bg-card shadow-pop-sm transition-all peer-checked:bg-secondary motion-safe:peer-active:translate-x-px motion-safe:peer-active:translate-y-px peer-active:shadow-none peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring peer-checked:[&>span]:scale-100 peer-checked:[&>span]:opacity-100",
   {
     variants: {
       size: { sm: "size-4", default: "size-5", lg: "size-7", xl: "size-10 shadow-pop" },
@@ -54,7 +54,7 @@ function Radio({ className, size = "default", ...props }: Omit<React.ComponentPr
 }
 
 const radioCardVariants = cva(
-  "group flex cursor-(--cursor-interactive) items-start border-2 border-border bg-card text-left text-card-foreground shadow-pop-sm transition-all hover:bg-accent active:translate-x-px active:translate-y-px active:shadow-none data-[checked=true]:bg-secondary data-[checked=true]:text-secondary-foreground data-[checked=true]:shadow-pop-md",
+  "group flex cursor-(--cursor-interactive) items-start border-2 border-border bg-card text-left text-card-foreground shadow-pop-sm transition-all hover:bg-accent motion-safe:active:translate-x-px motion-safe:active:translate-y-px active:shadow-none data-[checked=true]:bg-secondary data-[checked=true]:text-secondary-foreground data-[checked=true]:shadow-pop-md",
   {
     variants: {
       size: {

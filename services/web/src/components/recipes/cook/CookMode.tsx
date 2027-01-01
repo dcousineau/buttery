@@ -265,28 +265,28 @@ export default function CookMode({ recipe, onClose }: { recipe: CookRecipe; onCl
           </div>
 
           {/* Top bar (pad the notch/status-bar inset on iOS standalone/fullscreen). */}
-          <div className="flex items-center justify-between gap-3 border-b-2 border-border/60 px-6 pt-[calc(0.75rem+env(safe-area-inset-top,0px))] pb-3">
+          <div className="flex items-center justify-between gap-2 border-b-2 border-border/60 px-3 md:px-6 pt-[calc(0.75rem+env(safe-area-inset-top,0px))] pb-3">
             <div className="min-w-0">
-              <DialogTitle size="default" className="display-title truncate text-lg text-secondary">
+              <DialogTitle size="default" className="display-title truncate text-xl text-secondary">
                 {recipe.title}
               </DialogTitle>
               <p className="m-0 truncate text-xs font-semibold text-muted-foreground">{subtitle}</p>
             </div>
-            <div className="flex shrink-0 items-center gap-3">
+            <div className="flex shrink-0 items-center gap-2">
               {phase === "cook" && (
                 <span aria-live="polite" className="hidden text-sm font-semibold text-muted-foreground md:inline">
                   Step {focus + 1} of {recipe.instructions.length}
                 </span>
               )}
               {/* Instruction text size — persisted scale factor, floored so the
-                  smallest rendered step stays ≥16px (see StepView). */}
+                  smallest rendered step stays ≥20px (see StepView). */}
               <div role="group" aria-label="Instruction text size" className="inline-flex overflow-hidden rounded-lg border-2 border-border bg-card">
                 <button
                   type="button"
                   onClick={decrease}
                   disabled={!canDecrease}
                   aria-label="Decrease text size"
-                  className="grid size-7 place-content-center text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
+                  className="focus-inset grid size-(--control-h-touch) place-content-center text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-40"
                 >
                   <AArrowDown className="size-4" aria-hidden="true" />
                 </button>
@@ -295,20 +295,25 @@ export default function CookMode({ recipe, onClose }: { recipe: CookRecipe; onCl
                   onClick={increase}
                   disabled={!canIncrease}
                   aria-label="Increase text size"
-                  className="grid size-7 place-content-center border-l-2 border-border text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
+                  className="focus-inset grid size-(--control-h-touch) place-content-center border-l-2 border-border text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-40"
                 >
                   <AArrowUp className="size-4.5" aria-hidden="true" />
                 </button>
               </div>
               {supportsFullscreen && (
-                <Button variant="outline" size="sm" onClick={() => (isFullscreen ? void exitFullscreen() : void enterFullscreen())}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="min-h-(--control-h-touch) min-w-(--control-h-touch) max-lg:px-0"
+                  onClick={() => (isFullscreen ? void exitFullscreen() : void enterFullscreen())}
+                >
                   {isFullscreen ? <Minimize data-icon="inline-start" aria-hidden="true" /> : <Maximize data-icon="inline-start" aria-hidden="true" />}
-                  {isFullscreen ? "Exit fullscreen" : "Go fullscreen"}
+                  <span className="max-lg:sr-only">{isFullscreen ? "Exit fullscreen" : "Go fullscreen"}</span>
                 </Button>
               )}
-              <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => void handleExit()}>
+              <Button variant="ghost" size="sm" className="min-h-(--control-h-touch) min-w-(--control-h-touch) text-muted-foreground max-lg:px-0" onClick={() => void handleExit()}>
                 <X data-icon="inline-start" aria-hidden="true" />
-                Exit cook mode
+                <span className="max-lg:sr-only">Exit cook mode</span>
               </Button>
             </div>
           </div>

@@ -1,3 +1,4 @@
+import { Page, Container, Stack, AutoGrid } from "#/components/ui/layout";
 import { useState } from "react";
 import { Check } from "lucide-react";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
@@ -169,42 +170,44 @@ function PantryPage() {
     // The pantry is not that shell, so it supplies the same three affordances
     // rather than forking the chooser into a props-only variant.
     <RecipesViewContext.Provider value={{ openAddChooser: () => setChooserOpen(true), openPicker: () => setPickerOpen(true), pushToast }}>
-      <div className="page-wrap pt-6 pb-10 sm:px-4 sm:pt-14 sm:pb-12">
-        <div className="rise-in flex flex-col gap-8">
-          <header className="flex flex-col items-start">
-            <Badge variant="secondary" className="mb-3">
-              {active.name}
-            </Badge>
-            <h1 className="display-title m-0 text-3xl leading-[1.1] text-foreground sm:text-4xl">{isFresh ? "Welcome to the pantry" : "Your pantry"}</h1>
-            <p className="mt-3 mb-0 max-w-[34rem] text-sm text-muted-foreground text-pretty sm:text-base">
-              {isFresh
-                ? "Your recipe box is empty. Bring in the recipes you already cook — the meal planner, shopping list, randomizer, and cook mode all build on them."
-                : "What's cooking this week, what your household added recently, and new recipes from the network."}
-            </p>
-          </header>
+      <Page>
+        <Container size="page">
+          <Stack className="rise-in gap-(--space-section)">
+            <header className="flex flex-col items-start">
+              <Badge variant="secondary" className="mb-3">
+                {active.name}
+              </Badge>
+              <h1 className="m-0 text-page-title wrap-anywhere">{isFresh ? "Welcome to the pantry" : "Your pantry"}</h1>
+              <p className="mt-3 mb-0 max-w-[34rem] text-sm text-muted-foreground text-pretty sm:text-base">
+                {isFresh
+                  ? "Your recipe box is empty. Bring in the recipes you already cook — the meal planner, shopping list, randomizer, and cook mode all build on them."
+                  : "What's cooking this week, what your household added recently, and new recipes from the network."}
+              </p>
+            </header>
 
-          {/* A first-run action rather than part of either state below, so it
+            {/* A first-run action rather than part of either state below, so it
               sits above both the empty-box welcome and the overview. */}
-          {nudges?.inviteNudge ? <InviteYourHouseCard householdId={active.householdId} /> : null}
+            {nudges?.inviteNudge ? <InviteYourHouseCard householdId={active.householdId} /> : null}
 
-          {isFresh ? (
-            <FillTheBoxCard onNotify={pushToast} />
-          ) : (
-            <>
-              <div className="grid grid-cols-[repeat(auto-fit,minmax(18rem,1fr))] items-start gap-5">
-                {week ? <WeekAheadCard week={week} /> : null}
-                <ShoppingListTeaser />
-              </div>
+            {isFresh ? (
+              <FillTheBoxCard onNotify={pushToast} />
+            ) : (
+              <>
+                <AutoGrid>
+                  {week ? <WeekAheadCard week={week} /> : null}
+                  <ShoppingListTeaser />
+                </AutoGrid>
 
-              <FreshInYourBox recipes={recipes.slice(0, BOX_COUNT)} viewerHandle={viewerHandle} onAddRecipe={() => setChooserOpen(true)} />
+                <FreshInYourBox recipes={recipes.slice(0, BOX_COUNT)} viewerHandle={viewerHandle} onAddRecipe={() => setChooserOpen(true)} />
 
-              {network.length > 0 ? (
-                <NotInYourBoxYet recipes={network} onSave={saveToBox} onPreview={setPreviewRecipe} savingRecipeId={savingRecipeId} onSeeMore={() => setPickerOpen(true)} />
-              ) : null}
-            </>
-          )}
-        </div>
-      </div>
+                {network.length > 0 ? (
+                  <NotInYourBoxYet recipes={network} onSave={saveToBox} onPreview={setPreviewRecipe} savingRecipeId={savingRecipeId} onSeeMore={() => setPickerOpen(true)} />
+                ) : null}
+              </>
+            )}
+          </Stack>
+        </Container>
+      </Page>
 
       <NetworkRecipePreviewDialog
         recipe={previewRecipe}

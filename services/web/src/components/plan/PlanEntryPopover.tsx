@@ -111,7 +111,7 @@ export function PlanEntryPopover({ entry, date, slot, variant, onAction }: PlanE
             <span className="display-title text-base leading-[1.15] text-pretty">{entry.title}</span>
           </>
         ) : (
-          <span className="text-[0.8125rem] leading-[1.45] font-medium text-pretty text-foreground">{entry.body}</span>
+          <span className="text-dense leading-[1.45] font-medium text-pretty text-foreground">{entry.body}</span>
         )}
 
         <div className="flex flex-col gap-[3px] text-[0.6875rem] font-semibold text-muted-foreground">

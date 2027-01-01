@@ -69,7 +69,7 @@ export function RecipeView({ data }: { data: RecipeViewData }) {
             )}
           </div>
 
-          <h2 className="display-title m-0 text-base text-foreground">Ingredients</h2>
+          <h2 className="text-section-title m-0 text-foreground">Ingredients</h2>
           {data.ingredients.filter((l) => l.trim()).length > 0 ? (
             <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
               {data.ingredients
@@ -89,7 +89,7 @@ export function RecipeView({ data }: { data: RecipeViewData }) {
         </div>
 
         <div className="flex min-w-0 flex-[1.35_1_320px] flex-col gap-2">
-          <h2 className="display-title m-0 text-base text-foreground">Method</h2>
+          <h2 className="text-section-title m-0 text-foreground">Method</h2>
           {data.instructions.filter((l) => l.trim()).length > 0 ? (
             <ol className="m-0 flex list-none flex-col gap-2 p-0">
               {data.instructions

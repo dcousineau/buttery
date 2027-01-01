@@ -12,9 +12,9 @@ import { CollectionsColumn } from "#/components/collections/CollectionsColumn";
 import { resolveScope, SMART_SCOPES } from "#/components/collections/scope";
 import { useCollectionsColumn } from "#/components/collections/use-collections-column";
 import { RecipesViewProvider } from "#/components/recipes/RecipesViewProvider";
-import { Pane } from "#/components/ui/pane";
+import { SplitView } from "#/components/ui/layout";
 import { useRecipesView } from "#/components/recipes/context";
-import { cn } from "#/lib/utils";
+
 import { seo } from "#/lib/seo";
 
 /**
@@ -149,38 +149,26 @@ function RecipesLayoutColumns({ householdId }: { householdId: string }) {
   const [query, setQuery] = useState("");
 
   return (
-    <Pane>
-      {!onNewForm && (
-        <>
-          <CollectionsColumn id={COLLECTIONS_PANEL_ID} householdId={householdId} open={collectionsColumn.open} hasSelection={hasSelection} />
-          {/*
-            The ledger column. The mobile collections trigger is the ledger's
-            own collapsing head now (it has to live inside the ledger's
-            scrollport to scroll away), so this wrapper is just the responsive
-            sizing: with a recipe selected below `lg` the whole column yields to
-            the detail pane, and the way into a collection from there is the
-            recipe's own "File this recipe" button.
-          */}
-          <div className={cn("flex min-h-0 w-full flex-col lg:w-[360px] lg:shrink-0", hasSelection ? "hidden lg:flex" : "flex")}>
-            <RecipeLedger
-              recipes={recipes}
-              scope={scope}
-              selectedId={selectedId}
-              query={query}
-              onQueryChange={setQuery}
-              onAdd={openAddChooser}
-              collectionsOpen={collectionsColumn.open}
-              onToggleCollections={collectionsColumn.toggle}
-              collectionsPanelId={COLLECTIONS_PANEL_ID}
-              lead={notInBox ? <NotInBoxLedgerItem householdId={householdId} recipe={notInBox} replaces={replaces} /> : undefined}
-              className="min-h-0 w-full flex-1"
-            />
-          </div>
-        </>
-      )}
-      <section className={cn("min-h-0 min-w-0 flex-1 flex-col bg-background", onNewForm || hasSelection ? "flex" : "hidden lg:flex")}>
-        <Outlet />
-      </section>
-    </Pane>
+    <SplitView
+      selected={hasSelection}
+      detailOnly={onNewForm}
+      rail={<CollectionsColumn id={COLLECTIONS_PANEL_ID} householdId={householdId} open={collectionsColumn.open} />}
+      list={
+        <RecipeLedger
+          recipes={recipes}
+          scope={scope}
+          selectedId={selectedId}
+          query={query}
+          onQueryChange={setQuery}
+          onAdd={openAddChooser}
+          collectionsOpen={collectionsColumn.open}
+          onToggleCollections={collectionsColumn.toggle}
+          collectionsPanelId={COLLECTIONS_PANEL_ID}
+          lead={notInBox ? <NotInBoxLedgerItem householdId={householdId} recipe={notInBox} replaces={replaces} /> : undefined}
+          className="min-h-0 w-full flex-1"
+        />
+      }
+      detail={<Outlet />}
+    />
   );
 }

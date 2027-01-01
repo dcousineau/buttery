@@ -1,3 +1,4 @@
+import { EmptyState } from "#/components/ui/patterns";
 import { Compass, X } from "lucide-react";
 import { Button } from "#/components/ui/button";
 import { Spinner } from "#/components/ui/spinner";
@@ -43,23 +44,29 @@ export function RandomizerEmptyState({
     ? `${unenrichedInScope} of your ${totalInScope} ${totalInScope === 1 ? "recipe is" : "recipes are"} still being tagged, so a diet or meal-type filter can't see ${unenrichedInScope === 1 ? "it" : "them"} yet.`
     : `${unenrichedInScope} of the ${totalInScope} public ${totalInScope === 1 ? "recipe here is" : "recipes here are"} still being tagged, so a diet or meal-type filter can't see ${unenrichedInScope === 1 ? "it" : "them"} yet.`;
   return (
-    <div className="flex flex-col items-start gap-2.5 rounded-lg border-2 border-border bg-card p-4 shadow-pop-sm">
-      <p className="m-0 text-sm font-semibold text-foreground">No recipes match these filters</p>
-      {unenrichedInScope > 0 && <p className="m-0 text-[0.8125rem] text-muted-foreground">{coverage}</p>}
-      <Button variant="outline" size="sm" onClick={onClear}>
-        <X data-icon="inline-start" aria-hidden="true" />
-        Clear filters
-      </Button>
-
-      {canWiden && (
-        <div className="mt-1 flex flex-col items-start gap-1.5 border-t-2 border-border/45 pt-2.5">
-          <Button size="sm" disabled={widening} onClick={onWiden}>
-            {widening ? <Spinner /> : <Compass data-icon="inline-start" aria-hidden="true" />}
-            {widening ? "Looking…" : "Look in public recipes"}
+    <EmptyState
+      variant="inline"
+      className="rounded-lg border-2 border-border bg-card shadow-pop-sm"
+      title="No recipes match these filters"
+      description={unenrichedInScope > 0 ? coverage : undefined}
+      actions={
+        <>
+          <Button variant="outline" size="sm" onClick={onClear}>
+            <X data-icon="inline-start" aria-hidden="true" />
+            Clear filters
           </Button>
-          <p className="m-0 text-[0.75rem] text-muted-foreground">Widening includes public recipes on the network that aren't in your box yet.</p>
-        </div>
-      )}
-    </div>
+
+          {canWiden && (
+            <div className="mt-1 flex flex-col items-start gap-1.5 border-t-2 border-border/45 pt-2.5">
+              <Button size="sm" disabled={widening} onClick={onWiden}>
+                {widening ? <Spinner /> : <Compass data-icon="inline-start" aria-hidden="true" />}
+                {widening ? "Looking…" : "Look in public recipes"}
+              </Button>
+              <p className="m-0 text-[0.75rem] text-muted-foreground">Widening includes public recipes on the network that aren't in your box yet.</p>
+            </div>
+          )}
+        </>
+      }
+    />
   );
 }

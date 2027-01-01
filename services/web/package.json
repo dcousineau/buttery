@@ -7,6 +7,9 @@
     "#/*": "./src/*"
   },
   "scripts": {
+    "design:build": "vite build --config design/vite.config.ts",
+    "design:gallery": "pnpm design:build && vite preview --config design/vite.config.ts --host 127.0.0.1 --port 4173 --strictPort",
+    "design:test": "pnpm design:build && playwright test --config design/playwright.config.ts",
     "dev": "pnpm --filter @buttery/lexicons build && vite dev --port 3000",
     "generate-routes": "tsr generate",
     "build": "pnpm --filter @buttery/lexicons build && vite build",
@@ -79,6 +82,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/typography": "^0.5.20",
     "@tanstack/devtools-vite": "^0.8.7",
     "@tanstack/react-query-devtools": "^5.108.7",

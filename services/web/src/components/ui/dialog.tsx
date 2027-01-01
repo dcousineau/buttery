@@ -1,3 +1,4 @@
+import { ActionBar } from "./layout";
 import * as React from "react";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { cva, type VariantProps } from "class-variance-authority";
@@ -24,7 +25,7 @@ const dialogPopupVariants = cva(
 
 const dialogTitleVariants = cva("display-title m-0 text-foreground", {
   variants: {
-    size: { sm: "text-lg", default: "text-lg", lg: "text-xl", xl: "text-2xl", fullscreen: "text-4xl leading-[1.08] sm:text-5xl" },
+    size: { sm: "text-dialog-title", default: "text-dialog-title", lg: "text-dialog-title", xl: "text-2xl", fullscreen: "text-4xl leading-[1.08] sm:text-5xl" },
   },
   defaultVariants: { size: "default" },
 });
@@ -55,19 +56,22 @@ function DialogBackdrop({ className, ...props }: DialogPrimitive.Backdrop.Props)
   );
 }
 
+const DialogSize = React.createContext<VariantProps<typeof dialogPopupVariants>["size"]>("default");
+
 function DialogContent({ className, size = "default", children, ...props }: DialogPrimitive.Popup.Props & VariantProps<typeof dialogPopupVariants>) {
   return (
     <DialogPrimitive.Portal>
       {size === "fullscreen" ? null : <DialogBackdrop />}
       <DialogPrimitive.Popup data-slot="dialog-content" data-size={size} className={cn(dialogPopupVariants({ size }), className)} {...props}>
-        {children}
+        <DialogSize value={size}>{children}</DialogSize>
       </DialogPrimitive.Popup>
     </DialogPrimitive.Portal>
   );
 }
 
-function DialogTitle({ className, size = "default", ...props }: DialogPrimitive.Title.Props & VariantProps<typeof dialogTitleVariants>) {
-  return <DialogPrimitive.Title data-slot="dialog-title" className={cn(dialogTitleVariants({ size }), className)} {...props} />;
+function DialogTitle({ className, size, ...props }: DialogPrimitive.Title.Props & VariantProps<typeof dialogTitleVariants>) {
+  const inherited = React.use(DialogSize);
+  return <DialogPrimitive.Title data-slot="dialog-title" className={cn(dialogTitleVariants({ size: size ?? inherited }), className)} {...props} />;
 }
 
 function DialogDescription({ className, ...props }: DialogPrimitive.Description.Props) {
@@ -75,7 +79,20 @@ function DialogDescription({ className, ...props }: DialogPrimitive.Description.
 }
 
 function DialogFooter({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="dialog-footer" className={cn("mt-2 flex flex-wrap justify-end gap-2 touch:gap-(--touch-gap)", className)} {...props} />;
+  return <ActionBar data-slot="dialog-footer" className={cn("mt-2", className)} {...props} />;
 }
 
 export { Dialog, DialogTrigger, DialogClose, DialogBackdrop, DialogContent, DialogTitle, DialogDescription, DialogFooter, dialogPopupVariants };
+
+/** One focus trap and one form across resizes. Use inside Dialog. */
+export function ResponsiveDialog({ className, ...props }: React.ComponentProps<typeof DialogContent>) {
+  return (
+    <DialogContent
+      {...props}
+      className={cn(
+        "max-md:inset-x-0 max-md:top-auto max-md:bottom-0 max-md:max-h-[90dvh] max-md:w-full max-md:max-w-none max-md:translate-none max-md:rounded-b-none max-md:pb-[max(1.25rem,env(safe-area-inset-bottom))]",
+        className,
+      )}
+    />
+  );
+}

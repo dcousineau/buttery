@@ -47,11 +47,11 @@ export const StepView = forwardRef<
         <span className="sr-only">
           Step {index + 1} of {total}.{" "}
         </span>
-        {/* Base clamp scaled by the user's cook-mode text factor, floored at 1rem
-            (16px) so the smallest setting on a narrow screen stays legible. */}
+        {/* Base clamp scaled by the user's cook-mode text factor, floored at 1.25rem
+            (20px) so the smallest setting on a narrow screen stays legible. */}
         <span
           className="block leading-[1.28] font-medium text-balance text-foreground"
-          style={{ fontSize: "max(1rem, calc(var(--cook-text-scale, 1) * clamp(1.7rem, 3.4vw, 2.7rem)))" }}
+          style={{ fontSize: "max(1.25rem, calc(var(--cook-text-scale, 1) * clamp(1.7rem, 3.4vw, 2.7rem)))" }}
         >
           <StepText text={text} recipeId={recipeId} recipeTitle={recipeTitle} variant="cook" />
         </span>

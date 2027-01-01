@@ -1,3 +1,4 @@
+import { Container } from "#/components/ui/layout";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useCanGoBack, useRouter } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -342,7 +343,7 @@ export function DetailPane({
 
   return (
     <div className="flex flex-col md:min-h-0 md:flex-1 md:overflow-auto">
-      <div className="mx-auto flex max-w-[54rem] flex-col gap-3.5 px-5 pt-4 pb-8">
+      <Container size="detail" className="flex flex-col gap-3.5 px-5 pt-4 pb-8">
         {/* Mobile back affordance. `search: (prev) => prev` keeps the collection
           or smart scope you came from (collections plan §7) — going back to "the
           shelf" should land on the shelf you were on, not the whole box.
@@ -363,7 +364,7 @@ export function DetailPane({
               event.preventDefault();
               router.history.back();
             }}
-            className="flex w-fit items-center gap-1 text-xs font-semibold text-muted-foreground no-underline hover:text-foreground lg:hidden"
+            className="flex w-fit items-center gap-1 text-xs font-semibold text-muted-foreground no-underline hover:text-foreground @min-[45rem]/split:hidden"
           >
             <ArrowLeft className="size-3.5" aria-hidden="true" />
             Back to the shelf
@@ -374,7 +375,7 @@ export function DetailPane({
 
         {/* Title block */}
         <div className="flex flex-col gap-1.5">
-          <h1 ref={titleRef} tabIndex={-1} className="display-title m-0 text-[1.625rem] leading-[1.1] text-balance text-foreground outline-none">
+          <h1 ref={titleRef} tabIndex={-1} className="text-pane-title m-0 wrap-anywhere text-balance text-foreground outline-none">
             {recipe.title}
           </h1>
           <MetaRow className="gap-x-2 text-[0.75rem] font-semibold text-muted-foreground">
@@ -524,14 +525,14 @@ export function DetailPane({
             </div>
 
             <div className="flex items-center justify-between gap-2">
-              <h2 className="display-title m-0 text-base text-foreground">Ingredients</h2>
+              <h2 className="text-section-title m-0 text-foreground">Ingredients</h2>
               <button
                 type="button"
                 aria-expanded={scaleOpen}
                 aria-controls="recipe-scale-panel"
                 onClick={() => setScaleOpen((v) => !v)}
                 className={cn(
-                  "inline-flex h-[22px] items-center gap-1 rounded-md px-1.5 text-[0.6875rem] font-bold transition-colors hover:bg-accent",
+                  "focus-control inline-flex min-h-(--control-h-xs) items-center gap-1 rounded-md px-1.5 text-[0.6875rem] font-bold transition-colors hover:bg-accent",
                   scaleActive ? "text-foreground" : "text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -575,7 +576,7 @@ export function DetailPane({
           {/* Right column */}
           <div className="flex min-w-0 flex-[1.35_1_320px] flex-col gap-3.5">
             <div className="flex flex-col gap-2">
-              <h2 className="display-title m-0 text-base text-foreground">Method</h2>
+              <h2 className="text-section-title m-0 text-foreground">Method</h2>
               {recipe.instructions.length > 0 ? (
                 <ol className="m-0 flex list-none flex-col gap-2 p-0">
                   {recipe.instructions.map((step, i) => (
@@ -597,7 +598,7 @@ export function DetailPane({
             {inBox && <NoteEditor recipeId={recipe.recipeId} initialBody={recipe.note?.body ?? ""} online={online} />}
           </div>
         </div>
-      </div>
+      </Container>
 
       {/* Collections plan §2.5 applies to recipes too: a publish dialog has to
         name the account the record lands in and the handle every later update
@@ -722,7 +723,7 @@ function NoteEditor({ recipeId, initialBody, online }: { recipeId: string; initi
   return (
     <div className="mt-1.5 flex flex-col gap-2 border-t-2 border-border/45 pt-3">
       <div className="flex items-center justify-between gap-2">
-        <h2 id={headingId} className="display-title m-0 text-base text-foreground">
+        <h2 id={headingId} className="text-section-title m-0 text-foreground">
           Notes
         </h2>
         <span className="inline-flex items-center gap-1 text-[0.6875rem] font-semibold text-muted-foreground">

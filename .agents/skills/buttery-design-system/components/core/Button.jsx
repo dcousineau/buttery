@@ -5,11 +5,12 @@ import React from "react";
 const CSS = `
 .bt-btn{--bt-shadow:var(--shadow-pop);display:inline-flex;flex-shrink:0;align-items:center;justify-content:center;gap:.375rem;white-space:nowrap;border:2px solid transparent;background-clip:padding-box;border-radius:var(--radius-lg);font-family:var(--font-sans);font-size:var(--text-sm);font-weight:600;line-height:1;text-decoration:none;transition:all .12s ease;outline:none;user-select:none;cursor:var(--cursor-interactive)}
 .bt-btn>svg{flex-shrink:0;pointer-events:none;width:1rem;height:1rem}
-.bt-btn:focus-visible{border-color:var(--ring);box-shadow:0 0 0 3px color-mix(in oklab,var(--ring) 50%,transparent)}
+.bt-btn:focus-visible{border-color:var(--ring);outline:3px solid var(--ring);outline-offset:2px}
 .bt-btn[disabled],.bt-btn[aria-disabled=true]{pointer-events:none;opacity:.5}
 .bt-btn--pop{box-shadow:var(--bt-shadow)}
 .bt-btn--pop:hover{transform:translate(-2px,-2px);box-shadow:var(--shadow-pop-lg)}
 .bt-btn--pop:active{transform:translate(2px,2px);box-shadow:var(--shadow-pop-sm)}
+@media(prefers-reduced-motion:reduce){.bt-btn--pop:hover,.bt-btn--pop:active{transform:none}}
 .bt-btn--pop[disabled]{transform:none;box-shadow:var(--shadow-pop)}
 .bt-btn--default{border-color:var(--border);background:var(--primary);color:var(--primary-foreground)}
 .bt-btn--secondary{border-color:var(--border);background:var(--secondary);color:var(--secondary-foreground)}

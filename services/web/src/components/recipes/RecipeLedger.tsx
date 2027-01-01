@@ -1,7 +1,9 @@
+import { SearchField } from "#/components/ui/controls";
+import { EmptyState } from "#/components/ui/patterns";
 import { type DragEventHandler, type ReactNode, useMemo, useState } from "react";
 import { Link, useRouteContext } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { BookOpenText, EyeOff, FolderLock, Plus, Star, Unlink, UtensilsCrossed } from "lucide-react";
+import { EyeOff, FolderLock, Plus, Star, Unlink, UtensilsCrossed } from "lucide-react";
 import { type HouseholdRecipeRow, reorderCollectionRecipesMutation } from "#/lib/api";
 import { useIsOnline } from "#/lib/offline/use-online";
 import { Button } from "#/components/ui/button";
@@ -163,24 +165,21 @@ export function RecipeLedger({
   }
 
   return (
-    <div className={cn("flex min-h-0 flex-col border-border bg-background lg:w-[360px] lg:shrink-0 lg:border-r-2", className)}>
+    <div className={cn("flex min-h-0 flex-col border-border bg-background", className)}>
       <PaneScroller>
-        {/* Below `md` the ledger gains a head of its own — the collections *sheet*
-        trigger (collections plan §7), because the filter bar's toggle is
-        `max-md:hidden` and a phone has no third column to toggle. It collapses
-        on scroll while the filter bar below it stays: picking a shelf is
-        something you do once, searching is something you do mid-scan. */}
-        <CollectionsSheet householdId={householdId} scope={scope} className="md:hidden" />
+        {/* The sheet replaces the collections rail whenever the split view
+        has less than 60rem. Its trigger scrolls away above the pinned search. */}
+        <CollectionsSheet householdId={householdId} scope={scope} className="@min-[60rem]/split:hidden" />
 
         {/* Filter bar — deliberately compact, not a card. Pinned: the search field
         is the one control that has to be reachable from anywhere in the list. */}
-        <PaneHeader className="flex gap-1.5 px-2.5 py-2">
+        <PaneHeader className="flex gap-(--space-related) px-2.5 py-2">
           {/* The collections column's only toggle. It lives here rather than on the
           column itself because a collapsed column has nowhere to put a control. */}
           <Button
             variant="outline"
-            size="sm"
-            className="h-[30px] max-md:hidden"
+            size="icon"
+            className="@max-[60rem]/split:hidden"
             aria-expanded={collectionsOpen}
             aria-controls={collectionsPanelId}
             aria-label={collectionsOpen ? "Hide collections" : "Show collections"}
@@ -188,21 +187,14 @@ export function RecipeLedger({
           >
             <FolderLock aria-hidden="true" />
           </Button>
-          <div className="flex h-[30px] flex-1 items-center gap-1.5 rounded-lg border-2 border-border bg-background px-2.5">
-            <BookOpenText className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => onQueryChange(e.target.value)}
-              // A scope that resolved to nothing has no name worth searching, so
-              // the placeholder falls back to the box rather than saying "Search
-              // Collection not found".
-              placeholder={isDefaultScope(scope) || missing ? `Search ${recipes.length} recipe${recipes.length === 1 ? "" : "s"}` : `Search ${scopeLabel(scope)}`}
-              aria-label="Search recipes"
-              className="min-w-0 flex-1 border-0 bg-transparent text-[0.8125rem] font-medium text-foreground outline-none placeholder:text-muted-foreground/55 [&::-webkit-search-cancel-button]:hidden"
-            />
-          </div>
-          <Button size="sm" className="h-[30px]" onClick={onAdd}>
+          <SearchField
+            className="flex-1"
+            value={query}
+            onValueChange={onQueryChange}
+            placeholder={isDefaultScope(scope) || missing ? `Search ${recipes.length} recipe${recipes.length === 1 ? "" : "s"}` : `Search ${scopeLabel(scope)}`}
+            label="Search recipes"
+          />
+          <Button size="default" onClick={onAdd}>
             <Plus data-icon="inline-start" aria-hidden="true" />
             Add
           </Button>
@@ -404,37 +396,40 @@ function LedgerRow({
 
 function EmptyBox({ onAdd }: { onAdd: () => void }) {
   return (
-    <div className="flex flex-col items-center gap-3 px-6 py-14 text-center">
-      <UtensilsCrossed className="size-8 text-muted-foreground" aria-hidden="true" />
-      <div>
-        <p className="m-0 text-[0.8125rem] font-bold text-foreground">Your shelf is empty</p>
-        <p className="mt-1 mb-0 text-xs text-muted-foreground">Write one out or bring one in from the web to start your household's box.</p>
-      </div>
-      <Button size="sm" onClick={onAdd}>
-        Add a recipe
-      </Button>
-    </div>
+    <EmptyState
+      variant="compact"
+      icon={<UtensilsCrossed className="size-8" />}
+      title={<> Your shelf is empty</>}
+      description={<> Write one out or bring one in from the web to start your household's box.</>}
+      actions={
+        <Button size="sm" onClick={onAdd}>
+          Add a recipe
+        </Button>
+      }
+    />
   );
 }
 
 function EmptyFilter() {
   return (
-    <div className="flex flex-col items-center gap-1 px-6 py-14 text-center">
-      <UtensilsCrossed className="size-8 text-muted-foreground" aria-hidden="true" />
-      <p className="m-0 text-[0.8125rem] font-bold text-foreground">Nothing matches that.</p>
-      <p className="m-0 text-xs text-muted-foreground">Clear the search, or pick another collection, to see more of your box.</p>
-    </div>
+    <EmptyState
+      variant="compact"
+      icon={<UtensilsCrossed className="size-8" />}
+      title={<> Nothing matches that.</>}
+      description={<> Clear the search, or pick another collection, to see more of your box.</>}
+    />
   );
 }
 
 /** A real, empty collection — a state to fill, not a search that found nothing. */
 function EmptyCollection({ name }: { name: string }) {
   return (
-    <div className="flex flex-col items-center gap-1 px-6 py-14 text-center">
-      <FolderLock className="size-8 text-muted-foreground" aria-hidden="true" />
-      <p className="m-0 text-[0.8125rem] font-bold text-foreground">{name} is empty</p>
-      <p className="m-0 text-xs text-pretty text-muted-foreground">Open a recipe and file it here from its collections row.</p>
-    </div>
+    <EmptyState
+      variant="compact"
+      icon={<FolderLock className="size-8" />}
+      title={<> {name} is empty</>}
+      description={<> Open a recipe and file it here from its collections row.</>}
+    />
   );
 }
 
@@ -445,10 +440,11 @@ function EmptyCollection({ name }: { name: string }) {
  */
 function MissingCollection() {
   return (
-    <div className="flex flex-col items-center gap-1 px-6 py-14 text-center">
-      <FolderLock className="size-8 text-muted-foreground" aria-hidden="true" />
-      <p className="m-0 text-[0.8125rem] font-bold text-foreground">This collection no longer exists.</p>
-      <p className="m-0 text-xs text-pretty text-muted-foreground">Someone in your household removed it. Your recipes are all still in the box.</p>
-    </div>
+    <EmptyState
+      variant="compact"
+      icon={<FolderLock className="size-8" />}
+      title={<> This collection no longer exists.</>}
+      description={<> Someone in your household removed it. Your recipes are all still in the box.</>}
+    />
   );
 }

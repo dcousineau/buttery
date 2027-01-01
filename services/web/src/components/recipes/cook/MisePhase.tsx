@@ -1,4 +1,4 @@
-import { Minus, Plus } from "lucide-react";
+import { Stepper } from "#/components/ui/controls";
 import { Button } from "#/components/ui/button";
 import { Checkbox } from "#/components/ui/checkbox";
 import { Switch } from "#/components/ui/switch";
@@ -54,29 +54,12 @@ export function MisePhase({
 
             {/* De-emphasized scale/unit controls — write back through the shared context. */}
             <div className="mt-1 flex flex-wrap items-center gap-3 text-sm">
-              <div className="inline-flex items-center gap-2 rounded-lg border-2 border-border bg-card/60 px-2 py-1">
-                <button
-                  type="button"
-                  onClick={() => onFactor(Math.max(0.5, Math.round((factor - 0.5) * 2) / 2))}
-                  aria-label="Decrease scale"
-                  disabled={factor <= 0.5}
-                  className="grid size-6 place-content-center rounded-md text-muted-foreground hover:bg-muted disabled:opacity-40"
-                >
-                  <Minus className="size-3.5" aria-hidden="true" />
-                </button>
-                <span className="min-w-10 text-center font-semibold text-foreground tabular-nums">{factor}×</span>
-                <button
-                  type="button"
-                  onClick={() => onFactor(Math.min(8, Math.round((factor + 0.5) * 2) / 2))}
-                  aria-label="Increase scale"
-                  disabled={factor >= 8}
-                  className="grid size-6 place-content-center rounded-md text-muted-foreground hover:bg-muted disabled:opacity-40"
-                >
-                  <Plus className="size-3.5" aria-hidden="true" />
-                </button>
+              <div className="flex items-center gap-2">
+                <Stepper large label="scale" min={0.5} max={8} step={0.5} value={factor} onValueChange={(n) => onFactor(Math.min(8, Math.max(0.5, Math.round(n * 2) / 2)))} />
+                <span aria-hidden="true">×</span>
               </div>
               <label className="inline-flex items-center gap-2 text-muted-foreground">
-                <Switch checked={metric} onChange={(e) => onMetric(e.target.checked)} />
+                <Switch size="xl" checked={metric} onChange={(e) => onMetric(e.target.checked)} />
                 Metric units
               </label>
             </div>
@@ -84,7 +67,7 @@ export function MisePhase({
 
           <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
             {ingredients.length === 0 ? (
-              <li className="text-base text-muted-foreground">No ingredients listed.</li>
+              <li className="text-cook-body text-muted-foreground">No ingredients listed.</li>
             ) : (
               ingredients.map((line, i) => {
                 const checked = preppedSet.has(i);
@@ -93,7 +76,7 @@ export function MisePhase({
                     <label
                       data-checked={checked}
                       className={cn(
-                        "flex w-full cursor-pointer items-center gap-5 rounded-xl border-2 border-border bg-card px-5 py-4 text-2xl shadow-pop-md transition-all hover:bg-accent active:translate-x-px active:translate-y-px active:shadow-none",
+                        "flex w-full cursor-pointer items-center gap-5 rounded-xl border-2 border-border bg-card px-5 py-4 text-2xl shadow-pop-md transition-all hover:bg-accent motion-safe:active:translate-x-px motion-safe:active:translate-y-px active:shadow-none",
                         checked && "border-secondary bg-muted/40 opacity-70 shadow-none",
                       )}
                     >

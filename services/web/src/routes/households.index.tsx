@@ -1,3 +1,5 @@
+import { ListGroup, ListItem } from "#/components/ui/patterns";
+import { Page, Container, Stack, PageHeader } from "#/components/ui/layout";
 import { useEffect, useRef, useState } from "react";
 import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
 import { Check, Copy, Crown, Link2, LogOut, Mail, Pencil, Plus, Shield, Trash2, UserMinus, UserPlus, Users } from "lucide-react";
@@ -60,21 +62,23 @@ function HouseholdPage() {
   const data = Route.useLoaderData();
   const isOwner = data.myRole === "owner";
   return (
-    <div className="page-wrap px-4 pt-8 pb-12 sm:pt-10">
-      <div className="rise-in mx-auto flex max-w-2xl flex-col gap-6">
-        <HouseholdHeader householdId={data.householdId} name={data.name} isOwner={isOwner} />
+    <Page>
+      <Container size="settings">
+        <Stack className="rise-in">
+          <HouseholdHeader householdId={data.householdId} name={data.name} isOwner={isOwner} />
 
-        <MembersSection householdId={data.householdId} members={data.members} isOwner={isOwner} />
+          <MembersSection householdId={data.householdId} members={data.members} isOwner={isOwner} />
 
-        {isOwner ? <InvitesSection householdId={data.householdId} invites={data.invites} /> : null}
+          {isOwner ? <InvitesSection householdId={data.householdId} invites={data.invites} /> : null}
 
-        <Separator />
+          <Separator />
 
-        <CreateAnotherSection currentName={data.name} />
+          <CreateAnotherSection currentName={data.name} />
 
-        <DangerZone householdId={data.householdId} isOwner={isOwner} memberCount={data.members.length} />
-      </div>
-    </div>
+          <DangerZone householdId={data.householdId} isOwner={isOwner} memberCount={data.members.length} />
+        </Stack>
+      </Container>
+    </Page>
   );
 }
 
@@ -147,20 +151,22 @@ function HouseholdHeader({ householdId, name, isOwner }: { householdId: string; 
   }
 
   return (
-    <header className="flex flex-wrap items-center justify-between gap-3">
-      <div className="min-w-0">
+    <PageHeader
+      title={name}
+      eyebrow={
         <Badge variant="secondary" className="mb-2">
           Household
         </Badge>
-        <h1 className="display-title m-0 text-3xl leading-[1.1] text-foreground sm:text-4xl">{name}</h1>
-      </div>
-      {isOwner ? (
-        <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
-          <Pencil data-icon="inline-start" aria-hidden="true" />
-          Rename
-        </Button>
-      ) : null}
-    </header>
+      }
+      actions={
+        isOwner ? (
+          <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
+            <Pencil data-icon="inline-start" aria-hidden="true" />
+            Rename
+          </Button>
+        ) : null
+      }
+    />
   );
 }
 
@@ -170,7 +176,7 @@ function MembersSection({ householdId, members, isOwner }: { householdId: string
   return (
     <Card>
       <CardHeader>
-        <CardTitle role="heading" aria-level={2} className="display-title flex items-center gap-2 text-lg">
+        <CardTitle role="heading" aria-level={2} className="text-section-title flex items-center gap-2">
           <Users aria-hidden="true" className="size-5" />
           Members ({members.length})
         </CardTitle>
@@ -343,7 +349,7 @@ function InvitesSection({ householdId, invites }: { householdId: string; invites
   return (
     <Card>
       <CardHeader>
-        <CardTitle role="heading" aria-level={2} className="display-title flex items-center gap-2 text-lg">
+        <CardTitle role="heading" aria-level={2} className="text-section-title flex items-center gap-2">
           <Mail aria-hidden="true" className="size-5" />
           Invites
         </CardTitle>
@@ -354,11 +360,11 @@ function InvitesSection({ householdId, invites }: { householdId: string; invites
         {invites.length === 0 ? (
           <p className="m-0 text-sm text-muted-foreground">No pending invites.</p>
         ) : (
-          <ul className="m-0 flex list-none flex-col gap-1 p-0">
+          <ListGroup>
             {invites.map((invite) => (
               <InviteRow key={invite.id} invite={invite} />
             ))}
-          </ul>
+          </ListGroup>
         )}
       </CardContent>
     </Card>
@@ -544,8 +550,8 @@ function InviteRow({ invite }: { invite: InviteSummary }) {
   }
 
   return (
-    <li className="flex flex-col gap-1 border-b border-border/60 py-2 last:border-b-0">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <ListItem
+      title={
         <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
           <Badge variant={invite.boundToDid ? "outline" : "secondary"} size="xs">
             {invite.boundToDid ? "handle" : "link"}
@@ -558,32 +564,38 @@ function InviteRow({ invite }: { invite: InviteSummary }) {
           </span>
           {invite.expiresAt ? <span className="text-muted-foreground">· expires {invite.expiresAt.slice(0, 10)}</span> : null}
         </div>
+      }
+      actions={
         <Button size="xs" variant="ghost" disabled={pending} onClick={() => setRevokeOpen(true)}>
           {pending ? <Spinner data-icon="inline-start" /> : <Trash2 aria-hidden="true" />}
           Revoke
         </Button>
-      </div>
-      {error ? (
-        <p role="alert" className="m-0 text-sm font-semibold text-destructive">
-          {error}
-        </p>
-      ) : null}
-
-      <ConfirmDialog
-        open={revokeOpen}
-        onOpenChange={setRevokeOpen}
-        title="Revoke this invite?"
-        description={
-          invite.boundToDid
-            ? "The invited person won't be able to use it. You can create a new invite anytime."
-            : "The shared link stops working immediately, even if you've already sent it. You can create a new one anytime."
-        }
-        confirmLabel="Revoke"
-        destructive
-        pending={pending}
-        onConfirm={onRevoke}
-      />
-    </li>
+      }
+      description={
+        <>
+          {" "}
+          {error ? (
+            <p role="alert" className="m-0 text-sm font-semibold text-destructive">
+              {error}
+            </p>
+          ) : null}
+          <ConfirmDialog
+            open={revokeOpen}
+            onOpenChange={setRevokeOpen}
+            title="Revoke this invite?"
+            description={
+              invite.boundToDid
+                ? "The invited person won't be able to use it. You can create a new invite anytime."
+                : "The shared link stops working immediately, even if you've already sent it. You can create a new one anytime."
+            }
+            confirmLabel="Revoke"
+            destructive
+            pending={pending}
+            onConfirm={onRevoke}
+          />
+        </>
+      }
+    />
   );
 }
 

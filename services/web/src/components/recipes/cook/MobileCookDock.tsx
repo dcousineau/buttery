@@ -88,12 +88,12 @@ export function MobileCookDock({ recipeId, ingredients }: { recipeId: string; in
           >
             {/* Pinned title row — stays put while the body scrolls under it. */}
             <div className="flex shrink-0 items-center justify-between gap-2 border-b-2 border-border/60 bg-card px-4 py-3">
-              <h2 className="display-title m-0 text-base text-foreground">{open === "ingredients" ? "Ingredients" : "Timers"}</h2>
+              <h2 className="text-section-title m-0 text-foreground">{open === "ingredients" ? "Ingredients" : "Timers"}</h2>
               <button
                 type="button"
                 onClick={() => setOpen(null)}
                 aria-label="Close"
-                className="grid size-8 place-content-center rounded-lg text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                className="focus-control grid size-(--control-h-touch) place-content-center rounded-lg text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <X className="size-4" aria-hidden="true" />
               </button>

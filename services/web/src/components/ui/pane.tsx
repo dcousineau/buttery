@@ -66,8 +66,12 @@ const PaneScrollerContext = createContext<{ ref: React.RefObject<HTMLDivElement 
  * where the document does not scroll, so no toolbar ever retracts and a live
  * unit would only invite a resize mid-gesture.
  */
-export function Pane({ className, children }: { className?: string; children: ReactNode }) {
-  return <div className={cn("flex min-h-[calc(100dvh-var(--header-height,4rem))] w-full md:h-[calc(100svh-var(--header-height,4rem))] md:min-h-0", className)}>{children}</div>;
+export function Pane({ className, children, ref }: { className?: string; children: ReactNode; ref?: React.Ref<HTMLDivElement> }) {
+  return (
+    <div ref={ref} className={cn("flex min-h-[calc(100dvh-var(--header-height,4rem))] w-full md:h-[calc(100svh-var(--header-height,4rem))] md:min-h-0", className)}>
+      {children}
+    </div>
+  );
 }
 
 /**

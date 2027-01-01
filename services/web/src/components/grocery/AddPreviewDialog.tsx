@@ -173,14 +173,14 @@ function AddPreviewBody({ request, onClose, onCommitted, onError }: AddPreviewDi
         {preview === null && !failed && (
           <div className="flex flex-col items-center gap-2 px-4 py-10 text-center text-muted-foreground">
             <Spinner className="size-6" />
-            <p className="m-0 text-[0.8125rem] font-bold text-foreground">Reading the ingredients…</p>
+            <p className="m-0 text-dense font-bold text-foreground">Reading the ingredients…</p>
           </div>
         )}
 
         {failed && (
           <div className="flex flex-col items-center gap-[5px] px-4 py-10 text-center text-muted-foreground">
             <UtensilsCrossed className="size-[26px]" aria-hidden="true" />
-            <p className="m-0 text-[0.8125rem] font-bold text-foreground">That didn't load.</p>
+            <p className="m-0 text-dense font-bold text-foreground">That didn't load.</p>
             <p className="m-0 text-xs">Nothing was added. Close this and try again.</p>
           </div>
         )}
@@ -188,7 +188,7 @@ function AddPreviewBody({ request, onClose, onCommitted, onError }: AddPreviewDi
         {preview !== null && rows.length === 0 && (
           <div className="flex flex-col items-center gap-[5px] px-4 py-10 text-center text-muted-foreground">
             <UtensilsCrossed className="size-[26px]" aria-hidden="true" />
-            <p className="m-0 text-[0.8125rem] font-bold text-foreground">There's nothing to add.</p>
+            <p className="m-0 text-dense font-bold text-foreground">There's nothing to add.</p>
             <p className="m-0 text-xs">{request.planWeek ? "Nothing is planned for that week yet." : "These recipes don't list any ingredients."}</p>
           </div>
         )}
@@ -289,7 +289,7 @@ function PreviewRow({
       <label className="flex min-h-12 min-w-0 flex-1 cursor-(--cursor-interactive) items-center gap-3 py-2 pl-6">
         <Checkbox checked={checked} onChange={onToggle} />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[0.8125rem] leading-snug">
+          <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-dense leading-snug">
             {quantityDisplay && <span className="font-bold text-foreground tabular-nums">{quantityDisplay}</span>}
             <span className="font-semibold text-foreground">{displayName}</span>
             {row.isStaple && (
