@@ -358,6 +358,11 @@ a picker. Explain the next useful action. Keep loading, failure, completed and
 filtered states distinct. Use `LoadingState`, `ErrorState` and `StatusBanner`
 when the change needs announcing, avoiding duplicate live regions.
 
+`AnnouncementBanner` is the site-wide message strip: full width, first thing in
+the header, above the wordmark row. Pale butter for news, butter for a notice,
+red for an outage only. One at a time, no shadow or radius, one link at most.
+Long copy folds behind "More". The `announcements` skill covers publishing and copy.
+
 ## Motion
 
 Small and mechanical. 100ms menus/tooltips · 150ms dialogs/sheets · 200ms `linear`

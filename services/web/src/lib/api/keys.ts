@@ -96,6 +96,10 @@ export const keys = {
     detail: (recipeId: string) => ["recipes", "public", recipeId] as const,
   },
 
+  /** The banner across the top of every page. Differs by signed-in state, which
+   * only ever changes across a full page load, so it is not in the key. */
+  announcement: () => ["announcement"] as const,
+
   search: {
     global: (q: string, cursor: string | null) => ["search", "global", q, cursor] as const,
   },

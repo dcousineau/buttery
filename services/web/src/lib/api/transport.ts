@@ -25,6 +25,7 @@
  * client-side cache partition only, and lives in the query keys.
  */
 
+import { dismissAnnouncement as dismissAnnouncementFn, getAnnouncement as getAnnouncementFn } from "#/server/announcements";
 import {
   addRecipeToHousehold as addRecipeToHouseholdFn,
   getHouseholdRecipe as getHouseholdRecipeFn,
@@ -157,6 +158,7 @@ import type {
   RecipeCardData,
   RecipeDetailData,
 } from "./types";
+import type { Announcement } from "#/lib/announcement";
 import type { MealSlot, PlanDate } from "#/lib/plan/week";
 
 // --- pure helpers that happen to live server-side ------------------------
@@ -629,3 +631,13 @@ export const importTransport = {
   finalizeSession: (data: FinalizeInput) => finalizeImportSessionFn({ data }),
   failSession: (data: FailImportSessionInput) => failImportSessionFn({ data }),
 };
+
+// --- system announcement --------------------------------------------------
+
+export function getAnnouncement(): Promise<Announcement | null> {
+  return getAnnouncementFn();
+}
+
+export function dismissAnnouncement(id: string): Promise<{ ok: true }> {
+  return dismissAnnouncementFn({ data: { id } });
+}

@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "concepts": [
+    {
+      "name": "announcement",
+      "definition": "The one short system message shown across the top of every page, authored as the payload of the system-announcement PostHog flag, whose condition picks its audience."
+    }
+  ]
+}

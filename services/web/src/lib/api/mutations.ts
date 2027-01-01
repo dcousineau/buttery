@@ -55,6 +55,7 @@ export const mutationKeys = {
   collectionRecipesReordered: ["collection-recipes-reordered"] as const,
   collectionRecipesFiled: ["collection-recipes-filed"] as const,
   collectionRecipeUnfiled: ["collection-recipe-unfiled"] as const,
+  announcementDismissed: ["announcement-dismissed"] as const,
 } as const;
 
 /**
@@ -473,6 +474,22 @@ export function addRecipeToBoxMutation(queryClient: QueryClient, householdId: st
         queryClient.invalidateQueries({ queryKey: keys.household.recipes(householdId) }),
         queryClient.invalidateQueries({ queryKey: keys.household.recipe(householdId, vars.recipeId) }),
       ]);
+    },
+  });
+}
+
+/**
+ * Hide the announcement in this browser. No rollback: if the write fails the
+ * banner simply returns on a later refetch, which beats it popping back under
+ * the pointer.
+ */
+export function dismissAnnouncementMutation() {
+  return mutationOptions({
+    mutationKey: mutationKeys.announcementDismissed,
+    mutationFn: (id: string) => api.dismissAnnouncement(id),
+    onMutate: async (_id, { client }) => {
+      await client.cancelQueries({ queryKey: keys.announcement() });
+      client.setQueryData(keys.announcement(), null);
     },
   });
 }
