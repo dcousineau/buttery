@@ -1,4 +1,5 @@
 import type { PostHog } from "posthog-node";
+import { ANNOUNCEMENT_FLAG, LOGGED_IN_PROPERTY } from "#/lib/announcement";
 
 /**
  * Server-side PostHog for feature-flag evaluation and person identification.
@@ -95,6 +96,50 @@ export async function isAtprotoPublishEnabled(did: string, personProperties?: Re
     console.warn("[posthog] atproto publish flag eval failed; blocking publish", err);
     return false;
   }
+}
+
+/** A render may be waiting on this (only the first after boot), so it is short. */
+const ANNOUNCEMENT_TIMEOUT_MS = 1_000;
+
+/**
+ * The raw payload of the announcement flag for one audience, or `null` when the
+ * flag is off for it (or PostHog is). Throws when PostHog could not say.
+ *
+ * Calls the `/flags` endpoint directly because of that last distinction:
+ * posthog-node swallows a failed request and returns an empty result, which is
+ * exactly what a switched-off flag looks like.
+ *
+ * The distinct id stands for the audience, not a person, and this endpoint
+ * records no `$feature_flag_called` event.
+ */
+export async function fetchAnnouncementPayload(loggedIn: boolean): Promise<unknown> {
+  const token = process.env.POSTHOG_PROJECT_TOKEN;
+  if (!isEnabled() || !token) return null;
+  const response = await fetch(`${process.env.POSTHOG_HOST ?? "https://us.i.posthog.com"}/flags?v=2`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      api_key: token,
+      distinct_id: loggedIn ? "announcement-audience-logged-in" : "announcement-audience-anonymous",
+      person_properties: { [LOGGED_IN_PROPERTY]: String(loggedIn) },
+      flag_keys_to_evaluate: [ANNOUNCEMENT_FLAG],
+      // The flag is marked server-only, so it is withheld unless asked for as one.
+      evaluation_runtime: "server",
+      geoip_disable: true,
+    }),
+    signal: AbortSignal.timeout(ANNOUNCEMENT_TIMEOUT_MS),
+  });
+  if (!response.ok) throw new Error(`PostHog /flags answered ${response.status}`);
+  const result = (await response.json()) as {
+    flags?: Record<string, { enabled: boolean; metadata?: { payload?: unknown } } | undefined>;
+    errorsWhileComputingFlags?: boolean;
+    quotaLimited?: string[];
+  };
+  const flag = result.flags?.[ANNOUNCEMENT_FLAG];
+  if (!flag && (!result.flags || result.errorsWhileComputingFlags || result.quotaLimited?.includes("feature_flags"))) {
+    throw new Error("PostHog could not evaluate the announcement flag");
+  }
+  return flag?.enabled ? (flag.metadata?.payload ?? null) : null;
 }
 
 /**

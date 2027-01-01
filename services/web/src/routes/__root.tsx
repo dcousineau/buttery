@@ -9,6 +9,7 @@ import { authClient } from "../lib/auth-client";
 import AppShell from "../components/AppShell";
 import { POSTHOG_CLIENT_CONFIG, useAnalytics } from "../lib/analytics";
 import { SupportDialog } from "../components/SupportDialog";
+import { announcementQuery } from "#/lib/api";
 import { useCachePartition } from "#/lib/offline/use-cache-partition";
 import { recipeInspectorPlugin } from "#/devtools/plugin";
 import { absolute, seo } from "../lib/seo";
@@ -76,6 +77,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "apple-touch-icon", sizes: "180x180", href: "/apple-touch-icon.png" },
     ],
   }),
+  // Server only, so the announcement is in the first paint and never holds up a
+  // client navigation. `/offline` is precached as everyone's offline shell, so it
+  // must carry nobody's data. `prefetchQuery` swallows errors: no banner, still a page.
+  loader: async ({ context, location }) => {
+    if (import.meta.env.SSR && location.pathname !== "/offline") await context.queryClient.prefetchQuery(announcementQuery());
+  },
   shellComponent: RootDocument,
 });
 

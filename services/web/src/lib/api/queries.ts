@@ -145,6 +145,23 @@ export function randomizerPoolQuery(householdId: string, filters: RandomizerFilt
   });
 }
 
+const ANNOUNCEMENT_REFRESH_MS = 5 * 60_000;
+
+/**
+ * The system announcement, or `null`. Polled so a tab left open all day still
+ * hears about an outage. Opts out of the persister for the same reason as
+ * {@link randomizerPoolQuery}: yesterday's outage must not greet someone offline.
+ */
+export function announcementQuery() {
+  return queryOptions({
+    queryKey: keys.announcement(),
+    queryFn: () => api.getAnnouncement(),
+    staleTime: ANNOUNCEMENT_REFRESH_MS,
+    refetchInterval: ANNOUNCEMENT_REFRESH_MS,
+    persister: undefined,
+  });
+}
+
 /**
  * The keys for the remaining un-migrated resources (`household.members`,
  * `household.preferences`, the public browse surface) are reserved in `keys.ts`

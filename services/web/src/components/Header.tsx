@@ -1,6 +1,7 @@
-import { Link } from "@tanstack/react-router";
+import { Link, ScriptOnce } from "@tanstack/react-router";
 import { useHydratedSession } from "../lib/auth-client";
 import { useSessionSnapshot } from "#/lib/offline/use-household";
+import { AnnouncementBanner } from "./AnnouncementBanner";
 import UserMenu from "./UserMenu";
 import { ButteryLogo } from "./ButteryLogo";
 import { HeaderTimerIndicator } from "./timers/HeaderTimerIndicator";
@@ -24,6 +25,13 @@ function Wordmark() {
 }
 
 /**
+ * Sets `--header-height` before first paint. `AppShell` keeps it current once
+ * React is running, but the stylesheet's default only fits a header with no
+ * announcement in it, so until then the page would start underneath one.
+ */
+const HEIGHT_INIT_SCRIPT = `document.documentElement.style.setProperty("--header-height",document.currentScript.previousElementSibling.offsetHeight+"px")`;
+
+/**
  * Full-width top bar shared by every layout. Fixed to the viewport top (above
  * the sidebar) and owns the wordmark — `fixed` (not `sticky`) so macOS
  * overscroll doesn't rubber-band it with the body. `leftSlot` is where the app
@@ -39,17 +47,21 @@ function Wordmark() {
  */
 export default function Header({ ref, leftSlot }: { ref?: Ref<HTMLElement>; leftSlot?: ReactNode }) {
   return (
-    <header ref={ref} className="fixed inset-x-0 top-0 z-(--z-sticky) border-b-2 border-border bg-background">
-      <div className="flex items-center gap-2 px-3 py-2.5 sm:px-5">
-        {leftSlot}
-        <Wordmark />
+    <>
+      <header ref={ref} className="fixed inset-x-0 top-0 z-(--z-sticky) border-b-2 border-border bg-background">
+        <AnnouncementBanner />
+        <div className="flex items-center gap-2 px-3 py-2.5 sm:px-5">
+          {leftSlot}
+          <Wordmark />
 
-        <div className="ml-auto flex min-w-0 items-center gap-2">
-          <HeaderTimerIndicator />
-          <UserMenu />
+          <div className="ml-auto flex min-w-0 items-center gap-2">
+            <HeaderTimerIndicator />
+            <UserMenu />
+          </div>
         </div>
-      </div>
-      <div className="gingham-band" aria-hidden="true" />
-    </header>
+        <div className="gingham-band" aria-hidden="true" />
+      </header>
+      <ScriptOnce>{HEIGHT_INIT_SCRIPT}</ScriptOnce>
+    </>
   );
 }
