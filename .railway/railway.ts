@@ -18,20 +18,25 @@ import { bucket, defineRailway, github, image, postgres, preserve, project, redi
 // here. That is what lets PR environments work — Railway copies `preview`'s
 // variables into each one verbatim, the reference re-resolves to that PR's own
 // `*.up.railway.app` domain, and no PR ever needs a row in this table.
+//
+// `groupsDomain` is where the environment's group host lives and the suffix of
+// its households' handles (`groups.<groupsDomain>`, `@name.<groupsDomain>`). It
+// must be a real domain under our DNS, so `preview` has one even though its web
+// service does not: PR environments share preview's group host (see below).
 const ENVIRONMENTS = {
-  production: { host: "buttery.recipes", branch: "main", enabled: true },
+  production: { host: "buttery.recipes", groupsDomain: "buttery.recipes", branch: "main", enabled: true },
   // The base Railway copies for every PR environment. Non-production by
   // construction (no PostHog, no secrets, no schedule), Railway-provided
   // domain only — PR environments get a domain ONLY when their base service
   // has a Railway-provided one. Its own services can sit stopped
   // (`railway down`); PR environments are copies of its config, not of its
   // running deployments. See docs/PREVIEW.md.
-  preview: { host: null, branch: "main", enabled: true },
+  preview: { host: null, groupsDomain: "preview.buttery.recipes", branch: "main", enabled: true },
   // Staging is switched OFF: the Railway environment is deleted, and plan/apply
   // against it throws below. To bring it back, flip `enabled`, point `branch`
   // at what you want to stage (push it first), and run the bootstrap in
   // docs/STAGING.md from the top — a deleted environment is a new one.
-  staging: { host: "staging.buttery.recipes", branch: "main", enabled: false },
+  staging: { host: "staging.buttery.recipes", groupsDomain: "staging.buttery.recipes", branch: "main", enabled: false },
 } as const;
 
 export default defineRailway((ctx) => {
@@ -207,13 +212,25 @@ export default defineRailway((ctx) => {
   // public PLC directory points at it. Changing it after the first household
   // exists is a migration (`group-host move-host`), not an edit.
   //
-  // Per environment, like everything else: production answers at
-  // `groups.buttery.recipes` and gives out `@name.buttery.recipes`; staging answers
-  // at `groups.staging.buttery.recipes` and gives out `@name.staging.buttery.recipes`.
+  // Per environment, from `groupsDomain`: production answers at
+  // `groups.buttery.recipes` and gives out `@name.buttery.recipes`; preview answers
+  // at `groups.preview.buttery.recipes` and gives out `@name.preview.buttery.recipes`.
   // Each environment has its own volume, so its own keys and its own households.
-  const groupHostDomain = `groups.${environment.host}`;
-  const householdWildcard = `*.${environment.host}`;
+  //
+  // PR environments have no group host of their own. Railway copies preview's
+  // web variables verbatim, so GROUP_HOST_URL (a literal, not a reference) points
+  // every PR at preview's host. That is deliberate: every household's DID lives
+  // in the public PLC directory for good, and a per-PR host would leave those
+  // pointing at an address that dies with the PR. Railway also copies the
+  // group-host service itself into each PR, but without the custom domains
+  // (Railway never copies those), so the copy answers nobody.
+  const groupHostDomain = `groups.${environment.groupsDomain}`;
+  const householdWildcard = `*.${environment.groupsDomain}`;
   const groupHostOrigin = `https://${groupHostDomain}`;
+  // The web app's origin as seen from the group host. `publicOrigin`'s bare
+  // `${{RAILWAY_PUBLIC_DOMAIN}}` would resolve to the group host's OWN domain
+  // there, so a host-less environment names the web service explicitly.
+  const webOriginForGroupHost = environment.host === null ? "https://${{buttery.RAILWAY_PUBLIC_DOMAIN}}" : publicOrigin;
 
   // The SDK types `ctx.shared` with an `any` index signature (it can't know a
   // project's shared variables), so pin the type once here rather than letting
@@ -707,7 +724,7 @@ export default defineRailway((ctx) => {
       // https is also what puts the host in real-network mode: it then asks other
       // people's servers over https at public addresses only.
       PUBLIC_URL: groupHostOrigin,
-      HANDLE_DOMAIN: `.${environment.host}`,
+      HANDLE_DOMAIN: `.${environment.groupsDomain}`,
       PLC_URL: "https://plc.directory",
       HANDLE_RESOLVERS: "well-known,https://public.api.bsky.app",
       // Labels no household may take: real subdomains, likely ones, and names that
@@ -741,7 +758,7 @@ export default defineRailway((ctx) => {
       // Buttery's production client id, exactly as oauth-node.ts builds it; never
       // `*` out here. Buttery calls `createGroup`, not `provisionGroup`, and signing
       // in as a group needs no allowlist, so nothing depends on this today.
-      PROVISIONING_CLIENTS: `${publicOrigin}/oauth-client-metadata.json`,
+      PROVISIONING_CLIENTS: `${webOriginForGroupHost}/oauth-client-metadata.json`,
       // GAP: on, but coarser than the host intends. It believes `X-Forwarded-For`
       // only from loopback and RFC 1918/ULA peers, and Railway's edge has been seen
       // connecting from 100.64.0.0/10, which is neither. Strangers behind one edge
@@ -759,9 +776,9 @@ export default defineRailway((ctx) => {
       // households are private; handles and DIDs resolve without it.
 
       SERVICE_NAME: production ? "Buttery households" : `Buttery households (${environmentName})`,
-      HOME_URL: publicOrigin,
-      PRIVACY_POLICY_URL: `${publicOrigin}/privacy`,
-      TERMS_OF_SERVICE_URL: `${publicOrigin}/terms`,
+      HOME_URL: webOriginForGroupHost,
+      PRIVACY_POLICY_URL: `${webOriginForGroupHost}/privacy`,
+      TERMS_OF_SERVICE_URL: `${webOriginForGroupHost}/terms`,
     },
   });
   // The image also carries the host's console, a second web app, and it is NOT
