@@ -70,12 +70,7 @@ const computeOnboarding = createServerOnlyFn(async (): Promise<OnboardingVerdict
     const membership = await loadLiveMembership(did, active);
     if (membership) {
       const h = await db.selectFrom("household").select(["name"]).where("id", "=", active).where("deleted_at", "is", null).executeTakeFirst();
-      if (h) {
-        const { joinIfWaiting } = await import("./join");
-        // Every household screen comes through here. Not awaited: none depends on it.
-        void joinIfWaiting(did, active);
-        return { kind: "active", householdId: active, name: h.name };
-      }
+      if (h) return { kind: "active", householdId: active, name: h.name };
     }
     // Stale pointer (household deleted, or membership removed/tombstoned while
     // active) → clear it and fall through to re-resolve. Never render against a

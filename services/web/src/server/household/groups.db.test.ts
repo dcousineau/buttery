@@ -162,7 +162,12 @@ const CAT = `did:test:cat-${RUN}`;
 const PEOPLE = [ANN, BEN, CAT];
 
 describe.skipIf(!db)("households as groups", () => {
-  type Modules = typeof import("./lifecycle") & typeof import("./membership") & typeof import("./join") & typeof import("./group") & typeof import("./handle");
+  type Modules = typeof import("./lifecycle") &
+    typeof import("./membership") &
+    typeof import("./join") &
+    typeof import("./group") &
+    typeof import("./handle") &
+    typeof import("./account-view");
   let m: Modules;
 
   async function clean(): Promise<void> {
@@ -171,7 +176,14 @@ describe.skipIf(!db)("households as groups", () => {
   }
 
   beforeEach(async () => {
-    m = { ...(await import("./lifecycle")), ...(await import("./membership")), ...(await import("./join")), ...(await import("./group")), ...(await import("./handle")) };
+    m = {
+      ...(await import("./lifecycle")),
+      ...(await import("./membership")),
+      ...(await import("./join")),
+      ...(await import("./group")),
+      ...(await import("./handle")),
+      ...(await import("./account-view")),
+    };
     await clean();
     host.groups.clear();
     host.unscoped.clear();
@@ -240,7 +252,7 @@ describe.skipIf(!db)("households as groups", () => {
     it("gives the group the handle that was picked, and shows it", async () => {
       const { id } = await create("smiths");
       expect(theGroup().handle).toBe("smiths.fake.test");
-      expect(await m.readHouseholdAccount(id)).toMatchObject({ state: "active", handle: "smiths.fake.test" });
+      expect(await m.readHouseholdAccount(id, ANN)).toMatchObject({ state: "active", handle: "smiths.fake.test" });
     });
 
     it("makes nothing when the handle is taken, whether that shows before or only at the last moment", async () => {

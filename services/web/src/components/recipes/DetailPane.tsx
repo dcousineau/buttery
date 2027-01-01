@@ -435,7 +435,8 @@ export function DetailPane({
                     ? {
                         label: savingDraft ? "Saving…" : "Save to household",
                         onClick: () => void onSaveDraft(),
-                        disabled: !online || savingDraft,
+                        pending: savingDraft,
+                        disabled: !online,
                         title: online ? undefined : OFFLINE_WRITE_HINT,
                       }
                     : { label: "Make public", onClick: () => setConfirmPublish(true), disabled: !online, title: online ? undefined : OFFLINE_WRITE_HINT }

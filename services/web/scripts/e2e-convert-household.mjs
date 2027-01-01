@@ -62,10 +62,12 @@ await run(async () => {
   await open(chef, CHEF);
   check("the app shows no draft any more", (await chef.getByRole("img", { name: "Draft — only in Buttery" }).count()) === 0);
 
-  console.log("\n== sous opens the household, with a session again ==");
-  await open(sous, SOUS);
+  console.log("\n== sous joins from settings, with a session again ==");
+  const forSousNow = await settings(sous, SOUS);
+  check("opening the household put sous in no group", !(await membersOnHost(home))[SOUS.did]);
+  await forSousNow.getByRole("button", { name: "Join household group" }).click();
   const roles = await until("sous to be in the group", async () => (await membersOnHost(home))[SOUS.did]);
-  check("sous joined the group without doing anything", same(roles, ["member"]), roles);
+  check("sous joined the group from settings", same(roles, ["member"]), roles);
   check("sous can read the household space", (await recordsIn(home, SAVED_RECIPE, SOUS)).size === RECIPES.length);
 
   console.log("\n== clean up ==");

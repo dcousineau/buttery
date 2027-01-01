@@ -69,6 +69,10 @@ function asGroup(did: string, method: string, input: Record<string, unknown>): u
     return (g.space = true);
   }
   if (method === "com.atproto.space.listRecords") return { records: [...g.members.keys()].map((rkey) => ({ rkey })) };
+  if (method === "com.atproto.space.getRecord") {
+    if (!g.members.has(input.rkey as string)) throw new GroupHostError(400, "RecordNotFound", "no such record");
+    return { value: { roles: g.members.get(input.rkey as string) } };
+  }
   if (method !== "com.atproto.space.putRecord") throw new Error(`unexpected ${method}`);
   const record = input.record as Record<string, unknown>;
   const rkey = input.rkey as string;
@@ -384,8 +388,8 @@ describe.skipIf(!db)("migrating a household made before groups", () => {
       };
       await expect(convert()).rejects.toThrow("down");
       host.before = () => {};
-      const { readHouseholdAccount } = await import("./group");
-      expect(await readHouseholdAccount(hh)).toEqual({ state: "none", unfinishedHandle: "smiths.fake.test" });
+      const { readHouseholdAccount } = await import("./account-view");
+      expect(await readHouseholdAccount(hh, ANN)).toMatchObject({ state: "none", unfinishedHandle: "smiths.fake.test" });
       expect((await convert(ANN, "jones")).handle).toBe("smiths.fake.test");
       expect(handles()).toEqual(["smiths.fake.test"]);
       await written();
@@ -458,8 +462,9 @@ describe.skipIf(!db)("migrating a household made before groups", () => {
       await written();
     });
 
-    it("reports a waiting member by name, who joins on opening the household once they can", async () => {
-      const { joinIfWaiting } = await import("./join");
+    it("reports a waiting member by name, who joins from the settings page once they can, and only when they ask", async () => {
+      const { joinGroupAs } = await import("./join");
+      const { readHouseholdAccount } = await import("./account-view");
       const scope = (value: string) =>
         db!
           .updateTable("atproto_oauth_session")
@@ -470,33 +475,45 @@ describe.skipIf(!db)("migrating a household made before groups", () => {
       host.unable.add(BEN);
       expect(await convert()).toMatchObject({ waiting: [BEN], failed: [] });
       await written();
+      expect(await readHouseholdAccount(hh, BEN)).toMatchObject({ you: "needs_sign_in" });
+      expect(await readHouseholdAccount(hh, ANN)).toMatchObject({ you: "in" });
 
-      host.calls.length = 0;
-      await joinIfWaiting(BEN, hh);
-      expect(host.calls).toEqual([]);
+      await expect(joinGroupAs(BEN, hh)).rejects.toThrow(AtprotoScopeError);
+      expect(theGroup()!.members.has(BEN)).toBe(false);
 
       await scope(PERSONAL_SCOPE);
       host.unable.clear();
-      await joinIfWaiting(BEN, hh);
+      expect(await readHouseholdAccount(hh, BEN)).toMatchObject({ you: "can_join" });
+      expect(theGroup()!.members.has(BEN)).toBe(false);
+      await joinGroupAs(BEN, hh);
       expect(theGroup()!.members.get(BEN)).toEqual(["member"]);
+      expect(await readHouseholdAccount(hh, BEN)).toMatchObject({ you: "in" });
 
-      host.calls.length = 0;
-      await joinIfWaiting(BEN, hh);
-      expect(host.calls).toEqual([]);
+      // Joining twice is a no-op.
+      await joinGroupAs(BEN, hh);
+      expect(theGroup()!.members.get(BEN)).toEqual(["member"]);
     });
 
     it("does not let in someone who has left, or anyone while the account is disconnected", async () => {
-      const { joinIfWaiting } = await import("./join");
+      const { joinGroupAs } = await import("./join");
       host.unable.add(BEN);
       await convert();
       await written();
       host.unable.clear();
       await db!.updateTable("household_group").set({ state: "needs_reauth" }).where("household_id", "=", hh).execute();
-      await joinIfWaiting(BEN, hh);
+      await expect(joinGroupAs(BEN, hh)).rejects.toThrow();
       await db!.updateTable("household_group").set({ state: "active" }).where("household_id", "=", hh).execute();
       await db!.updateTable("household_member").set({ deleted_at: new Date() }).where("household_id", "=", hh).where("did", "=", BEN).execute();
-      await joinIfWaiting(BEN, hh);
+      await expect(joinGroupAs(BEN, hh)).rejects.toThrow();
       expect([...theGroup()!.members.keys()]).toEqual([ANN]);
+    });
+
+    it("tells the owner before converting what will go and who will join", async () => {
+      const { readHouseholdAccount } = await import("./account-view");
+      const view = await readHouseholdAccount(hh, ANN);
+      if (view.state !== "none") throw new Error("converted");
+      expect(view.preview.recipes).toBeGreaterThan(0);
+      expect(view.preview).toMatchObject({ joining: [BEN], waiting: [] });
     });
   });
 

@@ -267,12 +267,20 @@ describe.skipIf(!db)("collections and the household space", () => {
     expect(keysIn(old)).toEqual([await keyOf(PIE)]);
     expect(host.records.has(`${groupDid}/${SAVED_RECIPE}/${await keyOf(PIE)}`)).toBe(true);
 
+    // The catch-up owes the household every draft left over from before its group.
+    expect(await keyOf(RICE)).toEqual(expect.any(String));
+    expect(host.records.has(`${groupDid}/${SAVED_RECIPE}/${await keyOf(RICE)}`)).toBe(true);
+  });
+
+  it("saves a draft a collection refers to in the same push, before the collection", async () => {
+    for (const id of RECIPES) await box.boxPublicRecipe(db!, ANN, hh, id);
+    const old = await make("Old");
+    await giveGroup();
+
     host.log.length = 0;
     expect(await file(old, [STEW])).toMatchObject({ household: "synced" });
-    expect(host.log).toEqual([`put ${SAVED_RECIPE}`, `put ${NSID}`]);
-    expect(keysIn(old)).toEqual(await keysOf([PIE, STEW]));
-    // Not in any collection, so still a draft.
-    expect(await keyOf(RICE)).toBeNull();
+    expect(host.log.slice(0, 2)).toEqual([`put ${SAVED_RECIPE}`, `put ${NSID}`]);
+    expect(keysIn(old)).toEqual(await keysOf([STEW]));
   });
 
   it("takes a recipe that leaves the box off its collections before deleting its record", async () => {

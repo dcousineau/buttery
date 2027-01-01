@@ -56,6 +56,7 @@ vi.mock("#/lib/atproto/recipe-writes", async (importOriginal) => ({
 vi.mock("#/lib/blob-storage", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   headBlob: () => Promise.resolve({ size: bucket.size, mime: "image/png" }),
+  statBlob: () => Promise.resolve({ size: bucket.size, mime: "image/png" }),
   getBlob: () => Promise.resolve(new Uint8Array([1])),
   deleteBlob: () => Promise.resolve(),
   presignDownload: (key: string) => Promise.resolve(`https://bucket.test/${key}`),

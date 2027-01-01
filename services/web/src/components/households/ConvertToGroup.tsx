@@ -1,7 +1,7 @@
 import { type FormEvent, useState } from "react";
 import { useRouter } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
-import { type ConvertedHousehold, convertHousehold, errorMessage } from "#/lib/api";
+import { type ConversionPreview, type ConvertedHousehold, convertHousehold, errorMessage } from "#/lib/api";
 import { householdFormPath } from "#/lib/household-form-search";
 import { Button } from "#/components/ui/button";
 import { Spinner } from "#/components/ui/spinner";
@@ -16,6 +16,7 @@ export function ConvertToGroup({
   name,
   initialHandle,
   unfinishedHandle,
+  preview,
   onConverted,
 }: {
   householdId: string;
@@ -23,6 +24,7 @@ export function ConvertToGroup({
   initialHandle?: string;
   /** The account an earlier try made. It has its handle for good, so there is none to pick. */
   unfinishedHandle: string | null;
+  preview: ConversionPreview;
   onConverted: (converted: ConvertedHousehold) => void;
 }) {
   const router = useRouter();
@@ -73,6 +75,7 @@ export function ConvertToGroup({
       ) : (
         <HandleField pick={{ ...pick, edit }} />
       )}
+      <Preview preview={preview} />
       <HouseholdAccountDisclosure id="convert-account-disclosure" />
       <Button type="submit" size="sm" className="self-start" aria-describedby="convert-account-disclosure" pending={pending}>
         {pending ? <Spinner data-icon="inline-start" /> : <ArrowRight data-icon="inline-start" aria-hidden="true" />}
@@ -85,5 +88,25 @@ export function ConvertToGroup({
       ) : null}
       {reauthDialog}
     </form>
+  );
+}
+
+function count(n: number, one: string, many: string) {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+/** What converting will do, so an owner knows before they press the button. */
+function Preview({ preview }: { preview: ConversionPreview }) {
+  const { recipes, collections, joining, waiting } = preview;
+  return (
+    <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-pretty text-muted-foreground">
+      <li>
+        {recipes + collections === 0
+          ? "No drafts to turn into household recipes."
+          : `${[recipes ? count(recipes, "recipe", "recipes") : null, collections ? count(collections, "collection", "collections") : null].filter(Boolean).join(" and ")} go to the household account.`}
+      </li>
+      {joining.length > 0 ? <li>Joining the group with you: {joining.join(", ")}.</li> : null}
+      {waiting.length > 0 ? <li>Joining once they sign in to Buttery again: {waiting.join(", ")}.</li> : null}
+    </ul>
   );
 }

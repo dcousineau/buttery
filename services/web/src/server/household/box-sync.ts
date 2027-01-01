@@ -4,9 +4,9 @@ import { type Kysely, sql } from "kysely";
 import type { DB } from "#/db/types";
 import { getDb } from "#/lib/db";
 import type { HouseholdSync } from "#/lib/api/types";
-import { getBlob, headBlob } from "#/lib/blob-storage";
+import { getBlob, statBlob } from "#/lib/blob-storage";
 import { readRecipeContent } from "../recipe-content";
-import { collectionRecords } from "./collection-sync";
+import { collectionRecords, markCollectionsStale } from "./collection-sync";
 import { HouseholdNeedsReauthError } from "./errors";
 import { type GroupRef, loadHouseholdGroup } from "./group";
 import { MAX_RECORD_IMAGE_BYTES, buildSavedRecipe } from "./saved-recipe";
@@ -60,6 +60,38 @@ export async function markBoxStale(db: Kysely<DB>, recipeIds: readonly string[],
     .where((eb) => eb.exists(eb.selectFrom("household_group as hg").select("hg.household_id").whereRef("hg.household_id", "=", "hr.household_id")))
     .$if(householdId !== undefined, (qb) => qb.where("hr.household_id", "=", householdId as string))
     .execute();
+}
+
+/**
+ * Every row of a household with a group that is not yet in the space owes it a
+ * write. Locks rows in the order the app does. Cheap when there are none.
+ */
+export async function oweDrafts(trx: Kysely<DB>, householdId: string): Promise<void> {
+  const recipes = await trx
+    .selectFrom("household_recipe")
+    .select("recipe_id")
+    .where("household_id", "=", householdId)
+    .where("publish_state", "=", "draft")
+    .orderBy("recipe_id")
+    .forUpdate()
+    .execute();
+  const collections = await trx
+    .selectFrom("recipe_collection")
+    .select("id")
+    .where("household_id", "=", householdId)
+    .where("publish_state", "=", "draft")
+    .orderBy("id")
+    .forUpdate()
+    .execute();
+  await markBoxStale(
+    trx,
+    recipes.map((row) => row.recipe_id),
+    householdId,
+  );
+  await markCollectionsStale(
+    trx,
+    collections.map((row) => row.id),
+  );
 }
 
 /** What one change owes the space. */
@@ -140,10 +172,24 @@ export function flushAfterReconnect(householdId: string): Promise<void> {
   return flushHousehold(householdId);
 }
 
+/**
+ * {@link flushHousehold} at once, for a member who asked. Records refused before are
+ * sent again too: what refused them may have changed.
+ */
+export function retryHousehold(householdId: string): Promise<void> {
+  for (const key of refused.keys()) if (key.startsWith(`${householdId} `)) refused.delete(key);
+  return flushAfterReconnect(householdId);
+}
+
 /** One round of {@link flushHousehold}, for a caller that wants to know when the host stopped it. */
 export async function catchUp(householdId: string): Promise<void> {
   const group = await loadHouseholdGroup(householdId);
   if (!group) return;
+  // A change that committed after the household got its group, but began before,
+  // found no group then and left its row a draft.
+  await getDb()
+    .transaction()
+    .execute((trx) => oweDrafts(trx, householdId));
 
   // The same order as `pushChanges`, for the same reason.
   for (const kind of [recipeRecords, collectionRecords]) {
@@ -327,7 +373,8 @@ async function spacePhoto(group: GroupRef, recipeId: string, inSpace: SpaceImage
   if (!pending) return null;
   if (inSpace?.objectKey === pending.object_key) return { stored: inSpace, alt: pending.alt };
 
-  const head = await headBlob(pending.object_key);
+  // A bucket that can't answer leaves the row owed; only a missing object means no photo.
+  const head = await statBlob(pending.object_key);
   if (!head || head.size > MAX_RECORD_IMAGE_BYTES) return null;
   const blob = await uploadHouseholdImage(group, await getBlob(pending.object_key), pending.mime);
   return { stored: { objectKey: pending.object_key, blob }, alt: pending.alt };

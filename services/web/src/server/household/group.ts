@@ -15,7 +15,7 @@ import {
 } from "#/lib/atproto/group-host";
 import { GroupForbiddenError, GroupHostError, GroupSessionLostError, LastAdminError } from "#/lib/atproto/group-host-errors";
 import { AtprotoScopeError } from "#/lib/atproto/recipe-writes";
-import type { HouseholdAccountView, HouseholdActionResult } from "#/lib/api/types";
+import type { HouseholdActionResult } from "#/lib/api/types";
 import { assertMember } from "../authz";
 import { HandleTakenError, HouseholdAccountError, HouseholdNeedsReauthError, LastOwnerError } from "./errors";
 import { HOUSEHOLD_SPACE_POLICY, MEMBERSHIP_NSID, idHandle, membersSpaceRef, membershipRecord } from "./group-mapping";
@@ -172,19 +172,17 @@ export async function reconnectAs(did: string, householdId: string): Promise<obj
   return {};
 }
 
-/** The account as the settings page shows it. Works while the host is down. */
-export async function readHouseholdAccount(householdId: string): Promise<HouseholdAccountView> {
-  const group = await loadHouseholdGroup(householdId);
-  const household = await getDb().selectFrom("household").select(["id", "group_handle"]).where("id", "=", householdId).executeTakeFirstOrThrow();
-  if (!group) return { state: "none", unfinishedHandle: (await findUnfinishedGroup(household).catch(() => null))?.handle ?? null };
-  const host = household.group_handle ? null : await describeGroupHost().catch(() => null);
-  const connectedBy = await getDb().selectFrom("user").select("handle").where("did", "=", group.authorizedByDid).executeTakeFirst();
-  return {
-    state: group.state,
-    did: group.groupDid,
-    handle: household.group_handle ?? (host && idHandle(householdId, host.handleDomain)),
-    connectedByHandle: connectedBy?.handle ?? null,
-  };
+/** Whether someone is in the household's group, as the group's membership records say. */
+export async function isInGroup(group: GroupRef, did: string): Promise<boolean> {
+  try {
+    await callAsHousehold(group, "com.atproto.space.getRecord", {
+      params: { space: membersSpaceRef(group.groupDid), repo: group.groupDid, collection: MEMBERSHIP_NSID, rkey: did },
+    });
+    return true;
+  } catch (err) {
+    if (err instanceof GroupHostError && err.error === "RecordNotFound") return false;
+    throw err;
+  }
 }
 
 /** Give someone a membership with this role, or change the one they have. */

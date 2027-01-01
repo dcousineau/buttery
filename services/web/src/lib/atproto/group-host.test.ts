@@ -10,14 +10,18 @@ const body = (error: string, message = "why") => JSON.stringify({ error, message
 
 describe("groupCallError", () => {
   it.each([
-    [401, "invalid_token", GroupSessionLostError],
-    [403, "Forbidden", GroupForbiddenError],
-    [403, "ScopeMissing", GroupForbiddenError],
-    [400, "LastConfigurer", LastAdminError],
-  ])("maps %i %s", (status, error, type) => {
-    const mapped = groupCallError(status, body(error));
+    [401, "invalid_token", "why", GroupSessionLostError],
+    [403, "Forbidden", "missing space.write", GroupForbiddenError],
+    [403, "ScopeMissing", "why", GroupForbiddenError],
+    [400, "LastConfigurer", "why", LastAdminError],
+  ])("maps %i %s", (status, error, message, type) => {
+    const mapped = groupCallError(status, body(error, message));
     expect(mapped).toBeInstanceOf(type);
-    expect(mapped).toMatchObject({ status, error, message: "why" });
+    expect(mapped).toMatchObject({ status, error, message });
+  });
+
+  it("does not read a refused file type as a lost grant", () => {
+    expect(groupCallError(403, body("Forbidden", "blob type not accepted")).constructor).toBe(GroupHostError);
   });
 
   it.each([

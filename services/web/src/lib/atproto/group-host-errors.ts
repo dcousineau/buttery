@@ -55,6 +55,9 @@ export function groupCallError(status: number, text: string): GroupHostError {
   const { error, message } = parseHostErrorBody(status, text);
   // A stale DPoP nonce is also a 401, and says nothing about the grant.
   if (status === 401 && error !== "use_dpop_nonce") return new GroupSessionLostError(status, error, message);
-  if (status === 403 && (error === "Forbidden" || error === "ScopeMissing")) return new GroupForbiddenError(status, error, message);
+  // `Forbidden` also refuses a write for what it carries (a blob of a type the
+  // space won't take); only `missing <action>` says the roles fell short.
+  const lacksRole = error === "Forbidden" && message.startsWith("missing ");
+  if (status === 403 && (lacksRole || error === "ScopeMissing")) return new GroupForbiddenError(status, error, message);
   return personHostError(status, text);
 }

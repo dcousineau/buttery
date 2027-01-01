@@ -468,7 +468,7 @@ export interface ConvertedHousehold {
   handle: string;
   /** Members who join the group once they have signed in to Buttery again. */
   waiting: string[];
-  /** Members who could not be joined just now. Buttery tries again when they next open the household. */
+  /** Members who could not be joined just now. They can join from the household's settings. */
   failed: string[];
 }
 
@@ -501,12 +501,36 @@ export interface RecipeForEdit {
   imageUrl: string | null;
 }
 
+/** Recipes and collections Buttery has and the household space doesn't yet. */
+export interface UnsyncedCount {
+  recipes: number;
+  collections: number;
+}
+
+/** What converting would do, from Buttery's own records. */
+export interface ConversionPreview extends UnsyncedCount {
+  /** Members who join the account as it is made, by handle. Never the owner converting. */
+  joining: string[];
+  /** Members who have to sign in to Buttery again before they can join. */
+  waiting: string[];
+}
+
+/**
+ * Where the person looking stands with the account.
+ * - `in` — they are in the household's group.
+ * - `can_join` — they are not, and can join now.
+ * - `needs_sign_in` — they are not, and have to sign in to Buttery again to join.
+ * - null — unknown, because the account is disconnected or the group host can't be asked.
+ */
+export type AccountStanding = "in" | "can_join" | "needs_sign_in" | null;
+
 /** A household's account on the group host. `none` = created before accounts existed, and not converted since. */
 export type HouseholdAccountView =
   | {
       state: "none";
       /** An earlier conversion made an account with this handle and got no further. Converting finishes it. */
       unfinishedHandle: string | null;
+      preview: ConversionPreview;
     }
   | {
       state: "active" | "needs_reauth";
@@ -515,6 +539,8 @@ export type HouseholdAccountView =
       handle: string | null;
       /** Handle of the owner Buttery was connected by, when known. */
       connectedByHandle: string | null;
+      you: AccountStanding;
+      unsynced: UnsyncedCount;
     };
 
 /** A pending BOUND invite for the caller, surfaced on the onboarding screen. */

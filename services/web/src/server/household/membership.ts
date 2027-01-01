@@ -4,6 +4,7 @@ import type { DB } from "#/db/types";
 import { getDb } from "#/lib/db";
 import { callHostAsPerson } from "#/lib/atproto/group-host";
 import { GroupHostError } from "#/lib/atproto/group-host-errors";
+import { AtprotoScopeError } from "#/lib/atproto/recipe-writes";
 import { type Membership, assertMember, loadLiveMembership } from "../authz";
 import { LastOwnerError, NotAMemberError, type Role } from "./errors";
 import { type GroupRef, deleteGroupMembership, forgetGroupSession, markNeedsReauth, putGroupMembership, reauthorizeGroup, requireActive, withHouseholdGroup } from "./group";
@@ -57,15 +58,23 @@ async function groupForEnding(group: GroupRef, actorDid: string, targetDid: stri
   return group.authorizedByDid === targetDid && actorDid !== targetDid ? reauthorizeGroup(group, actorDid) : requireActive(group);
 }
 
-async function leaveGroup(group: GroupRef, did: string): Promise<void> {
+/**
+ * Take someone out of the group as themselves. True when the group's session went
+ * with them: forget it once Postgres agrees they have left.
+ */
+async function leaveGroup(group: GroupRef, did: string): Promise<boolean> {
   try {
     await callHostAsPerson(did, "org.atgrp.leaveGroup", { group: group.groupDid });
   } catch (err) {
-    // An earlier try got this far.
-    if (!(err instanceof GroupHostError && err.error === "NotAMember")) throw err;
+    // An earlier try got this far, or they never joined.
+    if (err instanceof GroupHostError && err.error === "NotAMember") return group.authorizedByDid === did;
+    // A session too old to leave is one that could not have joined either, or did
+    // before the group took their grant. `undoAdmission` takes them out as the group.
+    if (err instanceof AtprotoScopeError) return false;
+    throw err;
   }
   // Leaving ended every grant this person gave, so the stored session is dead.
-  if (group.authorizedByDid === did) await forgetGroupSession(group.groupDid);
+  return group.authorizedByDid === did;
 }
 
 async function endMembership(trx: Kysely<DB>, householdId: string, did: string): Promise<void> {
@@ -88,7 +97,10 @@ export async function leaveHouseholdAs(
   const membership = await assertMember(did, householdId);
   await assertOwnerRemains(getDb(), membership);
 
-  await withHouseholdGroup(householdId, (group) => leaveGroup(group, did));
+  let sessionGone: string | null = null;
+  await withHouseholdGroup(householdId, async (group) => {
+    if (await leaveGroup(group, did)) sessionGone = group.groupDid;
+  });
 
   await getDb()
     .transaction()
@@ -97,6 +109,7 @@ export async function leaveHouseholdAs(
       await endMembership(trx, householdId, did);
       if (activeHouseholdId === householdId) await setActiveHousehold(sessionId, null, trx);
     });
+  if (sessionGone) await forgetGroupSession(sessionGone);
   await undoAdmission(householdId, did);
   return { householdId, left: true };
 }
@@ -107,9 +120,11 @@ export async function removeMemberAs(actorDid: string, householdId: string, targ
   await assertMember(actorDid, householdId, "owner");
   await assertOwnerRemains(getDb(), await loadTarget(targetDid, householdId), message);
 
-  await withHouseholdGroup(householdId, async (group) =>
-    actorDid === targetDid ? leaveGroup(group, targetDid) : deleteGroupMembership(await groupForEnding(group, actorDid, targetDid), targetDid),
-  );
+  let sessionGone: string | null = null;
+  await withHouseholdGroup(householdId, async (group) => {
+    if (actorDid !== targetDid) return deleteGroupMembership(await groupForEnding(group, actorDid, targetDid), targetDid);
+    if (await leaveGroup(group, targetDid)) sessionGone = group.groupDid;
+  });
 
   await getDb()
     .transaction()
@@ -119,6 +134,7 @@ export async function removeMemberAs(actorDid: string, householdId: string, targ
       await endMembership(trx, householdId, targetDid);
     });
 
+  if (sessionGone) await forgetGroupSession(sessionGone);
   await undoAdmission(householdId, targetDid);
 
   // TODO(email): notify the removed member (§11).
@@ -132,9 +148,16 @@ export async function setMemberRoleAs(actorDid: string, householdId: string, tar
   const target = await loadTarget(targetDid, householdId);
   if (role === "member") await assertOwnerRemains(getDb(), target, message);
 
-  await withHouseholdGroup(householdId, async (group) =>
-    putGroupMembership(role === "member" ? await groupForEnding(group, actorDid, targetDid) : requireActive(group), targetDid, role, target.joined_at),
-  );
+  await withHouseholdGroup(householdId, async (group) => {
+    const acting = role === "member" ? await groupForEnding(group, actorDid, targetDid) : requireActive(group);
+    try {
+      await putGroupMembership(acting, targetDid, role, target.joined_at);
+    } catch (err) {
+      // They are not in the group yet, so there is no membership to change. Joining
+      // later admits them in the role this sets.
+      if (!(err instanceof GroupHostError && err.error === "JoinRequestNotFound")) throw err;
+    }
+  });
 
   await getDb()
     .transaction()

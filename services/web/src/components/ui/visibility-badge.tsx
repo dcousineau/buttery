@@ -2,6 +2,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { CloudOff, CloudUpload, Globe, House, type LucideIcon, Pencil } from "lucide-react";
 import type { RecipeDisplayState, RecipeVisibility } from "#/lib/recipes/visibility";
 import { Badge } from "./badge";
+import { PendingNotice } from "./button";
 import { cn } from "#/lib/utils";
 
 /**
@@ -36,7 +37,8 @@ function markersFor({ edited, pending }: Partial<RecipeDisplayState>) {
  * wrapper, so they sit in the caller's own wrapping row.
  *
  * `action` turns the state pill into a button — "Draft · Make public" — for a
- * surface where the state is also the way out of it.
+ * surface where the state is also the way out of it. While `pending` it keeps
+ * focus, as the shared Button does: `disabled` is for when it can't be pressed.
  */
 export function VisibilityBadge({
   visibility,
@@ -45,7 +47,7 @@ export function VisibilityBadge({
   action,
   className,
 }: StateProps & {
-  action?: { label: ReactNode } & Pick<ComponentProps<"button">, "onClick" | "disabled" | "title">;
+  action?: { label: ReactNode; pending?: boolean } & Pick<ComponentProps<"button">, "onClick" | "disabled" | "title">;
   /** Applied to every pill. */
   className?: string;
 }) {
@@ -56,11 +58,20 @@ export function VisibilityBadge({
         <Badge
           variant="secondary"
           size="xs"
-          className={cn("not-disabled:hover:bg-accent disabled:opacity-60", className)}
-          render={<button type="button" onClick={action.onClick} disabled={action.disabled} title={action.title ?? label} />}
+          className={cn("not-disabled:not-aria-busy:hover:bg-accent disabled:opacity-60 aria-busy:opacity-60", className)}
+          render={
+            <button
+              type="button"
+              onClick={action.pending ? undefined : action.onClick}
+              disabled={action.disabled}
+              aria-busy={action.pending || undefined}
+              title={action.title ?? label}
+            />
+          }
         >
           <Icon aria-hidden="true" />
           {short} · {action.label}
+          {action.pending ? <PendingNotice /> : null}
         </Badge>
       ) : (
         <Badge variant={visibility === "public" ? "outline" : "secondary"} size="xs" className={className}>

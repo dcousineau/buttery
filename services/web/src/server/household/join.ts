@@ -4,10 +4,10 @@ import type { DB } from "#/db/types";
 import { getDb } from "#/lib/db";
 import { callHostAsPerson } from "#/lib/atproto/group-host";
 import type { PersonHostMethod } from "#/lib/atproto/scopes";
-import { type Membership, loadLiveMembership } from "../authz";
+import { type Membership, assertMember, loadLiveMembership } from "../authz";
 import { importMemberRecipes } from "./autoimport";
 import { flushHousehold } from "./box-sync";
-import { InvalidInvite, InviteHouseholdGone, InviteNotForYou, type Role } from "./errors";
+import { InvalidInvite, InviteHouseholdGone, InviteNotForYou, NotAMemberError, type Role } from "./errors";
 import { type GroupRef, deleteGroupMembership, loadHouseholdGroup, putGroupMembership, requireActive, withHouseholdGroup } from "./group";
 import { type Invite, assessInviteForAcceptance } from "./invite-assess";
 import { setActiveHousehold } from "./session";
@@ -101,8 +101,8 @@ async function commitJoin(trx: Kysely<DB>, { did, sessionId }: { did: string; se
 /**
  * Make sure nobody is in the group without a live membership here. The host may
  * have admitted someone Buttery then turned away, for example because the invite's
- * last use went to somebody else in between; or {@link joinIfWaiting} may have
- * joined them while they were being removed. Best effort.
+ * last use went to somebody else in between; or they may have joined the group
+ * while they were being removed. Best effort.
  */
 export async function undoAdmission(householdId: string, did: string): Promise<void> {
   try {
@@ -141,27 +141,16 @@ export async function admitMember(group: GroupRef, did: string): Promise<Members
   return membership;
 }
 
-const RETRY_MS = 60_000;
-/** `<did> <household>` of people known to be in the group, and when to try the others again. */
-const inGroup = new Set<string>();
-const retryAt = new Map<string, number>();
-
 /**
- * Join a member who was left out when their household was converted, because their
- * session could not ask then. Run whenever they open the household, so it asks the
- * host once per person and process, and nobody whose session still cannot. Never
- * throws: they can use the household in Buttery meanwhile.
+ * Join the group of a converted household the caller is a member of, when they
+ * ask to. Nobody is put in a group on a page load: someone may have a reason to
+ * stay out of it.
  */
-export async function joinIfWaiting(did: string, householdId: string): Promise<void> {
-  const key = `${did} ${householdId}`;
-  if (inGroup.has(key) || (retryAt.get(key) ?? 0) > Date.now()) return;
-  try {
-    const group = await loadHouseholdGroup(householdId);
-    if (group?.state !== "active" || !(await hasGranted(did, ["org.atgrp.requestJoin"]))) return;
-    retryAt.set(key, Date.now() + RETRY_MS);
-    if (await admitMember(group, did)) inGroup.add(key);
-    retryAt.delete(key);
-  } catch (err) {
-    console.error(`[household] ${did} could not join the group of household ${householdId}:`, err);
-  }
+export async function joinGroupAs(did: string, householdId: string): Promise<object> {
+  await assertMember(did, householdId);
+  const group = await loadHouseholdGroup(householdId);
+  if (!group) return {};
+  if (!(await admitMember(requireActive(group), did))) throw new NotAMemberError();
+  void flushHousehold(householdId);
+  return {};
 }

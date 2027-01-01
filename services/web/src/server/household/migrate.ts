@@ -1,6 +1,5 @@
-import { type Kysely, sql } from "kysely";
-import type { DB } from "#/db/types";
-import type { ConvertedHousehold } from "#/lib/api/types";
+import { sql } from "kysely";
+import type { ConversionPreview, ConvertedHousehold } from "#/lib/api/types";
 import { getDb, getPool } from "#/lib/db";
 import { suggestHandleLabel } from "#/lib/household-handle";
 import { HOUSEHOLD_NAME_MAX } from "#/lib/household-name";
@@ -9,8 +8,7 @@ import { GroupHostError } from "#/lib/atproto/group-host-errors";
 import { AtprotoScopeError } from "#/lib/atproto/recipe-writes";
 import type { PersonHostMethod } from "#/lib/atproto/scopes";
 import { assertMember, loadLiveMembership } from "../authz";
-import { catchUp, markBoxStale } from "./box-sync";
-import { markCollectionsStale } from "./collection-sync";
+import { catchUp, oweDrafts } from "./box-sync";
 import { HandleTakenError, HouseholdAccountError, HouseholdError, type Role } from "./errors";
 import { type GroupRef, callAsHousehold, createHouseholdSpace, findUnfinishedGroup, loadHouseholdGroup, recordHouseholdGroup, startGroup } from "./group";
 import { MEMBERSHIP_NSID, membersSpaceRef } from "./group-mapping";
@@ -27,8 +25,8 @@ import { admitMember, hasGranted } from "./join";
  * It acts through the sessions Buttery already stores. An owner's starts the group
  * and signs Buttery in to it; the host admits only someone who asked, so each other
  * member's is needed to join them. Someone whose session cannot do that is
- * reported, never worked around, and joins when they next open the household with
- * a session that can (`joinIfWaiting`), or in a later run.
+ * reported, never worked around, and joins from the household's settings once they
+ * choose to (`joinGroupAs`), signing in again first if asked, or in a later run.
  *
  * Nothing marks how far a run got, because every step can see for itself:
  * - No `household_group` row: the group may still exist, from a run that stopped
@@ -351,35 +349,6 @@ async function signInToGroup(groupDid: string, owners: readonly Person[]): Promi
   throw new HouseholdAccountError("Another owner started converting this household, and only they can finish it. Ask them to sign in to Buttery again and convert it here.");
 }
 
-/** Every row not yet in the space owes it a write. Locks rows in the order the app does. */
-async function oweDrafts(trx: Kysely<DB>, householdId: string): Promise<void> {
-  const recipes = await trx
-    .selectFrom("household_recipe")
-    .select("recipe_id")
-    .where("household_id", "=", householdId)
-    .where("publish_state", "=", "draft")
-    .orderBy("recipe_id")
-    .forUpdate()
-    .execute();
-  const collections = await trx
-    .selectFrom("recipe_collection")
-    .select("id")
-    .where("household_id", "=", householdId)
-    .where("publish_state", "=", "draft")
-    .orderBy("id")
-    .forUpdate()
-    .execute();
-  await markBoxStale(
-    trx,
-    recipes.map((row) => row.recipe_id),
-    householdId,
-  );
-  await markCollectionsStale(
-    trx,
-    collections.map((row) => row.id),
-  );
-}
-
 /** Join everyone who is not in the group yet. One person's trouble does not hold up the rest. */
 async function admitMembers(group: GroupRef, print: Print): Promise<{ count: number; waiting: Person[]; failed: Person[] }> {
   const { records } = await callAsHousehold<{ records: { rkey: string }[] }>(group, "com.atproto.space.listRecords", {
@@ -412,11 +381,6 @@ async function admitMembers(group: GroupRef, print: Print): Promise<{ count: num
 
 /** Write what is owed, a round at a time, until it is all there or a round gets nowhere. */
 async function writeContent(householdId: string, print: Print): Promise<{ ok: boolean; count: number }> {
-  // A change made while the group was being recorded can have left a draft.
-  await getDb()
-    .transaction()
-    .execute((trx) => oweDrafts(trx, householdId));
-
   const before = await contentLeft(householdId);
   let left = before;
   for (;;) {
@@ -485,6 +449,20 @@ async function previewOne(household: Household, print: Print): Promise<Household
   return report("finished", waiting);
 }
 
+// --- before converting, in the app ---------------------------------------
+
+/** What converting would do, as the owner `converterDid` sees it before they press the button. */
+export async function conversionPreview(householdId: string, converterDid: string): Promise<ConversionPreview> {
+  const { recipes, collections } = await contentLeft(householdId);
+  const joining: string[] = [];
+  const waiting: string[] = [];
+  for (const person of await livePeople(householdId)) {
+    if (person.did === converterDid) continue;
+    ((await hasGranted(person.did, MEMBER_CALLS)) ? joining : waiting).push(person.label);
+  }
+  return { recipes, collections, joining, waiting };
+}
+
 // --- shared reads ---------------------------------------------------------
 
 const asRole = (role: string): Role => (role === "owner" ? "owner" : "member");
@@ -506,7 +484,7 @@ async function livePeople(householdId: string): Promise<Person[]> {
 }
 
 /** Recipes and collections the space does not have in their latest form. */
-async function contentLeft(householdId: string): Promise<{ recipes: number; collections: number; total: number }> {
+export async function contentLeft(householdId: string): Promise<{ recipes: number; collections: number; total: number }> {
   const count = sql<number>`count(*)::int`.as("n");
   const recipes = await getDb()
     .selectFrom("household_recipe")

@@ -36,7 +36,7 @@ export function HandleField({ pick, size }: { pick: HandlePick; size?: "lg" }) {
           </p>
         ) : null}
         {/* Always here, so that a screen reader hears it change. "Checking…" is outside it: hearing that on every pause would be noise. */}
-        <p id={`${id}-status`} role="status" className="m-0 flex items-start gap-1.5 empty:hidden [&>svg]:mt-0.5 [&>svg]:size-4 [&>svg]:flex-none">
+        <p id={`${id}-status`} role="status" className="m-0 flex items-start gap-1.5 [&>svg]:mt-0.5 [&>svg]:size-4 [&>svg]:flex-none">
           {problem ? (
             <>
               <CircleX aria-hidden="true" />

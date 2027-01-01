@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import * as z from "zod";
-import type { ConvertedHousehold, HandleCheck, HouseholdAccountView, HouseholdActionResult } from "#/lib/api/types";
+import type { ConvertedHousehold, HandleCheck, HouseholdAccountView, HouseholdActionResult, UnsyncedCount } from "#/lib/api/types";
 import { parseHandleLabel } from "#/lib/household-handle";
 
 /**
@@ -16,10 +16,42 @@ export const getHouseholdAccount = createServerFn({ method: "GET" })
   .handler(async ({ data }): Promise<HouseholdAccountView> => {
     const { requireSessionDid } = await import("./session");
     const { assertMember } = await import("../authz");
-    const { readHouseholdAccount } = await import("./group");
+    const { readHouseholdAccount } = await import("./account-view");
+    const { flushHousehold } = await import("./box-sync");
+
+    const did = await requireSessionDid();
+    await assertMember(did, data.householdId);
+    const account = await readHouseholdAccount(data.householdId, did);
+    // Looking at what is still unwritten is a good time to write it.
+    if (account.state !== "none" && account.unsynced.recipes + account.unsynced.collections > 0) void flushHousehold(data.householdId);
+    return account;
+  });
+
+/** Join the household's group, for a member who is not in it yet. */
+export const joinHouseholdGroup = createServerFn({ method: "POST" })
+  .validator((data: unknown) => householdIdInput.parse(data))
+  .handler(async ({ data }): Promise<HouseholdActionResult> => {
+    const { requireSessionDid } = await import("./session");
+    const { resolveRefusals } = await import("./group");
+    const { joinGroupAs } = await import("./join");
+
+    const did = await requireSessionDid();
+    return resolveRefusals(() => joinGroupAs(did, data.householdId));
+  });
+
+/** Write what the household space is still owed, now. Any live member may ask. */
+export const retryHouseholdSync = createServerFn({ method: "POST" })
+  .validator((data: unknown) => householdIdInput.parse(data))
+  .handler(async ({ data }): Promise<UnsyncedCount> => {
+    const { requireSessionDid } = await import("./session");
+    const { assertMember } = await import("../authz");
+    const { retryHousehold } = await import("./box-sync");
+    const { contentLeft } = await import("./migrate");
 
     await assertMember(await requireSessionDid(), data.householdId);
-    return readHouseholdAccount(data.householdId);
+    await retryHousehold(data.householdId);
+    const { recipes, collections } = await contentLeft(data.householdId);
+    return { recipes, collections };
   });
 
 /** Sign Buttery in as the household's group again (owners only). */

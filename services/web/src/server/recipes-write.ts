@@ -1084,6 +1084,8 @@ async function publishLocalRecipe(db: Kysely<DB>, ctx: Ctx, recipeId: string, re
   const publishedAt = new Date().toISOString();
 
   await db.transaction().execute(async (trx) => {
+    // The recipe row before its children, as an edit takes them, or the two deadlock.
+    await trx.selectFrom("recipe").select("id").where("id", "=", recipeId).forUpdate().execute();
     // The content too: a member may have edited it since `record` was read, and
     // the row has to say what the public record says.
     await writeChildren(trx, recipeId, record, sql);

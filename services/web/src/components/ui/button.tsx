@@ -79,7 +79,7 @@ function Button({
 }
 
 /** Says the button's new label, "Creating…": a change to the name of what has focus is not read out. */
-function PendingNotice() {
+export function PendingNotice() {
   const ref = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     const label = ref.current?.parentElement?.textContent.trim() ?? "";

@@ -49,7 +49,7 @@ function useAutoFocus<T extends HTMLElement>(active: boolean = true) {
   return ref;
 }
 
-const SECTION_TITLE = "text-section-title flex items-center gap-2 rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
+const SECTION_TITLE = "text-section-title flex items-center gap-2 rounded-sm focus-control";
 
 /** After a row is taken off a list, along with the button that had focus: go to the list's heading, and say what happened. */
 function focusSection(heading: RefObject<HTMLElement | null>, news: string) {

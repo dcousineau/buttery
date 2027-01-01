@@ -87,7 +87,9 @@ import {
   convertHousehold as convertHouseholdFn,
   getHandleDomain as getHandleDomainFn,
   getHouseholdAccount as getHouseholdAccountFn,
+  joinHouseholdGroup as joinHouseholdGroupFn,
   reconnectHouseholdAccount as reconnectHouseholdAccountFn,
+  retryHouseholdSync as retryHouseholdSyncFn,
 } from "#/server/household/account";
 import {
   createHousehold as createHouseholdFn,
@@ -446,6 +448,14 @@ export function getHouseholdAccount(householdId: string): Promise<HouseholdAccou
 
 export function reconnectHouseholdAccount(householdId: string) {
   return reconnectHouseholdAccountFn({ data: { householdId } });
+}
+
+export function joinHouseholdGroup(householdId: string) {
+  return joinHouseholdGroupFn({ data: { householdId } });
+}
+
+export function retryHouseholdSync(householdId: string) {
+  return retryHouseholdSyncFn({ data: { householdId } });
 }
 
 export function getHandleDomain(): Promise<string> {

@@ -445,9 +445,12 @@ const scenarios = {
       // Only signing in again gives Buttery a session that can ask for them.
       const back = await signIn(SOUS);
       await openBox(back, SOUS, old);
-      const roles = await until("them to join", async () => (await membersOnHost(await groupOf(old)))[SOUS.did]);
-      check("signing in and opening the household joins them, in their own role", same(roles, OWNER_ROLES), roles);
       await openSettings(back, SOUS, old);
+      check("opening the household puts nobody in the group", !(await membersOnHost(await groupOf(old)))[SOUS.did]);
+      await account(back).getByRole("button", { name: "Join household group" }).click();
+      const roles = await until("them to join", async () => (await membersOnHost(await groupOf(old)))[SOUS.did]);
+      check("joining from settings puts them in, in their own role", same(roles, OWNER_ROLES), roles);
+      await account(back).getByRole("button", { name: "Join household group" }).waitFor({ state: "detached" });
       check(
         "their settings show the group, and nothing to do",
         (await account(back).getByText("Connected", { exact: true }).isVisible()) && (await convertButton(back).count()) === 0,
