@@ -11,8 +11,22 @@ import { bucket, defineRailway, github, postgres, preserve, project, redis, ref,
 // services, which this file then has to fight), add a row here, plan, apply.
 // Each environment gets its own Postgres, Redis, bucket and generated secrets;
 // nothing is shared but the code. See docs/STAGING.md.
+//
+// `host: null` means "no custom domain": the environment's origin is whatever
+// Railway-provided domain its web service has, read through the
+// `${{RAILWAY_PUBLIC_DOMAIN}}` reference at deploy time rather than written
+// here. That is what lets PR environments work — Railway copies `preview`'s
+// variables into each one verbatim, the reference re-resolves to that PR's own
+// `*.up.railway.app` domain, and no PR ever needs a row in this table.
 const ENVIRONMENTS = {
   production: { host: "buttery.recipes", branch: "main", enabled: true },
+  // The base Railway copies for every PR environment. Non-production by
+  // construction (no PostHog, no secrets, no schedule), Railway-provided
+  // domain only — PR environments get a domain ONLY when their base service
+  // has a Railway-provided one. Its own services can sit stopped
+  // (`railway down`); PR environments are copies of its config, not of its
+  // running deployments. See docs/PREVIEW.md.
+  preview: { host: null, branch: "main", enabled: true },
   // Staging is switched OFF: the Railway environment is deleted, and plan/apply
   // against it throws below. To bring it back, flip `enabled`, point `branch`
   // at what you want to stage (push it first), and run the bootstrap in
@@ -152,7 +166,21 @@ export default defineRailway((ctx) => {
   // Vite inlines at build time for og:image / og:url / canonical — see
   // services/web/src/lib/seo.ts), the web service's custom domain and the
   // bucket's CORS rule.
-  const publicOrigin = `https://${environment.host}`;
+  //
+  // Production keeps a literal on purpose. `${{RAILWAY_PUBLIC_DOMAIN}}` also
+  // resolves to `buttery.recipes` there today, but only because the custom
+  // domain is the service's sole domain; add a Railway-provided one and the
+  // reference could flip to it, moving the OAuth client_id and every canonical
+  // URL with no diff in this file.
+  const publicOrigin = environment.host === null ? "https://${{RAILWAY_PUBLIC_DOMAIN}}" : `https://${environment.host}`;
+
+  // Bucket CORS is bucket config, not a variable, so it cannot use the
+  // reference above, and Railway compares origins exactly — no
+  // `https://*.up.railway.app`, the apply rejects it. PR domains are not known
+  // in advance, so without a fixed host the rule is "*". That is the preview
+  // bucket (and PR copies) only, never production's: throwaway data, and every
+  // write still needs a presigned form the server signed.
+  const corsOrigin = environment.host === null ? "*" : publicOrigin;
 
   const uploads = bucket("buttery-uploads", {
     region: "iad",
@@ -163,7 +191,7 @@ export default defineRailway((ctx) => {
       : {
           corsRules: [
             {
-              origins: [publicOrigin],
+              origins: [corsOrigin],
               methods: ["GET" as const, "POST" as const],
               allowedHeaders: ["*"],
               exposedHeaders: ["ETag"],
@@ -220,7 +248,10 @@ export default defineRailway((ctx) => {
     ...(bootstrap
       ? {}
       : {
-          domains: [environment.host],
+          // No custom domain without a host. The Railway-provided domain is
+          // created once by `railway domain --service buttery` and is not
+          // something this file declares (pull omits them, apply leaves them).
+          ...(environment.host === null ? {} : { domains: [environment.host] }),
           cdn: {
             enabled: true,
             htmlCaching: "auto" as const,
@@ -353,7 +384,11 @@ export default defineRailway((ctx) => {
       // Read by the SERVER, not the workers: the server reconciles BullMQ's job
       // schedulers at boot, and it is the one process there is exactly one of.
       // Emptying this variable removes the scheduler rather than orphaning it.
-      ATPROTO_SYNC_SCHEDULE: "0 * * * *",
+      //
+      // Empty in `preview`: every PR environment copies it, and N open PRs each
+      // sweeping the live network hourly is N times the relay load for data
+      // nobody looks at. Run one by hand there (`sync:trigger`) when a PR needs it.
+      ATPROTO_SYNC_SCHEDULE: environmentName === "preview" ? "" : "0 * * * *",
 
       // How many repos one sweep may sweep at once, across the whole fleet.
       // BullMQ enforces it in Redis rather than per process, which is what makes

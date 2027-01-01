@@ -30,7 +30,7 @@ Before edit files for big task:
 - `src/db/migrations/` — never edit applied migration; always add new one.
 - `.railway/railway.ts` = infra source of truth. Edit it → `railway config plan` → `railway config apply`. Never hand-edit Railway dashboard state.
 - Uploads bucket CORS live in `.railway/railway.ts` `corsRules`, keyed on env public origin. `config apply` own whole rule set — hand-added rule = drift, apply remove it. Local dev rule live in `services/web/scripts/create-bucket.mjs` (run on boot) — keep two in sync. No manual `--cors-only` step for deployed env. Skip rule → photo upload die `net::ERR_FAILED`, no server log.
-- `.railway/railway.ts` serve EVERY env, branch on `ctx.environment` via `ENVIRONMENTS` table; unknown env throw, `enabled: false` env throw too. Staging row exist but OFF (env deleted) — no plan it. After edit, `railway config plan --environment` each ENABLED env. Turn env on → read `docs/STAGING.md` bootstrap (`BUTTERY_IAC_BOOTSTRAP=1`) first, no `--duplicate`.
+- `.railway/railway.ts` serve EVERY env, branch on `ctx.environment` via `ENVIRONMENTS` table; unknown env throw, `enabled: false` env throw too. Staging row exist but OFF (env deleted) — no plan it. `preview` = base Railway copy for PR envs, origin from `${{RAILWAY_PUBLIC_DOMAIN}}`, never production copy. Never plan/apply PR env — read `docs/PREVIEW.md`. After edit, `railway config plan --environment` each ENABLED env. Turn env on → read `docs/STAGING.md` bootstrap (`BUTTERY_IAC_BOOTSTRAP=1`) first, no `--duplicate`.
 - `lexicons/*.json` — vendored + hand-patched for strict lex-schema 0.4.0. Read `lexicons/PATCHES.md` before touch or re-pull; CID manifest not track patches.
 
 ## Conventions Not Enforced by Tooling
