@@ -165,7 +165,7 @@ await run(async () => {
   check("the settings page shows the account connected", await section(chef, "Household account").getByText("Connected", { exact: true }).isVisible());
   check("…and its handle", await section(chef, "Household account").getByText(`@${HANDLE}${DOMAIN}`).isVisible());
   const groups = section(chef, "Household account").getByRole("link", { name: "Atmosphere Groups (opens in a new tab)" });
-  check("…with a link to Atmosphere Groups", (await groups.getAttribute("href")) === "https://www.atmospheregroups.org/" && (await groups.getAttribute("rel")) === "noreferrer");
+  check("…with a link to Atmosphere Groups", (await groups.getAttribute("href")) === "https://atmospheregroups.org/" && (await groups.getAttribute("rel")) === "noreferrer");
   await shot(chef, "settings-active");
   await chef.getByRole("radio", { name: /Shareable link/ }).check({ force: true });
   await chef.getByRole("button", { name: "Create invite" }).click();

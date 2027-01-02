@@ -21,7 +21,7 @@ export function useHouseholdRefusals(onError: (message: string) => void, returnT
     if (result.status === "reauth_required") {
       setReauthOpen(true);
     } else if (result.status === "handle_taken") {
-      onError("Someone else just took that handle. Pick another one.");
+      onError("Someone else just took that handle. Pick another.");
     } else {
       onError(HOUSEHOLD_NEEDS_RECONNECTING);
       // The account section may still be showing it as connected.
@@ -37,7 +37,7 @@ export function useHouseholdRefusals(onError: (message: string) => void, returnT
         open={reauthOpen}
         onOpenChange={setReauthOpen}
         returnTo={returnTo}
-        description="Managing a household account requires a permission added after you last signed in. Reconnect your account to grant it, then try again."
+        description="Your household needs a newer Atmosphere permission to do that. Sign in again to approve it, then try again."
       />
     ),
   };

@@ -155,7 +155,7 @@ const account = (page) => section(page, "Household account");
 const convertButton = (page) => account(page).getByRole("button", { name: "Convert to group" });
 const handleField = (page) => account(page).getByLabel("Groups handle");
 const available = (page) => account(page).getByText("Available", { exact: true }).waitFor();
-const converted = (page) => account(page).getByText("Converted. This household is a group now.");
+const converted = (page) => account(page).getByText("Your household is a group now.");
 const drafts = (page) => page.getByRole("img", { name: "Draft — only in Buttery" }).count();
 
 const activate = (old, person) => db.query('update session set active_household_id = $1 where "userId" = (select id from "user" where did = $2)', [old.id, person.did]);
@@ -381,7 +381,7 @@ const scenarios = {
     await openSettings(sous, SOUS, old);
     check(
       "the member is told an owner can convert it, with no button",
-      (await account(sous).getByText("An owner can convert this household").isVisible()) && (await convertButton(sous).count()) === 0,
+      (await account(sous).getByText("Ask an owner to convert this household").isVisible()) && (await convertButton(sous).count()) === 0,
     );
     await audit(sous, "old settings, member");
     check("looking changed nothing", same(await snapshot(old.id, { everything: true }), all));
@@ -667,7 +667,7 @@ const scenarios = {
     const half = await resolve(`${handleOf("fail2")}${DOMAIN}`);
     const kept = await groupOf(old);
     check("the host has the group, Postgres only its handle", half !== null && !kept.group_did && kept.group_handle === `${handleOf("fail2")}${DOMAIN}`, kept);
-    await account(chef).getByText("An earlier try already made the account").waitFor();
+    await account(chef).getByText("is already created. Finish converting").waitFor();
     check("the page says the account exists and converting finishes it", (await convertButton(chef).isVisible()) && (await handleField(chef).count()) === 0);
     await audit(chef, "old settings, failed part-way");
     await shot(chef, "deep-failed");

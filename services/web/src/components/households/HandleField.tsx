@@ -45,17 +45,17 @@ export function HandleField({ pick, size }: { pick: HandlePick; size?: "lg" }) {
           ) : status === "free" ? (
             <>
               <CircleCheck aria-hidden="true" />
-              {insteadOf ? `Available. “${insteadOf}” was taken, so this is close to it.` : "Available"}
+              {insteadOf ? `Available (“${insteadOf}” was taken).` : "Available"}
             </>
           ) : status === "taken" ? (
             <>
               <CircleX aria-hidden="true" />
-              Taken. Pick another one.
+              Already taken. Pick another.
             </>
           ) : status === "unknown" ? (
             <>
               <CircleAlert aria-hidden="true" />
-              Couldn’t check whether it’s free. You can still go on.
+              Couldn’t check availability right now. You can still continue.
             </>
           ) : null}
         </p>
@@ -65,7 +65,7 @@ export function HandleField({ pick, size }: { pick: HandlePick; size?: "lg" }) {
           </p>
         ) : null}
       </div>
-      <FieldDescription id={`${id}-note`}>What the household’s own account is called. You can’t change it yet.</FieldDescription>
+      <FieldDescription id={`${id}-note`}>Your household’s handle on the Atmosphere. You can’t change it yet.</FieldDescription>
     </Field>
   );
 }

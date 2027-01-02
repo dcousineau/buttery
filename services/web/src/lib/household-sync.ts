@@ -1,7 +1,7 @@
 import type { HouseholdSync } from "#/lib/api/types";
 
 /** Why a household change is waiting on an owner. Said wherever one is refused or held back. */
-export const HOUSEHOLD_NEEDS_RECONNECTING = "An owner needs to reconnect this household’s account first. They can do that on the Household page.";
+export const HOUSEHOLD_NEEDS_RECONNECTING = "An owner needs to reconnect your household’s account in Household settings first.";
 
 /**
  * What to tell someone whose recipe-box change is saved but has got no further,

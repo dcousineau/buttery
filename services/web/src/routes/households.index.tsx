@@ -903,7 +903,7 @@ function DangerZone({ householdId, isOwner, memberCount }: { householdId: string
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
         title="Delete this household?"
-        description={`This deletes the household for all ${memberCount} ${memberCount === 1 ? "member" : "members"} and cancels any pending invites. Public recipes on atproto are untouched, but the household's meal plans, shopping list, and collections will be gone.`}
+        description={`This deletes the household for all ${memberCount} ${memberCount === 1 ? "member" : "members"} and cancels pending invites. Public recipes on your Atmosphere account stay untouched; your meal plans, shopping list, and household setup in Buttery will be removed.`}
         confirmLabel="Delete household"
         destructive
         pending={pending}

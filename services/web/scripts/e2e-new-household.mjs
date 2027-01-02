@@ -309,7 +309,7 @@ async function steps() {
     (await account.getByText(`@${HOME_HANDLE}${domain}`).isVisible()) && (await account.getByText("Connected", { exact: true }).isVisible()),
   );
   check("…with a note that it can change in a later update", await account.getByText(/can’t be changed yet.*future update/).isVisible());
-  check("…and a link to Atmosphere Groups", (await account.getByRole("link").getAttribute("href")) === "https://www.atmospheregroups.org/");
+  check("…and a link to Atmosphere Groups", (await account.getByRole("link").getAttribute("href")) === "https://atmospheregroups.org/");
   check("nothing there edits the handle or converts the household", (await account.getByRole("textbox").count()) + (await account.getByRole("button").count()) === 0);
   await reportAxe(chef, "settings, owner");
   await shot(chef, "a-settings-owner");

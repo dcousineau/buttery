@@ -67,12 +67,12 @@ export function ConvertToGroup({
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-3">
       <p className="m-0 text-pretty text-muted-foreground">
-        This household was made before Buttery used Groups, so its recipes are drafts that only Buttery holds. Convert it to give it an account of its own and make them household
-        recipes. Your members, meal plan and grocery list stay as they are.
+        Give this household an Atmosphere Group account so your shared recipes live in a household space, accessible outside Buttery too. Your members, meal plan, and grocery list
+        stay as they are.
       </p>
       {unfinishedHandle ? (
         <p className="m-0 text-pretty text-muted-foreground">
-          An earlier try already made the account <strong className="break-all text-foreground">@{unfinishedHandle}</strong>. Converting now finishes the job.
+          Your household account <strong className="break-all text-foreground">@{unfinishedHandle}</strong> is already created. Finish converting to move your recipes into it.
         </p>
       ) : (
         <HandleField pick={{ ...pick, edit }} />
@@ -104,11 +104,11 @@ function Preview({ preview }: { preview: ConversionPreview }) {
     <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-pretty text-muted-foreground">
       <li>
         {recipes + collections === 0
-          ? "No drafts to turn into household recipes."
-          : `${[recipes ? count(recipes, "recipe", "recipes") : null, collections ? count(collections, "collection", "collections") : null].filter(Boolean).join(" and ")} go to the household account.`}
+          ? "No draft recipes or collections to move yet."
+          : `${[recipes ? count(recipes, "recipe", "recipes") : null, collections ? count(collections, "collection", "collections") : null].filter(Boolean).join(" and ")} will move to your household account.`}
       </li>
-      {joining.length > 0 ? <li>Joining the group with you: {joining.join(", ")}.</li> : null}
-      {waiting.length > 0 ? <li>Joining once they sign in to Buttery again: {waiting.join(", ")}.</li> : null}
+      {joining.length > 0 ? <li>Added to the group right away: {joining.join(", ")}.</li> : null}
+      {waiting.length > 0 ? <li>Can join here after signing in again: {waiting.join(", ")}.</li> : null}
     </ul>
   );
 }

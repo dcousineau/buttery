@@ -902,7 +902,7 @@ async function oldHousehold(owner, member) {
     await checkBusy(owner, submit, "convert");
     await checkSaid(owner, "convert: that it is working", /Converting…/);
     await restore();
-    const done = card.getByText("Converted. This household is a group now.");
+    const done = card.getByText("Your household is a group now.");
     await done.waitFor({ timeout: 20_000 });
   } finally {
     await sessionOf(`aside:${SOUS.did}`, SOUS.did);
@@ -910,7 +910,7 @@ async function oldHousehold(owner, member) {
   const focused = await owner.evaluate(() => document.activeElement.innerText);
   check(
     "convert: focus moves to what happened, which says who is not in yet",
-    focused?.startsWith("Converted.") && focused.includes(`Not in the group yet: ${SOUS.handle}`),
+    focused?.startsWith("Your household is a group now.") && focused.includes(`Not in the group yet: ${SOUS.handle}`),
     focused,
   );
   const shows = await owner.evaluate(() => {

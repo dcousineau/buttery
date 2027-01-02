@@ -25,7 +25,7 @@ await run(async () => {
 
   console.log("\n== an old household, in settings ==");
   const forSous = await settings(sous, SOUS);
-  check("a member is told an owner can convert it", await forSous.getByText("An owner can convert this household").isVisible());
+  check("a member is told an owner can convert it", await forSous.getByText("Ask an owner to convert this household").isVisible());
   check("…and has no button for it", (await forSous.getByRole("button", { name: "Convert to group" }).count()) === 0);
   await shot(sous, "convert-member");
   const account = await settings(chef, CHEF);
@@ -39,7 +39,7 @@ await run(async () => {
   await account.getByText("Available", { exact: true }).waitFor();
   await sessionOf(SOUS.did, `aside:${SOUS.did}`);
   try {
-    await act(account.getByRole("button", { name: "Convert to group" }), account.getByText("Converted. This household is a group now."));
+    await act(account.getByRole("button", { name: "Convert to group" }), account.getByText("Your household is a group now."));
   } finally {
     await sessionOf(`aside:${SOUS.did}`, SOUS.did);
   }
