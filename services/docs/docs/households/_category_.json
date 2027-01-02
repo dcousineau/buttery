@@ -1,0 +1,11 @@
+{
+  "label": "Households",
+  "position": 1.5,
+  "collapsible": true,
+  "collapsed": false,
+  "link": {
+    "type": "generated-index",
+    "title": "Households",
+    "description": "Sharing a recipe box with the people you cook with — what a household is, and how it works on the AT Protocol."
+  }
+}

@@ -1,6 +1,8 @@
+import { useEffect, useRef } from "react";
 import { Button as ButtonPrimitive } from "@base-ui/react/button";
 import { cva, type VariantProps } from "class-variance-authority";
 
+import { announce } from "#/lib/announce.ts";
 import { cn } from "#/lib/utils.ts";
 
 /*
@@ -11,7 +13,7 @@ const popShadow =
   "shadow-pop motion-safe:hover:-translate-x-0.5 motion-safe:hover:-translate-y-0.5 hover:shadow-pop-lg motion-safe:active:translate-x-0.5 motion-safe:active:translate-y-0.5 active:shadow-pop-sm disabled:shadow-pop";
 
 const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center rounded-lg border-2 border-transparent bg-clip-padding text-sm font-semibold whitespace-nowrap transition-all select-none focus-visible:border-ring focus-control disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "group/button inline-flex shrink-0 items-center justify-center rounded-lg border-2 border-transparent bg-clip-padding text-sm font-semibold whitespace-nowrap transition-all select-none focus-visible:border-ring focus-control disabled:pointer-events-none disabled:opacity-50 aria-busy:pointer-events-none aria-busy:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
@@ -47,8 +49,43 @@ const buttonVariants = cva(
   },
 );
 
-function Button({ className, variant = "default", size = "default", ...props }: ButtonPrimitive.Props & VariantProps<typeof buttonVariants>) {
-  return <ButtonPrimitive data-slot="button" className={cn(buttonVariants({ variant, size, className }))} {...props} />;
+/**
+ * `pending` is for a button that is doing what it was pressed for. It refuses a second
+ * press and looks disabled, but it is not `disabled`: a browser takes focus away from a
+ * disabled button, which drops a keyboard user at the top of the page mid-task.
+ */
+function Button({
+  className,
+  variant = "default",
+  size = "default",
+  pending = false,
+  disabled,
+  children,
+  ...props
+}: ButtonPrimitive.Props & VariantProps<typeof buttonVariants> & { pending?: boolean }) {
+  return (
+    <ButtonPrimitive
+      data-slot="button"
+      className={cn(buttonVariants({ variant, size, className }))}
+      {...props}
+      disabled={disabled || pending}
+      focusableWhenDisabled={pending || props.focusableWhenDisabled}
+      aria-busy={pending || undefined}
+    >
+      {children}
+      {pending ? <PendingNotice /> : null}
+    </ButtonPrimitive>
+  );
+}
+
+/** Says the button's new label, "Creating…": a change to the name of what has focus is not read out. */
+export function PendingNotice() {
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const label = ref.current?.parentElement?.textContent.trim() ?? "";
+    announce(label.endsWith("…") ? label : "Working…");
+  }, []);
+  return <span ref={ref} hidden />;
 }
 
 export { Button, buttonVariants };

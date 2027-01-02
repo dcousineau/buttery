@@ -10,7 +10,7 @@ import AppShell from "../components/AppShell";
 import { POSTHOG_CLIENT_CONFIG, useAnalytics } from "../lib/analytics";
 import { SupportDialog } from "../components/SupportDialog";
 import { useCachePartition } from "#/lib/offline/use-cache-partition";
-import { recipeInspectorPlugin } from "#/devtools/plugin";
+import { enrichmentPlugin, recipeProtocolPlugin } from "#/devtools/plugin";
 import { absolute, seo } from "../lib/seo";
 
 import appCss from "../styles.css?url";
@@ -180,7 +180,10 @@ function RootDocument({ children }: { children: React.ReactNode }) {
             // table, undecorated. Dev-only twice over: `plugin.tsx` swaps in
             // a no-op for production builds, and the server fn behind it
             // re-checks `NODE_ENV` regardless (`devtools/types.ts`).
-            recipeInspectorPlugin,
+            enrichmentPlugin,
+            // The same recipe as the atproto records it is made of: group,
+            // household space, savedRecipe, collections, public record.
+            recipeProtocolPlugin,
           ]}
         />
         <Scripts />

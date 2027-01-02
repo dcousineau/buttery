@@ -3,17 +3,25 @@ import { useState } from "react";
 import { createFileRoute, redirect, useNavigate, useRouter } from "@tanstack/react-router";
 import { Check, Copy, House, Link2, Mail, MailQuestion, Plus, RotateCw } from "lucide-react";
 import { useAnalytics } from "#/lib/analytics";
+import { announce } from "#/lib/announce";
 import { resolveOnboarding, acceptBoundInviteById, declineBoundInviteById } from "#/lib/api";
 import { createHousehold } from "#/lib/api";
 import { errorMessage } from "#/lib/api";
 import { useHydratedSession } from "#/lib/auth-client";
 import { formatPublished } from "#/lib/format";
+import { ExistingGroupPlaceholder } from "#/components/households/ExistingGroupPlaceholder";
+import { HandleField } from "#/components/households/HandleField";
+import { HouseholdAccountDisclosure } from "#/components/households/HouseholdAccountDisclosure";
+import { useHandlePick } from "#/components/households/use-handle-pick";
+import { useHouseholdRefusals } from "#/components/households/use-household-refusals";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
 import { Card, CardContent } from "#/components/ui/card";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "#/components/ui/field";
 import { Input } from "#/components/ui/input";
 import { Spinner } from "#/components/ui/spinner";
+import { householdFormPath, readHouseholdFormSearch } from "#/lib/household-form-search";
+import { HOUSEHOLD_NAME_MAX } from "#/lib/household-name";
 import { seo } from "#/lib/seo";
 import type { PendingInvite } from "#/lib/api";
 import type { FormEvent } from "react";
@@ -31,11 +39,12 @@ import { refreshSession } from "#/lib/auth-client";
  *
  * Two ways in, presented as two chips rather than a stack: **join** (the pending
  * invites, the handle to hand out, and the paste-a-link field) and **create**
- * (one name). Neither is demoted — reaching either panel is already a deliberate
+ * (a name and a handle). Neither is demoted — reaching either panel is already a deliberate
  * choice, so the create form gets the default button variant, not the outline it
  * used to wear when it sat below a separator.
  */
 export const Route = createFileRoute("/onboarding")({
+  validateSearch: readHouseholdFormSearch,
   loader: async () => {
     const verdict = await resolveOnboarding();
     if (verdict.kind === "active") throw redirect({ to: "/household" });
@@ -59,11 +68,12 @@ const HAIRLINE = "h-px bg-border/60";
 
 function OnboardingPage() {
   const { pendingInvites } = Route.useLoaderData();
+  const { create, handle } = Route.useSearch();
   // Invites waiting means the answer is almost certainly "join", so the tab
   // opens there. With nothing waiting we deliberately choose NOTHING: the
   // no-tab panel is what explains the two ways in, and pre-selecting create
   // would put a form in front of someone who may just need to wait.
-  const [tab, setTab] = useState<Tab>(pendingInvites.length > 0 ? "join" : null);
+  const [tab, setTab] = useState<Tab>(create !== undefined ? "create" : pendingInvites.length > 0 ? "join" : null);
   const count = pendingInvites.length;
 
   return (
@@ -106,6 +116,7 @@ function OnboardingPage() {
               {count > 0 ? (
                 <span className="ml-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-border bg-primary px-1.5 text-[0.6875rem] font-bold text-primary-foreground">
                   {count}
+                  <span className="sr-only"> waiting</span>
                 </span>
               ) : null}
             </Button>
@@ -140,7 +151,7 @@ function OnboardingPage() {
 
           {tab === "create" ? (
             <div id={CREATE_PANEL_ID} role="region" aria-labelledby={CREATE_CHIP_ID}>
-              <CreateHouseholdCard />
+              <CreateHouseholdCard initialName={create ?? ""} initialHandle={handle} />
             </div>
           ) : null}
         </Stack>
@@ -173,8 +184,8 @@ function NoChoiceYetCard({ onChooseCreate }: { onChooseCreate: () => void }) {
         <div className="flex items-start gap-3">
           <House aria-hidden="true" className="mt-0.5 size-5 flex-none" />
           <div>
-            <p className="m-0 text-[0.9375rem] font-semibold text-foreground">Starting fresh</p>
-            <p className="mt-1 mb-0 text-sm text-pretty text-muted-foreground">Give your household a name now and invite everyone else once you&rsquo;re inside.</p>
+            <p className="m-0 text-[0.9375rem] font-semibold text-foreground">Nobody&rsquo;s invited you yet</p>
+            <p className="mt-1 mb-0 text-sm text-pretty text-muted-foreground">Give your household a name now and invite everyone else once it&rsquo;s created.</p>
             <div className="mt-3">
               <Button size="sm" variant="secondary" onClick={onChooseCreate}>
                 <Plus data-icon="inline-start" aria-hidden="true" />
@@ -193,12 +204,16 @@ function PendingInviteCard({ invite }: { invite: PendingInvite }) {
   const router = useRouter();
   const [pending, setPending] = useState<"accept" | "decline" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const { accepted, reauthDialog } = useHouseholdRefusals(setError);
 
   async function onAccept() {
     setError(null);
     setPending("accept");
     try {
-      await acceptBoundInviteById(invite.inviteId);
+      if (!accepted(await acceptBoundInviteById(invite.inviteId))) {
+        setPending(null);
+        return;
+      }
       // Every one of these changes `session.active_household_id` server-side, and
       // better-auth's client store only refetches after its own endpoints — so
       // without this the offline cache partition keeps pointing at the previous
@@ -234,17 +249,17 @@ function PendingInviteCard({ invite }: { invite: PendingInvite }) {
       <CardContent className="flex flex-col gap-3.5">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
-            <p className="display-title m-0 text-lg leading-tight text-foreground">{invite.householdName}</p>
+            <h2 className="display-title m-0 text-lg leading-tight text-foreground">{invite.householdName}</h2>
             <p className="mt-1 mb-0 text-sm text-muted-foreground">{invite.inviterHandle ? `Invited by @${invite.inviterHandle} · ${when}` : `Invited ${when}`}</p>
           </div>
           <Badge variant={invite.role === "owner" ? "secondary" : "outline"}>{invite.role}</Badge>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button size="lg" onClick={onAccept} disabled={pending !== null}>
+          <Button size="lg" onClick={onAccept} pending={pending === "accept"} disabled={pending !== null}>
             {pending === "accept" ? <Spinner data-icon="inline-start" /> : <Check data-icon="inline-start" aria-hidden="true" />}
             {pending === "accept" ? "Joining…" : "Accept invite"}
           </Button>
-          <Button size="lg" variant="ghost" onClick={onDecline} disabled={pending !== null}>
+          <Button size="lg" variant="ghost" onClick={onDecline} pending={pending === "decline"} disabled={pending !== null}>
             {pending === "decline" ? <Spinner data-icon="inline-start" /> : null}
             Decline
           </Button>
@@ -254,6 +269,7 @@ function PendingInviteCard({ invite }: { invite: PendingInvite }) {
             {error}
           </p>
         ) : null}
+        {reauthDialog}
       </CardContent>
     </Card>
   );
@@ -288,10 +304,10 @@ function JoinHelpCard({ hasInvites }: { hasInvites: boolean }) {
             <div className="flex items-start gap-3.5">
               <MailQuestion aria-hidden="true" className="mt-0.5 size-6 flex-none text-muted-foreground" />
               <div className="min-w-0">
-                <p className="display-title m-0 text-lg leading-tight text-foreground">No invitations yet</p>
+                <h2 className="display-title m-0 text-lg leading-tight text-foreground">No invitations yet</h2>
                 <p className="mt-1.5 mb-0 text-sm text-pretty text-muted-foreground">Ask a household owner to invite your handle, and the invitation will show up right here.</p>
                 <div className="mt-3">
-                  <Button size="sm" variant="ghost" onClick={checkAgain} disabled={checking} className="-ml-2">
+                  <Button size="sm" variant="ghost" onClick={checkAgain} pending={checking} className="-ml-2">
                     {checking ? <Spinner data-icon="inline-start" /> : <RotateCw data-icon="inline-start" aria-hidden="true" />}
                     {checking ? "Checking…" : "Check again"}
                   </Button>
@@ -348,12 +364,13 @@ function YourHandleRow({ handle }: { handle: string }) {
   function onCopy() {
     void navigator.clipboard.writeText(`@${handle}`);
     setCopied(true);
+    announce("Copied your handle.");
     setTimeout(() => setCopied(false), 1600);
   }
 
   return (
     <div>
-      <p className="m-0 text-[0.9375rem] font-semibold text-foreground">Share your handle</p>
+      <p className="m-0 text-[0.9375rem] font-semibold text-foreground">Give them your handle</p>
       <p className="mt-1 mb-3 text-sm text-pretty text-muted-foreground">Send your handle to whoever is inviting you so they can add you directly.</p>
       <div className="flex flex-wrap items-center gap-2">
         <span className="inline-flex h-9 items-center rounded-full border-2 border-border bg-muted px-3.5 text-sm font-semibold text-foreground">@{handle}</span>
@@ -418,6 +435,7 @@ function PasteInviteRow() {
               autoCorrect="off"
               spellCheck={false}
               aria-invalid={error ? true : undefined}
+              aria-required="true"
               aria-describedby={error ? "invite-link-error" : undefined}
             />
           </Field>
@@ -446,12 +464,27 @@ function PasteInviteRow() {
  * On this screen the caller has zero memberships, so no second-household confirm
  * is needed here (that lives on the management surface).
  */
-function CreateHouseholdCard() {
+function CreateHouseholdCard({ initialName, initialHandle }: { initialName: string; initialHandle?: string }) {
   const navigate = useNavigate();
+  const router = useRouter();
   const { posthog } = useAnalytics();
-  const [name, setName] = useState("");
+  const [name, setName] = useState(initialName);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const pick = useHandlePick({ name, initial: initialHandle });
+  const { accepted, reauthDialog } = useHouseholdRefusals(setError, householdFormPath("/onboarding", { create: name.trim(), handle: pick.label }));
+
+  /**
+   * After a refusal: they may have a household by now, from another tab or from
+   * before a reload. The loader then takes them to it. Checked first, because a
+   * loader that fails offline would replace the form.
+   */
+  async function goToHouseholdIfAny() {
+    const verdict = await resolveOnboarding().catch(() => null);
+    if (!verdict || verdict.kind === "onboard") return;
+    await refreshSession();
+    await router.invalidate();
+  }
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -462,7 +495,14 @@ function CreateHouseholdCard() {
     setError(null);
     setPending(true);
     try {
-      await createHousehold(name.trim());
+      const handle = await pick.confirm();
+      const result = handle && (await createHousehold({ name: name.trim(), handle, first: true }));
+      if (!result || !accepted(result)) {
+        if (result && result.status === "handle_taken") pick.refused(handle);
+        setPending(false);
+        if (result) void goToHouseholdIfAny();
+        return;
+      }
       // Every one of these changes `session.active_household_id` server-side, and
       // better-auth's client store only refetches after its own endpoints — so
       // without this the offline cache partition keeps pointing at the previous
@@ -474,6 +514,7 @@ function CreateHouseholdCard() {
     } catch (err) {
       setError(errorMessage(err));
       setPending(false);
+      void goToHouseholdIfAny();
     }
   }
 
@@ -481,7 +522,7 @@ function CreateHouseholdCard() {
     <Card>
       <CardContent className="flex flex-col gap-5">
         <div>
-          <p className="display-title m-0 text-lg leading-tight text-foreground">Name your household</p>
+          <h2 className="display-title m-0 text-lg leading-tight text-foreground">Name your household</h2>
           <p className="mt-1.5 mb-0 text-[0.8125rem] text-pretty text-muted-foreground">
             Only create a new household if no one is inviting you to theirs — separate households can&rsquo;t be merged later.
           </p>
@@ -489,7 +530,7 @@ function CreateHouseholdCard() {
 
         <form onSubmit={onSubmit}>
           <FieldGroup>
-            <Field data-invalid={error ? true : undefined}>
+            <Field data-invalid={error && !name.trim() ? true : undefined}>
               <FieldLabel htmlFor="household-name">Household name</FieldLabel>
               <Input
                 id="household-name"
@@ -498,16 +539,22 @@ function CreateHouseholdCard() {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="The Cousineau kitchen"
-                maxLength={100}
-                aria-invalid={error ? true : undefined}
-                aria-describedby={error ? "household-name-error" : undefined}
+                maxLength={HOUSEHOLD_NAME_MAX}
+                aria-invalid={error && !name.trim() ? true : undefined}
+                aria-required="true"
+                aria-describedby={error ? "household-name-error household-name-hint" : "household-name-hint"}
               />
-              <FieldDescription>You can rename your household anytime.</FieldDescription>
+              <FieldDescription id="household-name-hint">You can rename your household anytime.</FieldDescription>
             </Field>
+            <HandleField pick={pick} size="lg" />
           </FieldGroup>
 
+          <div className="mt-4">
+            <HouseholdAccountDisclosure id="household-account-disclosure" />
+          </div>
+
           <div className="mt-4 flex flex-wrap items-center gap-3">
-            <Button type="submit" size="lg" disabled={pending || name.trim() === ""}>
+            <Button type="submit" size="lg" aria-describedby="household-account-disclosure" pending={pending} disabled={name.trim() === ""}>
               {pending ? <Spinner data-icon="inline-start" /> : <Plus data-icon="inline-start" aria-hidden="true" />}
               {pending ? "Creating…" : "Create a household"}
             </Button>
@@ -520,6 +567,10 @@ function CreateHouseholdCard() {
             </p>
           ) : null}
         </form>
+
+        <div className={HAIRLINE} />
+        <ExistingGroupPlaceholder />
+        {reauthDialog}
       </CardContent>
     </Card>
   );

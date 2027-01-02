@@ -124,6 +124,11 @@ Button variant map: `default` = red (primary CTA), `secondary` = butter,
 `outline` = paper w/ ink border, `ghost`/`link` = flat, `destructive` = dark red
 fill.
 
+A button that is doing what it was pressed for takes `pending`, not `disabled`. It
+looks disabled and refuses a second press, but keeps keyboard focus, which a browser
+takes away from a disabled button. It also says its new label ("Creating…") to screen
+readers. `disabled` is for a button that cannot be used yet.
+
 Brand utilities in `src/styles.css`: `.display-title`, `.page-wrap`, `.gingham`,
 `.gingham-band`, `.rise-in`.
 
@@ -181,6 +186,14 @@ Small checkbox radii are tighter than the global radius scale on purpose — 3px
 16px, 4px at 20px, 6px at 28px, 8px at 40px — because a rounded 16px square reads
 as a radio button. At small sizes the square corner _is_ what separates check from
 choose.
+
+### Icons and suggestions in a text field
+
+- `InputWithIcon` puts a decorative leading icon inside an `Input` at any `size`. The
+  border, focus ring and states are the input's own and go round the icon too. Never
+  pad an input by hand to make room for one.
+- `Autocomplete` is free text with suggestions: whatever was typed counts, and picking
+  a suggestion fills the field without submitting. Options are at least 44px tall.
 
 ### Form fields have three states, not two
 
@@ -240,8 +253,9 @@ corner rounding. Maskable icons leave extra room around the whole puddle.
 
 ## Iconography
 
-**Lucide only**, via `lucide-react`. No custom glyph set, no icon font, no PNG
-icons, no sprite sheet.
+**Lucide only**, via `lucide-react`. The one exception is `ui/atmosphere-icon.tsx`,
+the mark for an Atmosphere account or a Groups handle. No other custom glyph set,
+no icon font, no PNG icons, no sprite sheet.
 
 - Outline only, 2px stroke, round caps/joins, `currentColor`. Never filled.
 - Sizes: 16px inline in buttons/menus/nav; 12px in badges and `xs` buttons; 20px
@@ -257,15 +271,45 @@ Established glyph vocabulary — reuse rather than picking new ones: `house`,
 `user-plus`, `mail`, `mail-question`, `link-2`, `clock`, `pencil`, `check`, `copy`,
 `trash-2`, `log-out`, `panel-left`, `chevrons-up-down`, `chevron-right`,
 `chevron-up`, `chevron-down`, `arrow-left`, `x`, `sun`, `moon`, `sun-moon`,
-`external-link`, `settings-2`, `compass`, `loader-2`, `globe`, `eye-off`, `unlink`,
-`refresh-cw`.
+`external-link`, `settings-2`, `compass`, `loader-2`, `globe`, `globe-off`,
+`cloud-off`, `cloud-upload`, `unlink`, `refresh-cw`.
 
-`globe` is "public on the atproto network" and `eye-off` is its opposite — the
-pair that says whether a recipe or a collection has left the household. `eye-off`
-is the only privacy glyph; `lock` never carries that meaning, and `folder-lock`
-is the Collections nav icon, not a privacy signal. `unlink` is a separate
-statement about provenance, not visibility: the recipe's original web source is
-no longer reachable.
+### Draft, household only, public
+
+A recipe or a collection is in exactly one of three states, and each has one glyph
+and one label:
+
+| State     | Glyph       | Label                   | Who can read it                                    |
+| --------- | ----------- | ----------------------- | -------------------------------------------------- |
+| Draft     | `cloud-off` | Draft — only in Buttery | The household, through Buttery only                |
+| Household | `house`     | Household only          | The household, through any app a member authorises |
+| Public    | `globe`     | Public                  | Everyone                                           |
+
+Two markers sit beside a state and never replace it: `pencil` "Edited for your
+household" and `cloud-upload` "Not yet saved to household".
+
+- Always draw them with `ui/visibility-badge.tsx`: `VisibilityBadge` (pill with
+  words) or `VisibilityGlyph` (12px, in a list row, with an accessible name).
+  Never hand-roll the pill, and never let colour alone say which state it is.
+- `eye-off` is retired as a state glyph. `lock` never carried the meaning, and
+  `folder-lock` is the Collections nav icon. `house` is still Home in the nav; in
+  a badge or a row it means household only.
+- A collection shows its glyph in the tree and its pill in the edit dialog. Being
+  public is a second copy on one member's PDS: the household keeps its own.
+- `globe-off` is an action, "Unpublish", not a state.
+- The pill is also the way to the next state: a draft offers "Save to household",
+  household only offers "Make public". A draft in a household with no account of
+  its own has nowhere else to go, so it offers "Make public".
+- Where a recipe is written, the main button names where it goes, "Save to
+  {household name}", and "Save & publish publicly" sits beside it as an `outline`
+  button. The same form edits a recipe, with "Save changes" alone.
+- A change that is saved but waiting on the household's account says so once, in a
+  sticky toast. It is never shown as a failure: nothing was lost.
+- Say "draft", "household only" and "public". Do not call a recipe "private" or
+  "unpublished", and never describe any of the three as encrypted: they are
+  access-controlled, which is a different promise.
+- `unlink` is about provenance, not visibility: the recipe's original web source
+  is no longer reachable.
 
 **No emoji, ever.** The only non-icon glyphs used as UI are `·` as a metadata
 separator and `—` in prose.
@@ -277,11 +321,12 @@ separator and `—` in prose.
 - **Warm, direct, and dry-witted.** Write like a capable friend in the kitchen, not a marketing department or an essayist. Short sentences, concrete nouns, zero fluff.
 - **You / your** for the reader; "we" almost never appears. When the product speaks about itself, name it ("Buttery reads your recipes") rather than hiding behind "our platform".
 - **Sentence case everywhere** — headings, buttons, labels, badges. No Title Case.
-- **Buttons say what they do:** "Sign in with atproto", "Save recipe", not "Get started" or "Submit". Pending states use a present-progressive verb with a single ellipsis character: "Fetching…", "Redirecting…".
+- **Buttons say what they do:** "Sign in with Atmosphere", "Save recipe", not "Get started" or "Submit". Pending states use a present-progressive verb with a single ellipsis character: "Fetching…", "Redirecting…".
 - **Dialog titles are questions ending in `?`**; confirm labels restate the verb ("Leave", "Delete household"), never "OK" or "Yes".
 - **Real typography:** curly apostrophes and quotes, `·` middots for metadata separators, `…` ellipses, and spaced em dashes (`—`) when a dash is genuinely the clearest mark.
-- **Casing rules:** `atproto` is always lowercase. `Bluesky` is capitalised.
-- **Be direct about atproto:** users own their recipes on their own PDS. State it plainly without manifesto rhetoric.
+- **Say Atmosphere to people:** "your Atmosphere account", "Atmosphere handle", "account host", "on the Atmosphere". Keep `atproto` (always lowercase) for code and for text about the protocol itself. `Bluesky` is capitalised.
+- **Explain the account** by linking to <https://atmosphereaccount.com/>, with `AtmosphereAccountLink`.
+- **Be direct about where recipes live:** users own them in their own account. State it plainly without manifesto rhetoric.
 - **Tagline territory:** the noun definition (**but·ter·y** _(noun)_ — a pantry; a room where the good stuff is kept). Butter puns are capped at **one per screen**.
 - **Empty and unbuilt states:** explain what goes here and how to start in one or two plain sentences. Unbuilt features stay visible in the nav with a `soon` chip.
 
@@ -377,6 +422,11 @@ scroll animation. `prefers-reduced-motion` kills all of it.
   is for large text/borders/fills with cream text, not small body text.
 - Keyboard operability, labels/roles, and touch targets are strict-AA territory —
   no loose interpretation there.
+- Focus is never lost. When a row is removed along with its button, focus goes to the
+  heading of its list; when a form closes in place, to the button that opened it.
+- News with no words of its own on screen ("Copied", a removed row) goes through
+  `announce()` in `src/lib/announce.ts`. Errors stay `role="alert"`, named by the
+  field's `aria-describedby`.
 - Cooking mode: min 1.25rem body, high contrast, no hover-dependent controls.
 
 ## Don't

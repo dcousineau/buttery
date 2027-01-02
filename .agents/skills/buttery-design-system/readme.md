@@ -109,10 +109,10 @@ Warm, direct, and dry-witted — a crisp, practical kitchen companion, not a bra
 
 **You / your** for the reader. **We** almost never appears; when the product must
 speak as itself it says what it does rather than what it feels ("Buttery keeps
-your recipes on your own atproto account"). Never "our platform", never "users".
+your recipes on your own Atmosphere account"). Never "our platform", never "users".
 
 Buttery uses the reader's own possessive constantly: *your pantry*, *your
-household*, *your invitations*, *your own atproto account*, *your recipes*.
+household*, *your invitations*, *your own Atmosphere account*, *your recipes*.
 
 ## Casing and punctuation
 
@@ -122,15 +122,16 @@ household*, *your invitations*, *your own atproto account*, *your recipes*.
   this household?", "Create another household?"
 - Real typographic characters: `—` em dashes (spaced), `·` middots as metadata
   separators, `…` a single ellipsis character in pending labels, curly apostrophes.
-- `atproto` is lowercase, always. `Bluesky` is capitalised. "internet handle" is
-  lowercase prose; the form label is "Internet Handle".
+- Say **Atmosphere** to people ("your Atmosphere account", "account host"); the
+  sign-in label is "Atmosphere handle". `atproto`, always lowercase, is for code and
+  text about the protocol itself. `Bluesky` is capitalised.
 - The dictionary joke is set as a real dictionary entry: **but·ter·y** *(noun)*.
 
 ## Buttons say what they do
 
 | Do | Don't |
 | --- | --- |
-| Sign in with atproto | Get started |
+| Sign in with Atmosphere | Get started |
 | Save recipe · Fetch · Open invite | Submit |
 | Create a household · Create invite | Continue |
 | Leave · Delete household | Yes, I'm sure |
@@ -159,11 +160,27 @@ to their household, it'll appear here for you to accept. Waiting for an invite i
 the easiest way in — you don't need to create anything yourself." Unbuilt features
 stay visible in the nav with a `soon` chip: the roadmap is part of the copy.
 
-## Honesty about atproto
+## Honesty about the Atmosphere
 
-Never hide the atproto-ness — say plainly that recipes live in the user's own PDS
+Never hide where recipes live — say plainly that they are in the user's own account
 and that they can leave with everything. "Buttery doesn't host accounts — you
 bring your own." Portability is a feature, described in plain words, not jargon.
+
+## Crisp, practical kitchen companion (no "Claudisms")
+
+- **Short sentences, concrete nouns, zero fluff.** Lead with what the control or
+  screen does for the cook right now.
+- **Outcome-first helper & dialog copy.** State the user-visible outcome in one
+  or two crisp sentences. Never lecture the user on database internals,
+  soft-deletes, or why two tables can't be merged.
+- **No negative-parallelism wind-ups.** Never write *"It's not X — it's Y"*,
+  *"That's not a limitation, it's the point"*, *"The tension worth naming"*, or
+  dramatic fragments (*"The whole point."*). State what the thing *is* directly.
+- **No over-explaining.** Don't narrate what a control isn't before saying what
+  it is.
+- **No forced metaphors where plain words are clearer.** Use *pantry* and *recipe
+  box* as product nouns, not as an excuse for *"two half-full pantries"* or
+  *"things worth stealing"*.
 
 ## Emoji
 
@@ -449,15 +466,28 @@ icon font, no PNG icons, and no SVG sprite sheet in the repo.
 | Nav mechanics | `panel-left` · `chevrons-up-down` · `chevron-right` · `arrow-left` · `x` |
 | Theme | `sun` · `moon` · auto `sun-moon` |
 | Off-site | `external-link` · settings `settings-2` · overview `compass` |
-| Visibility | public `globe` · private `eye-off` · source no longer reachable `unlink` |
+| Visibility | draft `cloud-off` · household only `house` · public `globe` |
+| Visibility markers | edited for your household `pencil` · not yet saved to household `cloud-upload` |
+| Unpublish (action) | `globe-off` |
+| Source no longer reachable | `unlink` |
 | Pending | `loader-2` (as `Spinner`) |
 
-`globe` is "public on the atproto network" and `eye-off` is its opposite — the
-pair that says whether a recipe or a collection has left the household.
-`eye-off` is the only privacy glyph; `lock` never carries that meaning, and
-`folder-lock` is the Collections nav icon, not a privacy signal. `unlink` is a
-separate statement about provenance, not visibility: the recipe's original web
-source is no longer reachable.
+A recipe or a collection is a **draft** ("Draft — only in Buttery"), **household only**
+("Household only") or **public** ("Public"). Each state has its own glyph and its
+own words, so colour never carries it alone. The app draws all three with one
+component, `VisibilityBadge` (or `VisibilityGlyph` in a list row); see
+`components/core/Badge.prompt.md` for the markup to copy. The two markers sit
+beside a state and never replace it.
+
+The recipe form's main button names where the recipe goes, "Save to {household
+name}", with "Save & publish publicly" as an `outline` button beside it. Editing
+uses the same form with one button, "Save changes".
+
+`eye-off` is retired as a state glyph, `lock` never carries the meaning, and
+`folder-lock` is the Collections nav icon, not a privacy signal. Do not call a
+recipe "private" or "unpublished", and never call any state encrypted. `unlink`
+is about provenance, not visibility: the recipe's original web source is no
+longer reachable.
 
 **In this design system**, Lucide is loaded from CDN
 (`https://unpkg.com/lucide@0.474.0/dist/umd/lucide.js`) and rendered through the

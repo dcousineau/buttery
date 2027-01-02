@@ -1,0 +1,53 @@
+- banner:
+  - link "Atmosphere Groups":
+  - group: "@alice.test"
+- main:
+  - link "← Book club":
+  - heading "Settings" [level=1]
+  - navigation "Settings":
+    - link "Profile":
+    - link "Rules":
+    - link "Labels":
+    - link "Roles":
+    - link "Apps":
+    - link "Recovery keys":
+  - heading "About it" [level=2]
+  - text: Name
+  - textbox "Name": Book club
+  - text: What it is for (optional)
+  - textbox "What it is for (optional)": We read one book a month and meet to talk it over.
+  - text: How people join
+  - combobox "How people join":
+    - option "An admin approves who joins" [selected]
+    - option "Anyone can join right away"
+    - option "Only people who are invited"
+  - text: Its own site (optional)
+  - textbox "Its own site (optional)"
+  - button "Save the profile": Save
+  - status: Saved
+  - heading "Picture" [level=2]
+  - list:
+    - listitem:
+      - strong: Avatar
+      - text: None yet
+      - button "Add the avatar": Add
+  - heading "Who sees it" [level=2]
+  - radio "Anyone, and it can be found" [checked]
+  - text: Anyone, and it can be found
+  - radio "Members only. Others see just its handle."
+  - text: Members only. Others see just its handle.
+  - paragraph: Hiding it stops new people finding it. It can't undo what people have already seen.
+  - button "Save who sees it": Save
+  - status
+  - heading "Handle" [level=2]
+  - button "Use your own domain"
+  - paragraph: The name the group goes by in Bluesky and other apps. Its address here, bookclub.groups.test, keeps working whichever you use.
+  - list:
+    - listitem:
+      - strong: bookclub.groups.test
+      - text: The address this host gave it.
+  - heading "Switch off or delete the group" [level=2]
+  - paragraph: Switching the group off hides it from everyone until an admin switches it back on. Deleting it can't be undone.
+  - button "Switch off"
+  - button "Delete the group"
+- contentinfo: console.group-host.internal runs Atmosphere Groups

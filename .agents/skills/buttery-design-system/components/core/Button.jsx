@@ -71,12 +71,12 @@ const SIZE_CLASS = {
 
 const FLAT = new Set(["ghost", "link"]);
 
-export function Button({ variant = "default", size = "default", as, className = "", children, ...rest }) {
+export function Button({ variant = "default", size = "default", as, pending = false, className = "", children, ...rest }) {
   inject();
   const Tag = as || (rest.href ? "a" : "button");
   const classes = ["bt-btn", `bt-btn--${variant}`, SIZE_CLASS[size] || SIZE_CLASS.default, FLAT.has(variant) ? "" : "bt-btn--pop", className].filter(Boolean).join(" ");
   return (
-    <Tag className={classes} data-slot="button" {...rest}>
+    <Tag className={classes} data-slot="button" {...rest} {...(pending ? { "aria-busy": true, "aria-disabled": true, onClick: (event) => event.preventDefault() } : {})}>
       {children}
     </Tag>
   );

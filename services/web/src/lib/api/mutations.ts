@@ -29,7 +29,7 @@ import { withEntriesAppended, withEntryCooked, withEntryMoved, withEntryRemoved,
 import type { MealSlot, PlanDate } from "#/lib/plan/week";
 import { keys } from "./keys";
 import * as api from "./transport";
-import type { CollectionSummary, GroceryListPayload, HouseholdRecipeDetail, HouseholdRecipeRow, PlanEntry, PlanWeek } from "./types";
+import type { CollectionSummary, GroceryListPayload, HouseholdRecipeDetail, HouseholdRecipeRow, HouseholdSync, PlanEntry, PlanWeek } from "./types";
 
 /**
  * Mutation keys. Flat strings, one per write, because M2 registers
@@ -368,13 +368,17 @@ export function addRecipesToCollectionMutation(queryClient: QueryClient, househo
     ),
     /**
      * The "Publish recipe & add" combo (§5) changes something this key does not
-     * hold: the recipes it published stopped being private. `keys.household.recipes`
+     * hold: the recipes it published became public. `keys.household.recipes`
      * is the prefix of `keys.household.recipe(hid, id)`, so one invalidation
-     * covers both the box list (the private chip, the Unpublished smart row) and
-     * every recipe detail under it — and it only runs when a recipe was actually
-     * published, so an ordinary filing still touches exactly one cache entry.
+     * covers both the box list (the state glyph, the Drafts / Household only / Public smart rows) and
+     * every recipe detail under it. Filing a draft does the same: it saves the
+     * recipe to the household. An ordinary filing still touches one cache entry.
      */
-    onSuccess: (_data: unknown, vars: Vars) => (vars.publishRecipeIds?.length ? queryClient.invalidateQueries({ queryKey: keys.household.recipes(householdId) }) : undefined),
+    onSuccess: (_data: unknown, vars: Vars) => {
+      const box = queryClient.getQueryData<HouseholdRecipeRow[]>(keys.household.recipes(householdId));
+      const filedDraft = box?.some((row) => row.visibility === "draft" && vars.recipeIds.includes(row.recipeId));
+      return vars.publishRecipeIds?.length || filedDraft ? queryClient.invalidateQueries({ queryKey: keys.household.recipes(householdId) }) : undefined;
+    },
   });
 }
 
@@ -444,7 +448,7 @@ export function toggleRecipeFavoriteMutation(queryClient: QueryClient, household
       if (context?.detail !== undefined) queryClient.setQueryData(detailKey(vars.recipeId), context.detail);
       if (context?.rows !== undefined && scope.isLastWrite()) queryClient.setQueryData(listKey, context.rows);
     },
-    onSettled: async (_data: { favorite: boolean } | undefined, _error: unknown, vars: Vars) => {
+    onSettled: async (_data: { favorite: boolean; household: HouseholdSync } | undefined, _error: unknown, vars: Vars) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: detailKey(vars.recipeId) }),
         scope.isLastWrite() ? queryClient.invalidateQueries({ queryKey: listKey }) : Promise.resolve(),
@@ -468,7 +472,7 @@ export function addRecipeToBoxMutation(queryClient: QueryClient, householdId: st
   return mutationOptions({
     mutationKey: mutationKeys.recipeAddedToBox,
     mutationFn: (vars: { recipeId: string }) => api.addRecipeToHousehold(vars.recipeId),
-    onSuccess: async (_data: { ok: true }, vars: { recipeId: string }) => {
+    onSuccess: async (_data: { household: HouseholdSync }, vars: { recipeId: string }) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: keys.household.recipes(householdId) }),
         queryClient.invalidateQueries({ queryKey: keys.household.recipe(householdId, vars.recipeId) }),

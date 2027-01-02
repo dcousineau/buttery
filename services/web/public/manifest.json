@@ -3,7 +3,7 @@
   "scope": "/",
   "name": "Buttery",
   "short_name": "Buttery",
-  "description": "Your recipes, your pantry — kept as portable atproto records you can take anywhere.",
+  "description": "Your recipes, your pantry — kept as portable Atmosphere records you can take anywhere.",
   "start_url": "/household?source=pwa",
   "display": "standalone",
   "display_override": ["standalone"],

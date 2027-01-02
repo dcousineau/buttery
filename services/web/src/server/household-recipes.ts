@@ -3,7 +3,8 @@ import type { Kysely } from "kysely";
 import type { DB } from "#/db/types";
 import { blobImageUrl } from "#/lib/atproto/images";
 import { deriveSource, prettify, profileUrl } from "#/lib/recipe-provenance";
-import type { GlobalRecipeResult, HouseholdRecipeDetail, HouseholdRecipeNoteView, HouseholdRecipeRow, RecipeNutrition } from "#/lib/api/types";
+import { displayedRecipeState } from "#/lib/recipes/visibility";
+import type { GlobalRecipeResult, HouseholdRecipeDetail, HouseholdRecipeNoteView, HouseholdRecipeRow, HouseholdSync, RecipeNutrition } from "#/lib/api/types";
 
 /**
  * The household "recipe box" server functions (plan §6). Every one resolves the
@@ -134,8 +135,8 @@ export const listHouseholdRecipes = createServerFn({ method: "GET" }).handler(as
     .innerJoin("recipe as r", "r.id", "hr.recipe_id")
     .leftJoin("recipe_image as img", (join) => join.onRef("img.recipe_id", "=", "r.id").on("img.ordinal", "=", 0))
     // A draft's photo lives in our bucket, not as a blob ref. The key is joined
-    // so the row can be handed a signed URL straight to the object, and an
-    // unpublished recipe shows its thumbnail in the box like any other.
+    // so the row can be handed a signed URL straight to the object, and a
+    // draft shows its thumbnail in the box like any other.
     .leftJoin("recipe_pending_image as pimg", "pimg.recipe_id", "r.id")
     .leftJoin("recipe_attribution as attr", "attr.recipe_id", "r.id")
     .leftJoin("atproto_repo as repo", "repo.did", "r.did")
@@ -151,6 +152,8 @@ export const listHouseholdRecipes = createServerFn({ method: "GET" }).handler(as
       "hr.favorite as favorite",
       "hr.added_at as added_at",
       "hr.added_by_did as added_by_did",
+      "hr.publish_state as publish_state",
+      "hr.overrides as overrides",
       "img.blob_cid as blob_cid",
       "img.blob_mime as blob_mime",
       "pimg.object_key as pending_object_key",
@@ -178,6 +181,11 @@ export const listHouseholdRecipes = createServerFn({ method: "GET" }).handler(as
   }
 
   const handleByDid = await resolveAdderHandles(db, [...new Set(rows.map((r) => r.added_by_did))]);
+
+  // Opening the box is the usual moment to make the writes its space is still
+  // owed. Not awaited: the rows above already say which ones are pending.
+  const { flushHousehold } = await import("./household/box-sync");
+  void flushHousehold(householdId);
 
   // A draft hero is a signed URL onto the bucket, minted here because here is
   // where the caller has already passed the household check that authorizes it.
@@ -215,7 +223,7 @@ export const listHouseholdRecipes = createServerFn({ method: "GET" }).handler(as
         addedAt: new Date(row.added_at).toISOString(),
         addedByHandle: handleByDid.get(row.added_by_did) ?? null,
         unavailable,
-        unpublished: row.visibility !== "public" || row.uri == null,
+        ...displayedRecipeState({ recipeVisibility: row.visibility, uri: row.uri, publishState: row.publish_state, overrides: row.overrides }),
       };
     }),
   );
@@ -253,7 +261,7 @@ export async function readHouseholdRecipeDetail(db: Kysely<DB>, did: string, hou
   // has since gone unavailable — the whole point of the cache), or it is
   // public, the same `visibility='public'` rule `getRecipe` and
   // `addRecipeToHousehold` read by. Anything else — another household's draft,
-  // a private recipe, an unknown id — is the 404. The box row is a LEFT join so
+  // an unknown id — is the 404. The box row is a LEFT join so
   // its absence is the `inBox: false` signal rather than a missing row. The
   // children ride along as json sub-selects rather than a fan-out of
   // one-table-each queries: each is keyed by `recipe_id` (plus `household_id`
@@ -265,11 +273,15 @@ export async function readHouseholdRecipeDetail(db: Kysely<DB>, did: string, hou
     .leftJoin("recipe_attribution as attr", "attr.recipe_id", "r.id")
     .leftJoin("atproto_repo as repo", "repo.did", "r.did")
     .leftJoin("atproto_collection_recipe as acr", (join) => join.onRef("acr.did", "=", "r.did").onRef("acr.rkey", "=", "r.rkey"))
+    .leftJoin("household_group as hg", "hg.household_id", "hm.household_id")
     .where((eb) => eb.or([eb("hr.recipe_id", "is not", null), eb("r.visibility", "=", "public")]))
     .select((eb) => [
       "hr.recipe_id as box_recipe_id",
+      "hg.group_did as group_did",
       "hr.favorite as favorite",
       "hr.added_by_did as added_by_did",
+      "hr.publish_state as publish_state",
+      "hr.overrides as overrides",
       "r.id as id",
       "r.name as name",
       "r.description as description",
@@ -296,7 +308,7 @@ export async function readHouseholdRecipeDetail(db: Kysely<DB>, did: string, hou
       "acr.deleted_at as acr_deleted_at",
       "acr.validation_status as acr_validation_status",
       jsonArrayFrom(eb.selectFrom("recipe_image as ri").select(["ri.blob_cid", "ri.blob_mime", "ri.alt"]).whereRef("ri.recipe_id", "=", "r.id").orderBy("ri.ordinal")).as("images"),
-      // Draft/private hero: a not-yet-published recipe keeps its photo in OUR
+      // Draft hero: a not-yet-published recipe keeps its photo in OUR
       // bucket. The page gets a signed URL onto that object — minted below,
       // where the caller has already passed the household check that authorizes
       // it. This used to select `source_url` and render a third-party URL
@@ -385,6 +397,7 @@ export async function readHouseholdRecipeDetail(db: Kysely<DB>, did: string, hou
     heroImages = [{ url: await presignDownload(row.pending_image.object_key), alt: row.pending_image.alt }];
   }
 
+  const displayed = displayedRecipeState({ recipeVisibility: row.visibility, uri: row.uri, publishState: row.publish_state, overrides: row.overrides });
   return {
     recipeId: row.id,
     title: row.name,
@@ -413,9 +426,10 @@ export async function readHouseholdRecipeDetail(db: Kysely<DB>, did: string, hou
     addedByHandle: adder,
     unavailable,
     unavailableSince: row.acr_deleted_at ? new Date(row.acr_deleted_at).toISOString() : null,
-    unpublished: row.visibility !== "public" || row.uri == null,
+    ...displayed,
     plannedUsage,
     autoimportLock,
+    canSaveToHousehold: inBox && displayed.visibility === "draft" && row.group_did !== null,
     suitableForDiet: (row.suitable_for_diet ?? []).map((slug) => prettify(slug)).filter((label): label is string => label !== null),
     enrichment: enrichmentTagLabels(enrichment),
     inBox,
@@ -432,24 +446,32 @@ export async function readHouseholdRecipeDetail(db: Kysely<DB>, did: string, hou
  */
 export const addRecipeToHousehold = createServerFn({ method: "POST" })
   .validator((data: { recipeId: string }) => ({ recipeId: validateRecipeId(data?.recipeId) }))
-  .handler(async ({ data }): Promise<{ ok: true }> => {
+  .handler(async ({ data }): Promise<{ household: HouseholdSync }> => {
     const { getDb } = await import("#/lib/db");
     const { assertMember } = await import("./authz");
     const { did, householdId } = await activeContext();
     await assertMember(did, householdId);
-    const db = getDb();
-
-    const recipe = await db.selectFrom("recipe").select("id").where("id", "=", data.recipeId).where("visibility", "=", "public").executeTakeFirst();
-    if (!recipe) throw new Error("Recipe is not available to add.");
-
-    await db
-      .insertInto("household_recipe")
-      .values({ household_id: householdId, recipe_id: data.recipeId, added_by_did: did })
-      .onConflict((oc) => oc.columns(["household_id", "recipe_id"]).doNothing())
-      .execute();
-
-    return { ok: true };
+    return await boxPublicRecipe(getDb(), did, householdId, data.recipeId);
   });
+
+/** The body of `addRecipeToHousehold`, callable by an already-authorized server-side caller. */
+export async function boxPublicRecipe(db: Kysely<DB>, did: string, householdId: string, recipeId: string): Promise<{ household: HouseholdSync }> {
+  const { markBoxStale, pushRecipes } = await import("./household/box-sync");
+
+  const recipe = await db.selectFrom("recipe").select("id").where("id", "=", recipeId).where("visibility", "=", "public").executeTakeFirst();
+  if (!recipe) throw new Error("Recipe is not available to add.");
+
+  await db.transaction().execute(async (trx) => {
+    const added = await trx
+      .insertInto("household_recipe")
+      .values({ household_id: householdId, recipe_id: recipeId, added_by_did: did })
+      .onConflict((oc) => oc.columns(["household_id", "recipe_id"]).doNothing())
+      .returning("recipe_id")
+      .executeTakeFirst();
+    if (added) await markBoxStale(trx, [recipeId], householdId);
+  });
+  return { household: await pushRecipes(householdId, [recipeId]) };
+}
 
 // --- §6.4 removeRecipeFromHousehold -------------------------------------
 
@@ -470,14 +492,14 @@ export const addRecipeToHousehold = createServerFn({ method: "POST" })
  */
 export const removeRecipeFromHousehold = createServerFn({ method: "POST" })
   .validator((data: { recipeId: string }) => ({ recipeId: validateRecipeId(data?.recipeId) }))
-  .handler(async ({ data }): Promise<{ ok: true }> => {
+  .handler(async ({ data }): Promise<{ household: HouseholdSync }> => {
     const { getDb } = await import("#/lib/db");
     const { assertMember } = await import("./authz");
     const { did, householdId } = await activeContext();
     await assertMember(did, householdId);
 
-    await unboxRecipe(getDb(), householdId, data.recipeId);
-    return { ok: true };
+    const { household } = await unboxRecipe(getDb(), householdId, data.recipeId);
+    return { household };
   });
 
 /**
@@ -488,12 +510,19 @@ export const removeRecipeFromHousehold = createServerFn({ method: "POST" })
  * and which of those could not be re-put — `staleCollectionIds` is a subset of
  * `unfiledFrom`, and every id in it now carries `record_stale`.
  */
-export async function unboxRecipe(db: Kysely<DB>, householdId: string, recipeId: string): Promise<{ unfiledFrom: string[]; staleCollectionIds: string[] }> {
-  const { collectionsHoldingRecipe, renumberAfterUnfile, reputEach } = await import("./collections");
+export async function unboxRecipe(
+  db: Kysely<DB>,
+  householdId: string,
+  recipeId: string,
+): Promise<{ unfiledFrom: string[]; staleCollectionIds: string[]; household: HouseholdSync }> {
+  const { SAVED_RECIPE_NSID } = await import("@buttery/lexicons/household");
+  const { pushChanges } = await import("./household/box-sync");
+  const { oweDelete } = await import("./household/space");
+  const { lockCollectionsHoldingRecipe, renumberAfterUnfile, reputEach } = await import("./collections");
   const { autoimportPinnedBy } = await import("./household/autoimport");
   const { AutoimportProtectedError } = await import("./household/errors");
 
-  const unfiledFrom = await db.transaction().execute(async (trx) => {
+  const { unfiledFrom, owed } = await db.transaction().execute(async (trx) => {
     // A recipe published by a member who has Autoimport My Recipes on is
     // protected from removal (it would just reappear on the next sweep). The
     // detail payload reports the same fact ahead of time, so reaching this
@@ -502,19 +531,22 @@ export async function unboxRecipe(db: Kysely<DB>, householdId: string, recipeId:
       throw new AutoimportProtectedError();
     }
 
-    // Read (and therefore lock the read set of) the affected collections BEFORE
-    // the delete, because the cascade is about to take those rows away.
-    const affected = await collectionsHoldingRecipe(trx, householdId, recipeId);
-    await trx.deleteFrom("household_recipe").where("household_id", "=", householdId).where("recipe_id", "=", recipeId).execute();
+    // The box row is locked first, as in every edit to a collection
+    // (`openCollection`), so nobody can file this recipe from here on. Then the
+    // affected collections are found BEFORE the delete, because the cascade is
+    // about to take their entries away.
+    await trx.selectFrom("household_recipe").select("recipe_id").where("household_id", "=", householdId).where("recipe_id", "=", recipeId).forUpdate().execute();
+    const affected = await lockCollectionsHoldingRecipe(trx, householdId, recipeId);
+    const gone = await trx.deleteFrom("household_recipe").where("household_id", "=", householdId).where("recipe_id", "=", recipeId).returning("rkey").executeTakeFirst();
     await renumberAfterUnfile(trx, affected);
-    return affected;
+    return { unfiledFrom: affected, owed: gone?.rkey ? await oweDelete(trx, householdId, SAVED_RECIPE_NSID, gone.rkey) : null };
   });
 
-  // AFTER COMMIT (§2.11, §5): every published collection that just lost a ref
-  // gets its record rebuilt. `reputEach` never throws — leaving the box must not
+  // AFTER COMMIT (§2.11, §5): every collection that just lost a recipe gets its
+  // record in the space rebuilt, and its public one too if it has one. `reputEach` never throws — leaving the box must not
   // fail because someone's PDS is unreachable — so a failure only annotates.
-  const staleCollectionIds = await reputEach(db, unfiledFrom);
-  return { unfiledFrom, staleCollectionIds };
+  const [staleCollectionIds, household] = await Promise.all([reputEach(db, unfiledFrom), pushChanges(householdId, { collectionIds: unfiledFrom, gone: owed })]);
+  return { unfiledFrom, staleCollectionIds, household };
 }
 
 // --- §6.5 toggleHouseholdRecipeFavorite ---------------------------------
@@ -522,27 +554,36 @@ export async function unboxRecipe(db: Kysely<DB>, householdId: string, recipeId:
 /** Flip the household-shared favorite flag on a boxed recipe. Returns `{ favorite }`. */
 export const toggleHouseholdRecipeFavorite = createServerFn({ method: "POST" })
   .validator((data: { recipeId: string }) => ({ recipeId: validateRecipeId(data?.recipeId) }))
-  .handler(async ({ data }): Promise<{ favorite: boolean }> => {
+  .handler(async ({ data }): Promise<{ favorite: boolean; household: HouseholdSync }> => {
     const { getDb } = await import("#/lib/db");
-    const { sql } = await import("kysely");
     const { assertMember } = await import("./authz");
     const { did, householdId } = await activeContext();
     await assertMember(did, householdId);
+    return await flipFavorite(getDb(), householdId, data.recipeId);
+  });
 
-    const updated = await getDb()
+/** The body of `toggleHouseholdRecipeFavorite`, callable by an already-authorized server-side caller. */
+export async function flipFavorite(db: Kysely<DB>, householdId: string, recipeId: string): Promise<{ favorite: boolean; household: HouseholdSync }> {
+  const { sql } = await import("kysely");
+  const { markBoxStale, pushRecipes } = await import("./household/box-sync");
+
+  const { favorite } = await db.transaction().execute(async (trx) => {
+    const updated = await trx
       .updateTable("household_recipe")
       .set({
         favorite: sql`not favorite`,
         favorited_at: sql`case when not favorite then now() else null end`,
       })
       .where("household_id", "=", householdId)
-      .where("recipe_id", "=", data.recipeId)
+      .where("recipe_id", "=", recipeId)
       .returning("favorite")
       .executeTakeFirst();
-
     if (!updated) throw new Error("Recipe is not in this household's box.");
-    return { favorite: updated.favorite };
+    await markBoxStale(trx, [recipeId], householdId);
+    return updated;
   });
+  return { favorite, household: await pushRecipes(householdId, [recipeId]) };
+}
 
 // --- §6.6 upsertHouseholdRecipeNote -------------------------------------
 
@@ -557,40 +598,53 @@ export const upsertHouseholdRecipeNote = createServerFn({ method: "POST" })
     if (body.length > 10000) throw new Error("Note is too long.");
     return { recipeId, body };
   })
-  .handler(async ({ data }): Promise<HouseholdRecipeNoteView | null> => {
+  .handler(async ({ data }): Promise<{ note: HouseholdRecipeNoteView | null; household: HouseholdSync }> => {
     const { getDb } = await import("#/lib/db");
-    const { sql } = await import("kysely");
     const { assertMember } = await import("./authz");
     const { did, householdId } = await activeContext();
     await assertMember(did, householdId);
-    const db = getDb();
+    return await writeSharedNote(getDb(), did, householdId, data.recipeId, data.body.trim());
+  });
 
+/** The body of `upsertHouseholdRecipeNote`, callable by an already-authorized server-side caller. */
+export async function writeSharedNote(
+  db: Kysely<DB>,
+  did: string,
+  householdId: string,
+  recipeId: string,
+  body: string,
+): Promise<{ note: HouseholdRecipeNoteView | null; household: HouseholdSync }> {
+  const { sql } = await import("kysely");
+  const { markBoxStale, pushRecipes } = await import("./household/box-sync");
+
+  const note = await db.transaction().execute(async (trx): Promise<HouseholdRecipeNoteView | null> => {
     // The note references the box row (composite FK); require it to exist so a
-    // note can't outlive its recipe or attach to an unboxed one.
-    const boxed = await db.selectFrom("household_recipe").select("recipe_id").where("household_id", "=", householdId).where("recipe_id", "=", data.recipeId).executeTakeFirst();
+    // note can't outlive its recipe or attach to an unboxed one. Locked, because
+    // the note is part of the record that row stands for.
+    const boxed = await trx
+      .selectFrom("household_recipe")
+      .select("recipe_id")
+      .where("household_id", "=", householdId)
+      .where("recipe_id", "=", recipeId)
+      .forUpdate()
+      .executeTakeFirst();
     if (!boxed) throw new Error("Recipe is not in this household's box.");
+    await markBoxStale(trx, [recipeId], householdId);
 
-    const body = data.body.trim();
     if (body === "") {
-      await db.deleteFrom("household_recipe_note").where("household_id", "=", householdId).where("recipe_id", "=", data.recipeId).execute();
+      await trx.deleteFrom("household_recipe_note").where("household_id", "=", householdId).where("recipe_id", "=", recipeId).execute();
       return null;
     }
-
-    const saved = await db
+    const saved = await trx
       .insertInto("household_recipe_note")
-      .values({ household_id: householdId, recipe_id: data.recipeId, author_did: did, body })
-      .onConflict((oc) =>
-        oc.columns(["household_id", "recipe_id"]).doUpdateSet({
-          body,
-          author_did: did,
-          updated_at: sql`now()`,
-        }),
-      )
+      .values({ household_id: householdId, recipe_id: recipeId, author_did: did, body })
+      .onConflict((oc) => oc.columns(["household_id", "recipe_id"]).doUpdateSet({ body, author_did: did, updated_at: sql`now()` }))
       .returning(["body", "updated_at"])
       .executeTakeFirstOrThrow();
-
     return { body: saved.body, updatedAt: new Date(saved.updated_at).toISOString() };
   });
+  return { note, household: await pushRecipes(householdId, [recipeId]) };
+}
 
 // --- §6.7 searchGlobalRecipes -------------------------------------------
 

@@ -3,7 +3,7 @@ import { EmptyState } from "#/components/ui/patterns";
 import { type DragEventHandler, type ReactNode, useMemo, useState } from "react";
 import { Link, useRouteContext } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { EyeOff, FolderLock, Plus, Star, Unlink, UtensilsCrossed } from "lucide-react";
+import { FolderLock, Plus, Star, Unlink, UtensilsCrossed } from "lucide-react";
 import { type HouseholdRecipeRow, reorderCollectionRecipesMutation } from "#/lib/api";
 import { useIsOnline } from "#/lib/offline/use-online";
 import { Button } from "#/components/ui/button";
@@ -20,14 +20,15 @@ import { cn } from "#/lib/utils";
 import { RecipeSlat, RecipeSlatAction, RecipeSlatAside, RecipeSlatBody, RecipeSlatDetail, RecipeSlatList, RecipeSlatMeta, RecipeSlatTitle } from "./RecipeSlat";
 import { SourceIcon } from "./SourceIcon";
 import { Img } from "../ui/img";
+import { VisibilityGlyph } from "#/components/ui/visibility-badge";
 
 /**
  * The recipe box ledger — now a **scoped** ledger (collections plan §7).
  *
  * What used to live in this file and no longer does: a `sort` dropdown and a "My
  * recipes" lock-chip. Both were subsumed by the collections tree's smart rows
- * (§2.2) — the chip was an unpublished-only filter under a misleading name, and
- * the sort was three options where the tree now offers four scopes plus every
+ * (§2.2) — the chip was a publish-state filter under a misleading name, and
+ * the sort was three options where the tree now offers a row per scope plus every
  * collection the household has made. Sorting *within* a scope is deliberately
  * deferred (§2.2): a collection's order is manual and is the published array
  * order, so a sort control over it would have to mean "look, don't touch", and
@@ -108,7 +109,7 @@ export function RecipeLedger({
   const { householdId } = useRouteContext({ from: "/household/recipes" });
   const queryClient = useQueryClient();
   const online = useIsOnline();
-  const { notifyStale } = useStaleToast(householdId);
+  const { notifySync } = useStaleToast(householdId);
   const reorder = useMutation({
     ...reorderCollectionRecipesMutation(queryClient, householdId),
     // The order IS the published array order (§2.6), so a reorder re-puts — and
@@ -117,7 +118,7 @@ export function RecipeLedger({
     // navigation away from the scope that made it (query-core drops per-call
     // callbacks once the observer has no listeners).
     onSuccess: (result) => {
-      if (result.stale && collection) notifyStale(collection);
+      if (collection) notifySync(collection, result);
     },
   });
 
@@ -376,7 +377,7 @@ function LedgerRow({
         <RecipeSlatBody>
           <RecipeSlatTitle>
             <span className="truncate">{row.title}</span>
-            {row.unpublished && <EyeOff className="size-3 shrink-0 text-muted-foreground" aria-label="Private — not published" />}
+            <VisibilityGlyph visibility={row.visibility} edited={row.edited} pending={row.pending} />
             {row.favorite && <Star className="size-3 shrink-0 fill-primary text-primary" aria-label="Favorited" />}
             {row.unavailable && <Unlink className="size-3 shrink-0 text-muted-foreground" aria-label="Source no longer available" />}
           </RecipeSlatTitle>

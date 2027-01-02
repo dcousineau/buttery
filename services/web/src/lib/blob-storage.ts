@@ -196,11 +196,17 @@ export async function presignDownload(key: string): Promise<string> {
  * request claimed.
  */
 export async function headBlob(key: string): Promise<{ size: number; mime: string } | null> {
+  return statBlob(key).catch(() => null);
+}
+
+/** {@link headBlob} that throws when the bucket can't say, for a caller that must not read that as "not there". */
+export async function statBlob(key: string): Promise<{ size: number; mime: string } | null> {
   try {
     const res = await getBlobClient().send(new HeadObjectCommand({ Bucket: getBucket(), Key: key }));
     return { size: res.ContentLength ?? 0, mime: res.ContentType ?? "" };
-  } catch {
-    return null;
+  } catch (err) {
+    if ((err as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode === 404) return null;
+    throw err;
   }
 }
 

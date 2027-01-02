@@ -132,10 +132,20 @@ export interface Household {
   created_at: Generated<Timestamp>;
   created_by_did: string;
   deleted_at: Timestamp | null;
+  group_handle: string | null;
   id: string;
   name: string;
   settings: Generated<Json>;
   updated_at: Generated<Timestamp>;
+}
+
+export interface HouseholdGroup {
+  authorized_by_did: string;
+  created_at: Generated<Timestamp>;
+  group_did: string;
+  host: string;
+  household_id: string;
+  state: Generated<string>;
 }
 
 export interface HouseholdInvite {
@@ -178,7 +188,19 @@ export interface HouseholdRecipe {
   favorite: Generated<boolean>;
   favorited_at: Timestamp | null;
   household_id: string;
+  /**
+   * recipes.buttery.savedRecipe#recipe: { name?, text?, ingredients?: string[], instructions?: string[], embed?, prepTime?, cookTime?, totalTime?, recipeYield?, keywords?: string[], nutrition?, cookingMethod?, recipeCuisine?, recipeCategory?, suitableForDiet?: string[], attribution? }
+   */
+  overrides: Json | null;
+  publish_state: Generated<string>;
   recipe_id: string;
+  record_cid: string | null;
+  rkey: string | null;
+  /**
+   * { objectKey: string, blob: { $type: 'blob', ref: { $link: string }, mimeType: string, size: number } }
+   */
+  space_image: Json | null;
+  space_revision: Generated<number>;
 }
 
 export interface HouseholdRecipeMeta {
@@ -197,6 +219,14 @@ export interface HouseholdRecipeNote {
   household_id: string;
   recipe_id: string;
   updated_at: Generated<Timestamp>;
+}
+
+export interface HouseholdSpacePendingDelete {
+  collection: string;
+  created_at: Generated<Timestamp>;
+  household_id: string;
+  id: string;
+  rkey: string;
 }
 
 export interface MealPlanEntry {
@@ -268,12 +298,15 @@ export interface RecipeCollection {
   id: string;
   name: string;
   position: number;
+  publish_state: Generated<string>;
   published_at: Timestamp | null;
   published_by_did: string | null;
   record_created_at: Timestamp | null;
   record_stale: Generated<boolean>;
   rev: string | null;
   rkey: string | null;
+  space_cid: string | null;
+  space_revision: Generated<number>;
   updated_at: Generated<Timestamp>;
   uri: string | null;
 }
@@ -481,12 +514,14 @@ export interface DB {
   grocery_item: GroceryItem;
   grocery_item_source: GroceryItemSource;
   household: Household;
+  household_group: HouseholdGroup;
   household_invite: HouseholdInvite;
   household_member: HouseholdMember;
   household_preference: HouseholdPreference;
   household_recipe: HouseholdRecipe;
   household_recipe_meta: HouseholdRecipeMeta;
   household_recipe_note: HouseholdRecipeNote;
+  household_space_pending_delete: HouseholdSpacePendingDelete;
   meal_plan_entry: MealPlanEntry;
   recipe: Recipe;
   recipe_attribution: RecipeAttribution;

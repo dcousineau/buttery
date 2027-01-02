@@ -26,10 +26,10 @@ function Landing({ onNavigate }) {
           </h1>
           <p style={{ marginTop: "1.25rem", maxWidth: "36rem", fontSize: "var(--text-lg)", color: "var(--muted-foreground)" }}>
             <strong style={{ color: "var(--foreground)" }}>but·ter·y</strong> <em>(noun)</em> — a pantry; a room where the good stuff is kept. Buttery keeps your recipes on your own
-            atproto account, ready to share with friends — and big and bright on the counter while you cook.
+            Atmosphere account, ready to share with friends — and big and bright on the counter while you cook.
           </p>
           <div style={{ marginTop: "1.5rem", display: "flex", flexWrap: "wrap", gap: 12 }}>
-            <Button size="lg" onClick={() => onNavigate("login")}>Sign in with atproto</Button>
+            <Button size="lg" onClick={() => onNavigate("login")}>Sign in with Atmosphere</Button>
             <Button size="lg" variant="outline" as="a" href="#features">What's cooking</Button>
           </div>
         </div>
@@ -85,7 +85,7 @@ function Landing({ onNavigate }) {
           <FeatureCard icon="shopping-basket" title="Shopping lists" blurb="Pick recipes, get one consolidated list for the store." />
           <FeatureCard icon="calendar-range" title="Meal planner" blurb="Lay the week out on the table before it starts." />
           <FeatureCard icon="dices" title="Randomizer" blurb="Can't decide? Roll the dice, dinner picks itself." />
-          <FeatureCard icon="book-open-text" title="Yours, portably" blurb="Recipes live in your PDS as atproto records. Leave anytime and take the whole pantry." />
+          <FeatureCard icon="book-open-text" title="Yours, portably" blurb="Recipes live in your own Atmosphere account. Leave anytime and take the whole pantry." />
         </div>
       </section>
     </div>

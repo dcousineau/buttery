@@ -97,8 +97,8 @@ async function reset(): Promise<void> {
   await db
     .insertInto("recipe")
     .values([
-      { id: R1, origin: "local", visibility: "private", name: "Shakshuka" },
-      { id: R2, origin: "local", visibility: "private", name: "Dal Tadka" },
+      { id: R1, origin: "local", visibility: "draft", name: "Shakshuka" },
+      { id: R2, origin: "local", visibility: "draft", name: "Dal Tadka" },
     ])
     .execute();
 }
@@ -212,7 +212,6 @@ describeDb("persistRecipeDraft writes the dedupe keys (§6.6 writer 1)", () => {
         record: draft,
         attribution: attributionFor("https://www.Smitten-Kitchen.com/roast/?utm_source=nl"),
         sourceUrl: "https://www.Smitten-Kitchen.com/roast/?utm_source=nl",
-        visibility: "private",
       },
     );
     expect(result.status).toBe("ok");
@@ -234,7 +233,6 @@ describeDb("persistRecipeDraft writes the dedupe keys (§6.6 writer 1)", () => {
         record: draft,
         attribution: attributionFor(null, { kind: "publication", title: "Ottolenghi Simple", author: "Yotam Ottolenghi" }),
         sourceUrl: null,
-        visibility: "private",
       },
     );
     expect(result.status).toBe("ok");
@@ -252,7 +250,7 @@ describeDb("persistRecipeDraft writes the dedupe keys (§6.6 writer 1)", () => {
         const result = await write.persistRecipeDraft(
           trx,
           { did: DID, householdId: HH },
-          { record: draft, attribution: attributionFor("https://c.example/x"), sourceUrl: "https://c.example/x", visibility: "private" },
+          { record: draft, attribution: attributionFor("https://c.example/x"), sourceUrl: "https://c.example/x" },
         );
         if (result.status !== "ok") throw new Error("expected ok");
         recipeId = result.recipeId;
@@ -268,13 +266,13 @@ describeDb("persistRecipeDraft writes the dedupe keys (§6.6 writer 1)", () => {
     const result = await write.persistRecipeDraft(
       db!,
       { did: DID, householdId: HH },
-      { record: draft, attribution: attributionFor("https://d.example/x"), sourceUrl: "https://d.example/x", visibility: "private" },
+      { record: draft, attribution: attributionFor("https://d.example/x"), sourceUrl: "https://d.example/x" },
     );
     expect(result.status).toBe("ok");
     if (result.status !== "ok") return;
     created.push(result.recipeId);
 
     const row = await db!.selectFrom("recipe").select(["uri", "visibility"]).where("id", "=", result.recipeId).executeTakeFirstOrThrow();
-    expect(row).toEqual({ uri: null, visibility: "private" });
+    expect(row).toEqual({ uri: null, visibility: "draft" });
   });
 });

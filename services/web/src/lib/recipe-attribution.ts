@@ -42,7 +42,7 @@ export const ATTRIBUTION_FIELDS: Record<AttributionType, AttributionFieldDef[]> 
   original: [],
   person: [
     { key: "name", label: "Name", placeholder: "Deb Perelman", required: true },
-    { key: "url", label: "atproto handle or link", placeholder: "@deb.bsky.social", required: false },
+    { key: "url", label: "Atmosphere handle or link", placeholder: "@deb.bsky.social", required: false },
   ],
   publication: [
     { key: "title", label: "Publication", placeholder: "Bittman's Kitchen Express", required: true },
@@ -119,10 +119,10 @@ export function attributionToState(attr: Record<string, unknown> | null | undefi
   const type = entry[0];
   const values: Record<string, string> = {};
   for (const f of ATTRIBUTION_FIELDS[type]) {
-    // Every attribution field is a lexicon string. A non-string here means the
-    // record is malformed, and inventing `[object Object]` for it helps nobody.
+    // A lexicon string, or an integer for a page. Anything else means the record
+    // is malformed, and inventing `[object Object]` for it helps nobody.
     const v = attr[f.key];
-    if (typeof v === "string") values[f.key] = v;
+    if (typeof v === "string" || typeof v === "number") values[f.key] = String(v);
   }
   return { type, values, license: typeof attr.license === "string" ? attr.license : "" };
 }

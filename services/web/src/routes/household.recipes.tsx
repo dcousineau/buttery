@@ -43,7 +43,7 @@ import { seo } from "#/lib/seo";
  * default and toggled from the ledger's filter bar. What the ledger shows is
  * **URL state**, on this layout route so that it survives selecting a recipe:
  *
- * - `?scope=mine|favorites|recent|unpublished` — the smart rows. Absent means
+ * - `?scope=mine|recent|favorites|drafts|household|public` — the smart rows. Absent means
  *   `mine`, the whole box A–Z, so the landing view has exactly one spelling.
  * - `?c=<collectionId>` — a collection, and it wins when both are present.
  *
@@ -134,10 +134,11 @@ function RecipesLayoutColumns({ householdId }: { householdId: string }) {
   // offers the same swap as the detail pane's bar.
   const { replaces } = useSearch({ strict: false });
 
-  // The full-page create form (`/household/recipes/new`) renders full width — the
-  // ledger + column + picker are suppressed for it (plan §A5: the form is a full page).
+  // The full-page form (`/household/recipes/new`, `/household/recipes/$id/edit`)
+  // renders full width — the ledger + column + picker are suppressed for it (plan
+  // §A5: the form is a full page).
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const onNewForm = pathname.endsWith("/recipes/new");
+  const onForm = /\/recipes\/(new|[^/]+\/edit)$/.test(pathname);
 
   // One resolver for both columns: the tree's highlight and the ledger's rows
   // are the same decision, and two copies of it would drift.
@@ -149,26 +150,30 @@ function RecipesLayoutColumns({ householdId }: { householdId: string }) {
   const [query, setQuery] = useState("");
 
   return (
-    <SplitView
-      selected={hasSelection}
-      detailOnly={onNewForm}
-      rail={<CollectionsColumn id={COLLECTIONS_PANEL_ID} householdId={householdId} open={collectionsColumn.open} />}
-      list={
-        <RecipeLedger
-          recipes={recipes}
-          scope={scope}
-          selectedId={selectedId}
-          query={query}
-          onQueryChange={setQuery}
-          onAdd={openAddChooser}
-          collectionsOpen={collectionsColumn.open}
-          onToggleCollections={collectionsColumn.toggle}
-          collectionsPanelId={COLLECTIONS_PANEL_ID}
-          lead={notInBox ? <NotInBoxLedgerItem householdId={householdId} recipe={notInBox} replaces={replaces} /> : undefined}
-          className="min-h-0 w-full flex-1"
-        />
-      }
-      detail={<Outlet />}
-    />
+    <>
+      {/* On a recipe, the recipe is the heading. */}
+      {onForm || hasSelection ? null : <h1 className="sr-only">Recipes</h1>}
+      <SplitView
+        selected={hasSelection}
+        detailOnly={onForm}
+        rail={<CollectionsColumn id={COLLECTIONS_PANEL_ID} householdId={householdId} open={collectionsColumn.open} />}
+        list={
+          <RecipeLedger
+            recipes={recipes}
+            scope={scope}
+            selectedId={selectedId}
+            query={query}
+            onQueryChange={setQuery}
+            onAdd={openAddChooser}
+            collectionsOpen={collectionsColumn.open}
+            onToggleCollections={collectionsColumn.toggle}
+            collectionsPanelId={COLLECTIONS_PANEL_ID}
+            lead={notInBox ? <NotInBoxLedgerItem householdId={householdId} recipe={notInBox} replaces={replaces} /> : undefined}
+            className="min-h-0 w-full flex-1"
+          />
+        }
+        detail={<Outlet />}
+      />
+    </>
   );
 }

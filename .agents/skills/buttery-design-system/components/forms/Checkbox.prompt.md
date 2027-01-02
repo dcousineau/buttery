@@ -2,7 +2,7 @@ Checkboxes and checklist rows — the highest-traffic control in Buttery (ingred
 
 ```jsx
 {/* dense form use */}
-<Field orientation="horizontal"><Checkbox id="pub" /><FieldLabel htmlFor="pub">Publish to atproto</FieldLabel></Field>
+<Field orientation="horizontal"><Checkbox id="pub" /><FieldLabel htmlFor="pub">Publish to the Atmosphere</FieldLabel></Field>
 
 {/* shopping list */}
 <CheckboxRow size="lg" checked={done} onCheckedChange={setDone} meta="2 cups">Medium-grind cornmeal</CheckboxRow>

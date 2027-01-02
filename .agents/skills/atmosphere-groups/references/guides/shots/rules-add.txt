@@ -1,0 +1,11 @@
+- dialog "Add a rule":
+  - heading "Add a rule" [level=2]
+  - button "Close": ×
+  - text: Rule
+  - textbox "Rule":
+    - /placeholder: Be kind
+    - text: Ride with lights after dark
+  - text: What it means (optional)
+  - textbox "What it means (optional)": Front and back lights on from sunset, every ride.
+  - button "Cancel"
+  - button "Add"

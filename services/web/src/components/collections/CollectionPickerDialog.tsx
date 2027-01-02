@@ -4,6 +4,7 @@ import { Button } from "#/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "#/components/ui/dialog";
 import { CollectionCheckRow } from "./CollectionCheckRow";
 import { useFileRecipe } from "./use-file-recipe";
+import type { RecipeVisibility } from "#/lib/recipes/visibility";
 
 /**
  * "Which collections does this recipe belong in?" — the desktop filing surface (§7).
@@ -19,7 +20,7 @@ import { useFileRecipe } from "./use-file-recipe";
  * work, so a checked collection takes the butter fill rather than the checklist's
  * strike-through (see `ui/checkbox.tsx`).
  *
- * **Blocked rows.** A published collection may not hold an unpublished recipe
+ * **Blocked rows.** A published collection may only hold public recipes
  * (§2.4); the server's preflight refuses it, so the row refuses it here too
  * rather than letting someone discover the rule by failure — and offers
  * "Publish recipe & add", which does both in one call (§5). Both the row and the
@@ -32,15 +33,15 @@ export function CollectionPickerDialog({
   householdId,
   recipeId,
   recipeTitle,
-  recipeUnpublished,
+  recipeVisibility,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   householdId: string;
   recipeId: string;
   recipeTitle: string;
-  /** A private draft with no atproto record; blocked from published collections. */
-  recipeUnpublished: boolean;
+  /** Anything but `public` is blocked from published collections (§2.4). */
+  recipeVisibility: RecipeVisibility;
 }) {
   const { collections, disabledHint, publishingId, publishAndAdd, reauthOpen, setReauthOpen, toggle } = useFileRecipe(householdId, recipeId, recipeTitle);
 
@@ -67,7 +68,7 @@ export function CollectionPickerDialog({
                   key={collection.id}
                   collection={collection}
                   filed={filed}
-                  blocked={!filed && recipeUnpublished && collection.publishedAt != null}
+                  blocked={!filed && recipeVisibility !== "public" && collection.publishedAt != null}
                   size="sm"
                   disabledHint={disabledHint}
                   onToggle={(checked) => toggle(collection, checked)}

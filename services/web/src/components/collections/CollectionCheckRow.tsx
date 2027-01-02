@@ -1,4 +1,4 @@
-import { EyeOff } from "lucide-react";
+import { Globe } from "lucide-react";
 import type { CollectionSummary } from "#/lib/api";
 import { Button } from "#/components/ui/button";
 import { CheckboxRow } from "#/components/ui/checkbox";
@@ -10,7 +10,7 @@ import { cn } from "#/lib/utils";
  *
  * It exists because both surfaces answer the same question ("which collections does
  * this recipe belong in?") and both have to refuse the same case: a published
- * collection may not hold a private recipe (§2.4). That refusal is the row
+ * collection may only hold public recipes (§2.4). That refusal is the row
  * "Publish recipe & add" hangs off, and two copies of it would mean two places
  * to keep that in step. One row, one place.
  *
@@ -20,7 +20,7 @@ import { cn } from "#/lib/utils";
  *
  * ## The blocked row and its escape hatch (§2.4)
  *
- * A private recipe cannot go on a published collection, because the record would
+ * Only a public recipe can go on a published collection, because the record would
  * point at something nobody else can read. The rule is real and the server
  * enforces it — but the answer is almost always "then publish the recipe", so
  * the row offers to do both in one call rather than sending someone to the
@@ -34,7 +34,7 @@ import { cn } from "#/lib/utils";
 export function CollectionCheckRow({
   collection,
   filed,
-  /** A private recipe against a published collection — the §2.4 refusal. */
+  /** A recipe that is not public against a published collection — the §2.4 refusal. */
   blocked,
   size,
   disabledHint,
@@ -62,10 +62,10 @@ export function CollectionCheckRow({
           size === "sm" ? "px-2.5 py-2" : "min-h-11 px-3 py-2.5",
         )}
       >
-        <EyeOff className="size-4 shrink-0" aria-hidden="true" />
+        <Globe className="size-4 shrink-0" aria-hidden="true" />
         <span className="min-w-0 flex-1">
           <span className="block truncate font-semibold">{collection.name}</span>
-          <span className="block text-xs">Published collection — a private recipe can’t go on it.</span>
+          <span className="block text-xs">Public collection — only public recipes can go on it.</span>
         </span>
         {onPublishAndAdd && (
           <Button

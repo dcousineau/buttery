@@ -10,8 +10,8 @@ export default function Footer() {
       <div className="gingham-band" aria-hidden="true" />
       <div className="border-t-2 border-border bg-card px-4 pt-8 pb-12 text-muted-foreground">
         <div className="page-wrap flex flex-col items-center justify-between gap-3 text-center sm:flex-row sm:text-left">
-          <p className="m-0 text-sm">&copy; {year} Buttery — a household recipe box and meal planner on atproto.</p>
-          <nav className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-sm font-semibold">
+          <p className="m-0 text-sm">&copy; {year} Buttery — a household recipe box and meal planner on the Atmosphere.</p>
+          <nav aria-label="Footer" className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-sm font-semibold *:inline-flex *:min-h-6 *:items-center">
             <Link to="/tip-jar" className="hover:text-foreground">
               Tip Jar
             </Link>

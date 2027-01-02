@@ -1,5 +1,5 @@
 import { Page, Container, Stack } from "#/components/ui/layout";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { Check, Users } from "lucide-react";
 import { listMyHouseholds } from "#/lib/api";
@@ -59,6 +59,7 @@ function PickerPage() {
 
 function PickerCard({ household }: { household: HouseholdSummary }) {
   const navigate = useNavigate();
+  const nameId = useId();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -87,7 +88,7 @@ function PickerCard({ household }: { household: HouseholdSummary }) {
       <CardContent className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="m-0 flex items-center gap-2 text-base font-bold text-foreground">
-            {household.name}
+            <span id={nameId}>{household.name}</span>
             <Badge variant={household.role === "owner" ? "secondary" : "outline"}>{household.role}</Badge>
           </p>
           <p className="m-0 flex items-center gap-1 text-sm text-muted-foreground">
@@ -100,7 +101,7 @@ function PickerCard({ household }: { household: HouseholdSummary }) {
             </p>
           ) : null}
         </div>
-        <Button onClick={onChoose} disabled={pending}>
+        <Button onClick={onChoose} pending={pending} aria-describedby={nameId}>
           {pending ? <Spinner data-icon="inline-start" /> : <Check data-icon="inline-start" aria-hidden="true" />}
           Enter
         </Button>

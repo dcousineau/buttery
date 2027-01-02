@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { BookOpenText, Clock, EyeOff, Star } from "lucide-react";
+import { BookOpenText, Clock, CloudOff, Globe, House, Star } from "lucide-react";
 import {
   addRecipesToCollectionMutation,
   type CollectionSummary,
@@ -40,8 +40,9 @@ import { DEFAULT_SCOPE, resolveScope, SMART_SCOPE_LABELS, SMART_SCOPES, type Sma
  * refetch-on-reconnect and prefix invalidation for free (offline plan §4.1).
  *
  * The **smart rows replace the ledger's sort dropdown and its old "My recipes"
- * lock-chip** (§2.2). That chip was an unpublished-only filter wearing the wrong
- * name; "Unpublished" here is the same filter, honestly labelled.
+ * lock-chip** (§2.2). That chip was a filter on publish state wearing the wrong
+ * name; "Drafts", "Household only" and "Public" here are that filter, one row per
+ * state.
  *
  * ## Two drags land here, and they are not the same drag (§7)
  *
@@ -70,7 +71,9 @@ const SMART_ICONS: Record<SmartScope, typeof BookOpenText> = {
   mine: BookOpenText,
   recent: Clock,
   favorites: Star,
-  unpublished: EyeOff,
+  drafts: CloudOff,
+  household: House,
+  public: Globe,
 };
 
 export function CollectionsTree({ householdId, onNavigate, className }: { householdId: string; onNavigate?: () => void; className?: string }) {
@@ -83,7 +86,7 @@ export function CollectionsTree({ householdId, onNavigate, className }: { househ
   const { pushToast } = useRecipesView();
   const reorder = useMutation(reorderCollectionsMutation(queryClient, householdId));
   const file = useMutation(addRecipesToCollectionMutation(queryClient, householdId));
-  const { notifyStale } = useStaleToast(householdId);
+  const { notifySync, notifyHousehold } = useStaleToast(householdId);
 
   /**
    * Which collection the edit dialog is on — an **id**, resolved back to the
@@ -126,9 +129,10 @@ export function CollectionsTree({ householdId, onNavigate, className }: { househ
   async function onCreate(name: string) {
     setCreating(true);
     try {
-      const created = await createCollection({ name });
+      const { collection, household } = await createCollection({ name });
       await queryClient.invalidateQueries({ queryKey: keys.household.collections(householdId) });
-      await navigate({ to: "/household/recipes", search: { c: created.id } });
+      await navigate({ to: "/household/recipes", search: { c: collection.id } });
+      notifyHousehold(household);
       onNavigate?.();
     } catch {
       pushToast("That collection didn't save. Try again.");
@@ -170,13 +174,12 @@ export function CollectionsTree({ householdId, onNavigate, className }: { househ
       const result = await file.mutateAsync({ collectionId: collection.id, recipeIds: [recipeId] });
       if (result.ok) {
         pushToast(`Filed in ${collection.name}`);
-        // Filed here, but the publisher's copy of the collection is behind (§5). The
-        // "Publish recipe & add" combo is deliberately not offered on a drop:
+        notifySync(collection, result);
+        // The "Publish recipe & add" combo is deliberately not offered on a drop:
         // making a recipe public is a decision, and a drag is not the gesture to
         // take it with — the picker and the sheets ask properly.
-        if (result.stale) notifyStale(collection);
       } else if (result.reason === "recipes_unpublished") {
-        pushToast(`${collection.name} is published, so it can only hold published recipes.`);
+        pushToast(`${collection.name} is published, so it can only hold public recipes.`);
       } else {
         pushToast("That didn't file. Try again.");
       }
@@ -190,7 +193,7 @@ export function CollectionsTree({ householdId, onNavigate, className }: { househ
       {/* Matches the ledger's filter-bar box exactly (same padding, same 30px
         control row) so the two column heads line up across the divider. */}
       <div className="flex flex-none items-center border-b-2 border-border bg-card px-2.5 py-2">
-        <h2 className="m-0 flex h-[30px] items-center text-[0.6875rem] font-bold tracking-[0.06em] text-muted-foreground uppercase">Collections</h2>
+        <h2 className="m-0 flex h-[30px] items-center touch:h-(--control-h-touch) text-[0.6875rem] font-bold tracking-[0.06em] text-muted-foreground uppercase">Collections</h2>
       </div>
 
       <nav aria-label="Recipe collections" className="min-h-0 flex-1 overflow-auto py-1">

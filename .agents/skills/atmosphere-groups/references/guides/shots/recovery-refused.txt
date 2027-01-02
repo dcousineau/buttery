@@ -1,0 +1,17 @@
+- dialog "Add a recovery key":
+  - heading "Add a recovery key" [level=2]
+  - button "Close": ×
+  - paragraph: A key you hold. With it you can recover the group, or move it, without this host.
+  - paragraph:
+    - text: No key yet? Make one in a terminal with
+    - link "goat":
+    - text: . Paste the public key it prints here, and keep the secret key somewhere safe.
+  - code: goat key generate
+  - button "Copy"
+  - text: A key of yours, as a did:key
+  - textbox "A key of yours, as a did:key":
+    - /placeholder: did:key:z…
+    - text: did:key:<key>
+  - paragraph: That isn’t a key this host takes. Use a did:key for secp256k1 or P-256.
+  - button "Cancel"
+  - button "Add"

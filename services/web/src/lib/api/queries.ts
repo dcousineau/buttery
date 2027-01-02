@@ -122,6 +122,18 @@ export function myHouseholdsQuery() {
 }
 
 /**
+ * Whether the household still has to convert to a group, for the banner and the
+ * settings badge every page draws. Offline it keeps the last answer, which is
+ * harmless: it only decides whether to point at settings.
+ */
+export function conversionNudgeQuery(householdId: string) {
+  return queryOptions({
+    queryKey: keys.household.conversion(householdId),
+    queryFn: () => api.getConversionNudge(householdId),
+  });
+}
+
+/**
  * The randomizer pool (meal randomizer plan §4). One entry per distinct
  * filter set — changing a filter is a new key, not a refetch of the same
  * entry, which is exactly what §5.6 wants: the previous draw's result stays

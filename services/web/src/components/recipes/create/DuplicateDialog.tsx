@@ -5,6 +5,8 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogFooter, Di
 import { Button } from "#/components/ui/button";
 import { Spinner } from "#/components/ui/spinner";
 import { addRecipeToHousehold, keys } from "#/lib/api";
+import { householdSyncNotice } from "#/lib/household-sync";
+import { useRecipesView } from "../context";
 
 /**
  * Shown when publishing an imported URL that an existing PUBLIC record already
@@ -18,6 +20,7 @@ export function DuplicateDialog({ open, onOpenChange, existingRecipeId }: { open
   // only renders under `/household/recipes`, whose `beforeLoad` resolved the id
   // the box query on screen is keyed with.
   const { householdId } = useRouteContext({ from: "/household/recipes" });
+  const { pushToast } = useRecipesView();
   const [adding, setAdding] = useState(false);
 
   async function open_() {
@@ -30,7 +33,8 @@ export function DuplicateDialog({ open, onOpenChange, existingRecipeId }: { open
     if (!existingRecipeId) return;
     setAdding(true);
     try {
-      await addRecipeToHousehold(existingRecipeId);
+      const notice = householdSyncNotice((await addRecipeToHousehold(existingRecipeId)).household);
+      if (notice) pushToast(notice, { sticky: true });
       // Same invalidation every other add path does. Without it the ledger —
       // whose loader is `ensureQueryData` and whose observer never unmounts
       // under this layout — keeps the pre-add list until some later refetch,
@@ -47,7 +51,9 @@ export function DuplicateDialog({ open, onOpenChange, existingRecipeId }: { open
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogTitle>Someone already published this one</DialogTitle>
-        <DialogDescription>A public recipe on atproto already credits this page. Rather than publish a duplicate, open it or add the existing one to your box.</DialogDescription>
+        <DialogDescription>
+          A public recipe on the Atmosphere already credits this page. Rather than publish a duplicate, open it or add the existing one to your box.
+        </DialogDescription>
         <DialogFooter className="sm:justify-between">
           <DialogClose render={<Button variant="ghost" disabled={adding} />}>Cancel</DialogClose>
           <div className="flex gap-2">

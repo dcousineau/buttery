@@ -23,7 +23,7 @@ export function siteUrl(): string {
 
 export const DEFAULT_SEO = {
   title: "Buttery",
-  description: "Your recipes, your pantry — kept as portable atproto records you can take anywhere.",
+  description: "Your recipes, your pantry — kept as portable Atmosphere records you can take anywhere.",
   /** Static asset in `services/web/public/`. Replace with your own 1200×630 image. */
   image: "/og-image.png",
 } as const;

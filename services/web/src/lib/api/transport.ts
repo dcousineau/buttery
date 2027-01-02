@@ -83,6 +83,16 @@ import {
   switchActiveHousehold as switchActiveHouseholdFn,
 } from "#/server/household/onboarding";
 import {
+  checkHouseholdHandle as checkHouseholdHandleFn,
+  convertHousehold as convertHouseholdFn,
+  getConversionNudge as getConversionNudgeFn,
+  getHandleDomain as getHandleDomainFn,
+  getHouseholdAccount as getHouseholdAccountFn,
+  joinHouseholdGroup as joinHouseholdGroupFn,
+  reconnectHouseholdAccount as reconnectHouseholdAccountFn,
+  retryHouseholdSync as retryHouseholdSyncFn,
+} from "#/server/household/account";
+import {
   createHousehold as createHouseholdFn,
   deleteHousehold as deleteHouseholdFn,
   listMyHouseholds as listMyHouseholdsFn,
@@ -108,6 +118,7 @@ import { dismissInviteNudge as dismissInviteNudgeFn, getHouseholdNudges as getHo
 import { clearPendingInvite as clearPendingInviteFn, errorMessage as errorMessage_, stashPendingInvite as stashPendingInviteFn } from "#/server/household/pending-invite";
 import { getRandomizerPool as getRandomizerPoolFn } from "#/server/randomizer";
 import { getRecipe as getRecipeFn, listRecentRecipes as listRecentRecipesFn } from "#/server/recipes";
+import { getRecipeProtocolPayload as getRecipeProtocolPayloadFn } from "#/server/recipe-protocol-debug";
 import {
   getRecipeDebugPayload as getRecipeDebugPayloadFn,
   triggerEnrichPayload as triggerEnrichPayloadFn,
@@ -116,8 +127,11 @@ import {
 import {
   copyRemoteImage as copyRemoteImageFn,
   createRecipeImageUpload as createRecipeImageUploadFn,
+  getRecipeForEdit as getRecipeForEditFn,
   publishRecipe as publishRecipeFn,
+  saveDraftToHousehold as saveDraftToHouseholdFn,
   saveRecipe as saveRecipeFn,
+  updateRecipe as updateRecipeFn,
 } from "#/server/recipes-write";
 import { getImportPrefill as getImportPrefillFn, scrapeRecipe as scrapeRecipeFn, submitImport as submitImportFn } from "#/server/recipe-scrape";
 import type { CommitChunkInput, ComparisonInput, FailImportSessionInput, FinalizeInput, OpenImportSessionInput, ProbeInput } from "#/server/recipe-import";
@@ -132,6 +146,8 @@ import {
 
 import type {
   CollectionSummary,
+  CollectionSync,
+  ConversionNudge,
   CopiedWeek,
   CreatedPlanEntry,
   GlobalRecipeResult,
@@ -140,12 +156,16 @@ import type {
   GroceryItemPatch,
   GroceryPreview,
   GroceryPreviewInput,
+  HandleCheck,
+  HouseholdAccountView,
+  RecipeForEdit,
   HouseholdMemberView,
   HouseholdNudges,
   HouseholdPreferences,
   HouseholdRecipeDetail,
   HouseholdRecipeNoteView,
   HouseholdRecipeRow,
+  HouseholdSync,
   HouseholdSummary,
   InvitePreview,
   InviteSummary,
@@ -183,11 +203,11 @@ export function getHouseholdRecipe(recipeId: string): Promise<HouseholdRecipeDet
   return getHouseholdRecipeFn({ data: { recipeId } });
 }
 
-export function addRecipeToHousehold(recipeId: string): Promise<{ ok: true }> {
+export function addRecipeToHousehold(recipeId: string): Promise<{ household: HouseholdSync }> {
   return addRecipeToHouseholdFn({ data: { recipeId } });
 }
 
-export function removeRecipeFromHousehold(recipeId: string): Promise<{ ok: true }> {
+export function removeRecipeFromHousehold(recipeId: string): Promise<{ household: HouseholdSync }> {
   return removeRecipeFromHouseholdFn({ data: { recipeId } });
 }
 
@@ -196,11 +216,11 @@ export function removeRecipeFromHousehold(recipeId: string): Promise<{ ok: true 
  * flips twice. That is why it stays online-only in M1 and why M2 replaces it
  * with an absolute `setHouseholdRecipeFavorite({ recipeId, favorite })` (§5.2).
  */
-export function toggleHouseholdRecipeFavorite(recipeId: string): Promise<{ favorite: boolean }> {
+export function toggleHouseholdRecipeFavorite(recipeId: string): Promise<{ favorite: boolean; household: HouseholdSync }> {
   return toggleHouseholdRecipeFavoriteFn({ data: { recipeId } });
 }
 
-export function upsertHouseholdRecipeNote(input: { recipeId: string; body: string }): Promise<HouseholdRecipeNoteView | null> {
+export function upsertHouseholdRecipeNote(input: { recipeId: string; body: string }): Promise<{ note: HouseholdRecipeNoteView | null; household: HouseholdSync }> {
   return upsertHouseholdRecipeNoteFn({ data: input });
 }
 
@@ -227,17 +247,16 @@ export function listCollections(): Promise<CollectionSummary[]> {
   return listCollectionsFn();
 }
 
-export function createCollection(input: { name: string; description?: string }): Promise<CollectionSummary> {
+export function createCollection(input: { name: string; description?: string }): Promise<{ collection: CollectionSummary; household: HouseholdSync }> {
   return createCollectionFn({ data: input });
 }
 
 /**
- * `stale` rides along on every write that can change a published record: the
- * local save succeeded, the copy on the publisher's PDS did not get updated.
- * Surface it as "Saved — couldn't update @handle's published copy yet" with a
- * retry (`retryCollectionSync`); never as a failed save.
+ * A `CollectionSync` rides along on every edit. The save succeeded; the sync says
+ * whether the collection's records have caught up. Surface it with
+ * `useStaleToast`, never as a failed save.
  */
-export function updateCollection(input: { collectionId: string; name?: string; description?: string | null }): Promise<{ updated: boolean; stale: boolean }> {
+export function updateCollection(input: { collectionId: string; name?: string; description?: string | null }): Promise<{ updated: boolean } & CollectionSync> {
   return updateCollectionFn({ data: input });
 }
 
@@ -245,7 +264,7 @@ export function reorderCollections(orderedIds: string[]): Promise<{ reordered: b
   return reorderCollectionsFn({ data: { orderedIds } });
 }
 
-export function reorderCollectionRecipes(input: { collectionId: string; orderedRecipeIds: string[] }): Promise<{ reordered: boolean; stale: boolean }> {
+export function reorderCollectionRecipes(input: { collectionId: string; orderedRecipeIds: string[] }): Promise<{ reordered: boolean } & CollectionSync> {
   return reorderCollectionRecipesFn({ data: input });
 }
 
@@ -259,11 +278,11 @@ export function addRecipesToCollection(input: { collectionId: string; recipeIds:
   return addRecipesToCollectionFn({ data: input });
 }
 
-export function removeRecipeFromCollection(input: { collectionId: string; recipeId: string }): Promise<{ removed: boolean; stale: boolean }> {
+export function removeRecipeFromCollection(input: { collectionId: string; recipeId: string }): Promise<{ removed: boolean } & CollectionSync> {
   return removeRecipeFromCollectionFn({ data: input });
 }
 
-/** Owner-only. Deletes the PDS record first; a refusal means nothing was deleted. */
+/** Owner-only once published. Deletes the PDS record first; a refusal means nothing was deleted. */
 export function deleteCollection(collectionId: string): Promise<DeleteCollectionResult> {
   return deleteCollectionFn({ data: { collectionId } });
 }
@@ -384,7 +403,7 @@ export function deleteAllGroceryItems(): Promise<{ removed: number }> {
 
 // --- households, members, invites, onboarding ---------------------------
 
-export function requireActiveHousehold(): Promise<{ householdId: string; name: string }> {
+export function requireActiveHousehold(): Promise<{ householdId: string; name: string; hasAccount: boolean }> {
   return requireActiveHouseholdFn();
 }
 
@@ -413,8 +432,8 @@ export function listHouseholdMembers(householdId: string): Promise<HouseholdMemb
   return listHouseholdMembersFn({ data: { householdId } });
 }
 
-export function createHousehold(name: string) {
-  return createHouseholdFn({ data: { name } });
+export function createHousehold(input: { name: string; handle: string; first?: boolean }) {
+  return createHouseholdFn({ data: input });
 }
 
 export function renameHousehold(input: { householdId: string; name: string }) {
@@ -423,6 +442,38 @@ export function renameHousehold(input: { householdId: string; name: string }) {
 
 export function deleteHousehold(householdId: string) {
   return deleteHouseholdFn({ data: { householdId } });
+}
+
+export function getHouseholdAccount(householdId: string): Promise<HouseholdAccountView> {
+  return getHouseholdAccountFn({ data: { householdId } });
+}
+
+export function getConversionNudge(householdId: string): Promise<ConversionNudge> {
+  return getConversionNudgeFn({ data: { householdId } });
+}
+
+export function reconnectHouseholdAccount(householdId: string) {
+  return reconnectHouseholdAccountFn({ data: { householdId } });
+}
+
+export function joinHouseholdGroup(householdId: string) {
+  return joinHouseholdGroupFn({ data: { householdId } });
+}
+
+export function retryHouseholdSync(householdId: string) {
+  return retryHouseholdSyncFn({ data: { householdId } });
+}
+
+export function getHandleDomain(): Promise<string> {
+  return getHandleDomainFn();
+}
+
+export function checkHouseholdHandle(input: { handle: string; orSimilar: boolean; householdId?: string }): Promise<HandleCheck> {
+  return checkHouseholdHandleFn({ data: input });
+}
+
+export function convertHousehold(input: { householdId: string; handle: string }) {
+  return convertHouseholdFn({ data: input });
 }
 
 export function leaveHousehold(householdId: string) {
@@ -516,7 +567,7 @@ export function getRecipe(recipeId: string): Promise<RecipeDetailData | null> {
 // --- recipe-enrichment dev panel (recipe-enrichment plan §10, D16) -------
 //
 // The enrichment VIEW TYPES only. The server fn that used to sit here went with
-// the pinned overlay panel it fed — the devtools Recipe inspector reads the
+// the pinned overlay panel it fed — the devtools Enrichment panel reads the
 // enrichment tables raw through `getRecipeDebug` below, which is the one debug
 // entry point now.
 
@@ -537,6 +588,11 @@ export type { RecipeEnrichmentView, RecipeEnrichmentLabelView } from "#/server/r
 
 export function getRecipeDebug(recipeId: string) {
   return getRecipeDebugPayloadFn({ data: { recipeId } });
+}
+
+/** The devtools "Recipe Protocol" panel's read (`devtools/protocol-types.ts`). Dev-only, like `getRecipeDebug`. */
+export function getRecipeProtocol(recipeId: string) {
+  return getRecipeProtocolPayloadFn({ data: { recipeId } });
 }
 
 /**
@@ -576,6 +632,7 @@ export type { FieldIssue, RecipeRecordInput } from "#/lib/recipe-record";
 
 /** What `saveRecipe` and `publishRecipe` resolve to; `#/lib/publish-feedback` reads it. */
 export type { SaveRecipeResult } from "#/server/recipes-write";
+import type { UpdateRecipeInput, UpdateRecipeResult } from "#/server/recipes-write";
 
 export function saveRecipe(input: SaveRecipeArgs) {
   return saveRecipeFn({ data: input });
@@ -583,6 +640,20 @@ export function saveRecipe(input: SaveRecipeArgs) {
 
 export function publishRecipe(recipeId: string) {
   return publishRecipeFn({ data: { recipeId } });
+}
+
+/** Null when the recipe is not in the box, or is public and so not editable here. */
+export function getRecipeForEdit(recipeId: string): Promise<RecipeForEdit | null> {
+  return getRecipeForEditFn({ data: { recipeId } });
+}
+
+export function updateRecipe(input: UpdateRecipeInput): Promise<UpdateRecipeResult> {
+  return updateRecipeFn({ data: input });
+}
+
+/** Write a draft to the household's space. Public or already there: nothing changes. */
+export function saveDraftToHousehold(recipeId: string): Promise<{ household: HouseholdSync }> {
+  return saveDraftToHouseholdFn({ data: { recipeId } });
 }
 
 /**

@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { redirect } from "@tanstack/react-router";
 import type { Role } from "./errors";
-import type { InvitePreview, InviteSummary } from "#/lib/api/types";
+import type { HouseholdActionResult, InvitePreview, InviteSummary } from "#/lib/api/types";
 
 /**
  * Invite lifecycle server functions (§6, §9): create / revoke / list / preview /
@@ -228,84 +228,21 @@ export const getInvitePreview = createServerFn({ method: "GET" })
 
 /**
  * Accept an invite: join (or revive a prior membership in) the household and set
- * it active. Validates §6.3 steps 1–7 in order, failing closed; the whole
- * mutation is one transaction. Idempotent when already a live member.
- * → `{ householdId, name }`
+ * it active. Validates §6.3 in order, failing closed; see `join.ts`. Idempotent
+ * when already a live member.
  */
 export const acceptInvite = createServerFn({ method: "POST" })
   .validator((data: { token: string }) => ({ token: validateToken(data?.token) }))
-  .handler(async ({ data }): Promise<{ householdId: string; name: string }> => {
-    const { getServerSession, setActiveHousehold } = await import("./session");
-    const { getDb } = await import("#/lib/db");
-    const { sql } = await import("kysely");
+  .handler(async ({ data }): Promise<HouseholdActionResult<{ householdId: string; name: string }>> => {
+    const { getServerSession } = await import("./session");
     const { hashInviteToken } = await import("./invite-token");
-    const { assessInviteForAcceptance } = await import("./invite-assess");
-    const { loadLiveMembership } = await import("../authz");
-    const { InvalidInvite, InviteHouseholdGone } = await import("./errors");
+    const { resolveRefusals } = await import("./group");
+    const { joinByInvite } = await import("./join");
 
     const session = await getServerSession();
-    if (!session?.user.did) throw redirect({ to: "/login" });
-    const did = session.user.did;
-    const sessionId = session.session.id;
-
-    const tokenHash = hashInviteToken(data.token);
-
-    return getDb()
-      .transaction()
-      .execute(async (trx) => {
-        // Step 1: token hashes to an existing invite. Lock the row so a
-        // concurrent accept can't over-consume `uses`.
-        const invite = await trx.selectFrom("household_invite").selectAll().where("token_hash", "=", tokenHash).forUpdate().executeTakeFirst();
-        if (!invite) throw new InvalidInvite();
-
-        // Steps 2–5 (pure, ordered, fail-closed).
-        const problem = assessInviteForAcceptance(invite, did, new Date());
-        if (problem) throw problem;
-
-        // Step 6: parent household must be live.
-        const household = await trx.selectFrom("household").select(["id", "name", "deleted_at"]).where("id", "=", invite.household_id).executeTakeFirst();
-        if (!household || household.deleted_at !== null) throw new InviteHouseholdGone();
-
-        // Step 7: already a live member → idempotent success, no dup, no use spent.
-        const existing = await loadLiveMembership(did, invite.household_id, trx);
-        if (existing) {
-          await setActiveHousehold(sessionId, invite.household_id, trx);
-          return { householdId: invite.household_id, name: household.name };
-        }
-
-        // Insert, or REVIVE a soft-deleted `(household_id, did)` row (the PK) to
-        // avoid a unique-violation on re-accept after removal.
-        const prior = await trx.selectFrom("household_member").select(["did"]).where("household_id", "=", invite.household_id).where("did", "=", did).executeTakeFirst();
-
-        if (prior) {
-          await trx
-            .updateTable("household_member")
-            .set({ deleted_at: null, tombstoned: false, role: invite.role, invited_by_did: invite.created_by_did, joined_at: sql`now()` })
-            .where("household_id", "=", invite.household_id)
-            .where("did", "=", did)
-            .execute();
-        } else {
-          await trx.insertInto("household_member").values({ household_id: invite.household_id, did, role: invite.role, invited_by_did: invite.created_by_did }).execute();
-        }
-
-        // Consume a use; flip to `accepted` once exhausted (single-use/bound flip
-        // immediately, multi-use links stay pending until the last use).
-        const newUses = invite.uses + 1;
-        const newStatus = newUses >= invite.max_uses ? "accepted" : invite.status;
-        await trx.updateTable("household_invite").set({ uses: newUses, status: newStatus }).where("id", "=", invite.id).execute();
-
-        await setActiveHousehold(sessionId, invite.household_id, trx);
-
-        // New member's public recipes become household recipes automatically when
-        // their Autoimport My Recipes preference is on (default).
-        const { importMemberRecipes } = await import("./autoimport");
-        await importMemberRecipes(trx, invite.household_id, did);
-
-        // TODO(email): notify the inviting owner (`invite.created_by_did`) that
-        // the invite was accepted (§6.3 / §11).
-
-        return { householdId: invite.household_id, name: household.name };
-      });
+    const did = session?.user.did;
+    if (!did) throw redirect({ to: "/login" });
+    return resolveRefusals(() => joinByInvite({ did, sessionId: session.session.id }, { tokenHash: hashInviteToken(data.token) }));
   });
 
 /**

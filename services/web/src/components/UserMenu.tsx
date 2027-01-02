@@ -66,7 +66,7 @@ function HouseholdSection({ verdict }: { verdict: OnboardingVerdict | null }) {
         </div>
       </div>
 
-      <DropdownMenuItem render={<Link to="/households" />}>
+      <DropdownMenuItem render={<Link to="/settings/household" />}>
         <Settings aria-hidden="true" />
         Manage household
       </DropdownMenuItem>
@@ -138,14 +138,17 @@ export default function UserMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        aria-label={`Account menu — @${displayHandle}`}
         title={`@${displayHandle}`}
         // The avatar carries its own ink border; the trigger adds the sticker
         // physics (hard shadow, lift on hover, press down) + focus ring.
         className="rounded-full shadow-pop transition-all outline-none motion-safe:hover:-translate-x-0.5 motion-safe:hover:-translate-y-0.5 hover:shadow-pop-lg motion-safe:active:translate-x-0.5 motion-safe:active:translate-y-0.5 active:shadow-pop-sm focus-visible:ring-3 focus-visible:ring-ring/50"
         render={
           <button type="button">
-            <UserAvatar handle={handle} image={image} size="lg" className="size-9 touch:size-(--control-h-touch)" />
+            {/* The initials stand in for a picture. Read out, or taken for the button's label, they are noise. */}
+            <span aria-hidden="true" className="contents">
+              <UserAvatar handle={handle} image={image} size="lg" className="size-9 touch:size-(--control-h-touch)" />
+            </span>
+            <span className="sr-only">Account menu — @{displayHandle}</span>
           </button>
         }
       />

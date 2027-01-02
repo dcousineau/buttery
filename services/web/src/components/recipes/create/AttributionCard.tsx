@@ -60,11 +60,13 @@ export function AttributionCard({
           <div className="flex flex-col gap-3 border-t-2 border-border/60 pt-3">
             {fields.map((f) => (
               <div key={f.key} className="flex flex-col gap-2">
-                <label className="bt-label">
+                <label htmlFor={`f-attr-${f.key}`} className="bt-label">
                   {f.label}
                   {f.required && <span className="font-bold text-destructive"> *</span>}
                 </label>
                 <Input
+                  id={`f-attr-${f.key}`}
+                  aria-required={f.required}
                   placeholder={f.placeholder}
                   value={state.values[f.key] ?? ""}
                   onChange={(e) => onChange({ ...state, values: { ...state.values, [f.key]: e.target.value } })}
@@ -73,10 +75,10 @@ export function AttributionCard({
             ))}
             {type === "original" && (
               <div className="flex flex-col gap-2">
-                <label className="bt-label">
+                <label htmlFor="f-attr-license" className="bt-label">
                   License<span className="font-bold text-destructive"> *</span>
                 </label>
-                <Select value={state.license} onChange={(e) => onChange({ ...state, license: e.target.value })}>
+                <Select id="f-attr-license" aria-required="true" value={state.license} onChange={(e) => onChange({ ...state, license: e.target.value })}>
                   <option value="">Choose a license…</option>
                   {LICENSE_OPTIONS.map((l) => (
                     <option key={l.value} value={l.value}>

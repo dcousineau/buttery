@@ -30,7 +30,11 @@ const config: Config = {
     // braces like `{ images: ... }` and `{#heading-id}` anchors from being
     // parsed as JSX expressions.
     format: "detect",
+    // Render ```mermaid code blocks as diagrams.
+    mermaid: true,
   },
+
+  themes: ["@docusaurus/theme-mermaid"],
 
   i18n: {
     defaultLocale: "en",

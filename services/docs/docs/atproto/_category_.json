@@ -1,11 +1,12 @@
 {
-  "label": "ATProto",
+  "label": "The Atmosphere",
   "position": 2,
   "collapsible": true,
   "collapsed": false,
   "link": {
     "type": "generated-index",
-    "title": "ATProto",
-    "description": "How Buttery stores recipes on the AT Protocol, the exchange.recipe.* lexicons, and how live records behave on the network."
+    "title": "The Atmosphere",
+    "slug": "/category/atproto",
+    "description": "How Buttery stores recipes on the Atmosphere (AT Protocol), the exchange.recipe.* lexicons, and how live records behave on the network."
   }
 }

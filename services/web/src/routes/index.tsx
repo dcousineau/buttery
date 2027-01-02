@@ -1,5 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { AtSign, CalendarRange, Check, CookingPot, Dices, FolderLock, ShoppingBasket, UtensilsCrossed } from "lucide-react";
+import { AtmosphereAccountLink } from "#/components/AtmosphereAccountLink";
+import { AtmosphereIcon } from "#/components/ui/atmosphere-icon";
+import { CalendarRange, Check, CookingPot, Dices, FolderLock, ShoppingBasket, UtensilsCrossed } from "lucide-react";
 import { listRecentRecipes, type RecipeCardData, resolveHomeRedirect } from "#/lib/api";
 import { MetaRow, PublisherLink } from "#/components/recipes/RecipeMeta";
 import { SourceLink } from "#/components/recipes/SourceLink";
@@ -35,18 +37,21 @@ function App() {
             spread <span className="text-primary">generously.</span>
           </h1>
           <p className="mt-5 max-w-xl text-base text-muted-foreground sm:text-lg">
-            <strong className="text-foreground">but·ter·y</strong> <em>(noun)</em> — a pantry; a room where the good stuff is kept. Buttery keeps your recipes on your own atproto
-            account, ready to share with friends — and big and bright on the counter while you cook.
+            <strong className="text-foreground">but·ter·y</strong> <em>(noun)</em> — a pantry; a room where the good stuff is kept. Buttery keeps your recipes on your own
+            Atmosphere account, ready to share with friends — and big and bright on the counter while you cook.
           </p>
           <div className="mt-6 flex flex-wrap gap-3">
             <Button size="lg" render={<Link to="/login" />} nativeButton={false}>
-              Sign in with atproto
+              Sign in with Atmosphere
               <AtprotoProviderCycle className="ml-1.5" />
             </Button>
             <Button size="lg" variant="outline" render={<a href="#features" />} nativeButton={false}>
               What's cooking
             </Button>
           </div>
+          <p className="mt-4 mb-0 text-sm">
+            <AtmosphereAccountLink />
+          </p>
         </div>
         <ButteryLogo variant="mark" />
       </section>
@@ -58,9 +63,9 @@ function App() {
         <p className="mt-3 max-w-xl text-sm text-muted-foreground sm:text-base">Tools built for planning the week, shopping the aisles, and cooking without touching your phone.</p>
         <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           <FeatureCard
-            icon={<AtSign />}
-            title="Built on atproto"
-            blurb="Your recipes are stored as portable atproto records in your own account. Keep them forever and take them to any app that speaks the lexicon."
+            icon={<AtmosphereIcon />}
+            title="Built on the Atmosphere"
+            blurb="Published recipes are stored as portable records in your own Atmosphere account. Keep them forever and take them to any app that speaks the lexicon."
           />
           <FeatureCard
             icon={<CookingPot />}

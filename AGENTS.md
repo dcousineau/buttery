@@ -17,7 +17,7 @@ Before edit files for big task:
 ## Working Style
 
 - Scope to task. No adjacent refactors unless asked.
-- Load skills before work in their domain: `local-dev` (dev stack), `buttery-design-system` + `docs/BRAND.md` (any UI), `accessibility-compliance` (new UI), `use-railway` (infra).
+- Load skills before work in their domain: `local-dev` (dev stack), `buttery-design-system` + `docs/BRAND.md` (any UI), `accessibility-compliance` (new UI), `use-railway` (infra), `atmosphere-groups` (household groups, spaces, group host).
 - Bash calls: no `$VAR`, `$(...)`, `KEY=value` prefixes, no complex quoting — permission analyzer can't parse, each trigger approval prompt. Need them → Write `.sh`, then `bash file.sh`.
 - `git -C <dir> ...`, never `cd <dir> && git ...` (same approval-prompt reason).
 - Prefer native CSS over JS listeners. Shared behavior live in shared `ui/` component, not call site.
@@ -31,6 +31,7 @@ Before edit files for big task:
 - `.railway/railway.ts` = infra source of truth. Edit it → `railway config plan` → `railway config apply`. Never hand-edit Railway dashboard state.
 - Uploads bucket CORS live in `.railway/railway.ts` `corsRules`, keyed on env public origin. `config apply` own whole rule set — hand-added rule = drift, apply remove it. Local dev rule live in `services/web/scripts/create-bucket.mjs` (run on boot) — keep two in sync. No manual `--cors-only` step for deployed env. Skip rule → photo upload die `net::ERR_FAILED`, no server log.
 - `.railway/railway.ts` serve EVERY env, branch on `ctx.environment` via `ENVIRONMENTS` table; unknown env throw, `enabled: false` env throw too. Staging row exist but OFF (env deleted) — no plan it. `preview` = base Railway copy for PR envs, origin from `${{RAILWAY_PUBLIC_DOMAIN}}`, never production copy. Never plan/apply PR env — read `docs/PREVIEW.md`. After edit, `railway config plan --environment` each ENABLED env. Turn env on → read `docs/STAGING.md` bootstrap (`BUTTERY_IAC_BOOTSTRAP=1`) first, no `--duplicate`.
+- Group host (`group-host` service, every household account) in `.railway/railway.ts`, one per env (own volume, own keys; names follow env host: `groups.<host>`, `*.<host>`), but three thing NOT: DNS records (`groups`, `*`, `_acme-challenge`, ownership TXT), `HOST_ADMINS`, off-Railway backup. Volume `group-host-data` hold SQLite + `host-secrets.json` — lose it, lose every household, no undo. Never approve plan that delete, detach, shrink or move it. One replica only, no autoscaler. New `*.buttery.recipes` subdomain → add DNS record AND label in `RESERVED_ADDRESSES`, else household can take name. Image tag bump → `docker-compose.yml` and `railway.ts` together, plus `bash .agents/skills/atmosphere-groups/sync-docs.sh <tag>` same commit (vendored host docs + spec; never hand-edit `references/`). Steps: `docs/GROUP_HOST_DEPLOY.md`.
 - `lexicons/*.json` — vendored + hand-patched for strict lex-schema 0.4.0. Read `lexicons/PATCHES.md` before touch or re-pull; CID manifest not track patches.
 
 ## Conventions Not Enforced by Tooling

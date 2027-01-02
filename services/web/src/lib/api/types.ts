@@ -21,6 +21,8 @@
 import type { Aisle } from "@buttery/food/aisles";
 import type { UnitDim } from "@buttery/food/units";
 import type { MealSlot, PlanDate } from "#/lib/plan/week";
+import type { RecipeRecordInput } from "#/lib/recipe-record";
+import type { CollectionDisplayState, RecipeDisplayState } from "#/lib/recipes/visibility";
 import type { RecipeTagLabel } from "#/lib/recipe-tags";
 
 // --- provenance ---------------------------------------------------------
@@ -38,7 +40,7 @@ export interface RecipeSource {
 // --- the household recipe box -------------------------------------------
 
 /** One ledger row (left pane). Filter/sort/search happen client-side over these. */
-export interface HouseholdRecipeRow {
+export interface HouseholdRecipeRow extends RecipeDisplayState {
   recipeId: string;
   title: string;
   favorite: boolean;
@@ -58,8 +60,6 @@ export interface HouseholdRecipeRow {
   addedByHandle: string | null;
   /** Source went unavailable on the network; still renders from cache. */
   unavailable: boolean;
-  /** A local draft/private recipe with no atproto record yet (shows a lock). */
-  unpublished: boolean;
 }
 
 /** Per-serving nutrition; individual cells are null when the value is absent. */
@@ -77,7 +77,7 @@ export interface HouseholdRecipeNoteView {
 }
 
 /** Full detail for a boxed recipe (right pane). */
-export interface HouseholdRecipeDetail {
+export interface HouseholdRecipeDetail extends RecipeDisplayState {
   recipeId: string;
   title: string;
   description: string | null;
@@ -102,8 +102,6 @@ export interface HouseholdRecipeDetail {
   unavailable: boolean;
   /** ISO timestamp the source went unavailable, when known. */
   unavailableSince: string | null;
-  /** A local draft/private recipe with no atproto record yet (publishable). */
-  unpublished: boolean;
   /**
    * Whether (and when next) this recipe is on the household's meal plan, so the
    * remove-from-box flow can warn without a second round trip (plan §7.2 / D8).
@@ -124,6 +122,11 @@ export interface HouseholdRecipeDetail {
    * before this shipped and still sitting in IndexedDB has no such key.
    */
   autoimportLock?: { handle: string | null; isSelf: boolean } | null;
+  /**
+   * A draft whose household has a space to put it in. Optional like
+   * `autoimportLock`: an older cached payload has no such key.
+   */
+  canSaveToHousehold?: boolean;
   /**
    * Diets the AUTHOR declared on the recipe itself (`recipe.suitable_for_diet`),
    * prettified. Distinct from anything the enrichment pipeline derived — see
@@ -196,7 +199,7 @@ export interface GlobalRecipeResult {
  * @sam" without a second lookup, and can still be null for a DID nothing in
  * this instance has ever seen.
  */
-export interface CollectionSummary {
+export interface CollectionSummary extends CollectionDisplayState {
   id: string;
   name: string;
   description: string | null;
@@ -219,7 +222,7 @@ export interface CollectionSummary {
 
 // --- the meal plan ------------------------------------------------------
 
-export interface PlanRecipeEntry {
+export interface PlanRecipeEntry extends RecipeDisplayState {
   id: string;
   kind: "recipe";
   position: number;
@@ -235,8 +238,6 @@ export interface PlanRecipeEntry {
   inBox: boolean;
   /** Source went unavailable on the network; still renders from the local cache. */
   unavailable: boolean;
-  /** A local draft with no atproto record yet ("private draft" flag). */
-  unpublished: boolean;
   cookedAt: string | null;
   /** "@sam", already prefixed; null when unresolvable. */
   cookedByHandle: string | null;
@@ -437,6 +438,114 @@ export interface HouseholdMemberView {
   isSelf: boolean;
   /** Whether this member's public recipes are autoimported into the household. */
   autoimportMyRecipes: boolean;
+}
+
+/**
+ * The result of a change to a household that has an account on the group host.
+ * Three refusals are results rather than errors, because each has its own remedy:
+ * - `reauth_required` — the CALLER's atproto grant is too old. They reconnect.
+ * - `needs_reauth` — the HOUSEHOLD's account must be reconnected by an owner.
+ * - `handle_taken` — the handle picked for a new account is not free. They pick another.
+ */
+export type HouseholdActionResult<T extends object = object> =
+  | ({ status: "ok" } & T)
+  | { status: "reauth_required"; missingScope: string | null }
+  | { status: "needs_reauth" }
+  | { status: "handle_taken" };
+
+/** Whether a household's account could be called `label` + `domain`. */
+export interface HandleCheck {
+  /** What was checked. When a free one was asked for, it may differ from what was sent. */
+  label: string;
+  /** The group host's suffix, with its leading dot. */
+  domain: string;
+  available: boolean;
+}
+
+/** What converting an old household to a group did. */
+export interface ConvertedHousehold {
+  /** The handle its account has. */
+  handle: string;
+  /** Members who join the group once they have signed in to Buttery again. */
+  waiting: string[];
+  /** Members who could not be joined just now. They can join from the household's settings. */
+  failed: string[];
+}
+
+/**
+ * How far a change to the recipe box or a collection has got. In every case it is saved in Buttery.
+ * - `none` — the household has no account, so there is nowhere further to go.
+ * - `synced` — it is in the household space.
+ * - `pending` — it is owed to the space, and a later request will make the write.
+ * - `needs_reauth` — as `pending`, but an owner has to reconnect the account first.
+ */
+export type HouseholdSync = "none" | "synced" | "pending" | "needs_reauth";
+
+/**
+ * What an edit to a collection reports beyond being saved. A collection can have
+ * two records, and either can be behind without the other.
+ */
+export interface CollectionSync {
+  /** The public copy, if it has one, could not be updated. `retryCollectionSync` tries again. */
+  stale: boolean;
+  /** The household's own record. `none` also when the edit changed nothing. */
+  household: HouseholdSync;
+}
+
+/** What the edit form starts from. */
+export interface RecipeForEdit {
+  recipeId: string;
+  record: RecipeRecordInput;
+  /** Set for an imported recipe, whose attribution stays the page it came from. */
+  sourceUrl: string | null;
+  imageUrl: string | null;
+}
+
+/** Recipes and collections Buttery has and the household space doesn't yet. */
+export interface UnsyncedCount {
+  recipes: number;
+  collections: number;
+}
+
+/** What converting would do, from Buttery's own records. */
+export interface ConversionPreview extends UnsyncedCount {
+  /** Members who join the account as it is made, by handle. Never the owner converting. */
+  joining: string[];
+  /** Members who have to sign in to Buttery again before they can join. */
+  waiting: string[];
+}
+
+/**
+ * Where the person looking stands with the account.
+ * - `in` — they are in the household's group.
+ * - `can_join` — they are not, and can join now.
+ * - `needs_sign_in` — they are not, and have to sign in to Buttery again to join.
+ * - null — unknown, because the account is disconnected or the group host can't be asked.
+ */
+export type AccountStanding = "in" | "can_join" | "needs_sign_in" | null;
+
+/** A household's account on the group host. `none` = created before accounts existed, and not converted since. */
+export type HouseholdAccountView =
+  | {
+      state: "none";
+      /** An earlier conversion made an account with this handle and got no further. Converting finishes it. */
+      unfinishedHandle: string | null;
+      preview: ConversionPreview;
+    }
+  | {
+      state: "active" | "needs_reauth";
+      did: string;
+      /** Null when the group host can't be asked right now. */
+      handle: string | null;
+      /** Handle of the owner Buttery was connected by, when known. */
+      connectedByHandle: string | null;
+      you: AccountStanding;
+      unsynced: UnsyncedCount;
+    };
+
+/** Whether the app chrome should ask the caller to convert their household: true only for an owner of a household with no account. */
+export interface ConversionNudge {
+  convert: boolean;
 }
 
 /** A pending BOUND invite for the caller, surfaced on the onboarding screen. */

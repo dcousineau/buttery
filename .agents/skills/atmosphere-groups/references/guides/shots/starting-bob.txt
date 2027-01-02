@@ -1,0 +1,14 @@
+- banner:
+  - link "Atmosphere Groups":
+  - group: "@bob.test"
+- main:
+  - heading "Book club" [level=1]
+  - paragraph: bookclub.groups.test
+  - paragraph: We read one book a month and meet to talk it over.
+  - paragraph: Joining is by request.
+  - heading "Ask to join" [level=2]
+  - paragraph: Someone in Book club reviews each request.
+  - text: Note (optional)
+  - textbox "Note (optional)"
+  - button "Send request"
+- contentinfo: console.group-host.internal runs Atmosphere Groups

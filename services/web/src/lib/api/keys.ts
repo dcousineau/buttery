@@ -76,6 +76,8 @@ export const keys = {
     collections: (hid: HouseholdId) => ["household", hid, "collections"] as const,
     members: (hid: HouseholdId) => ["household", hid, "members"] as const,
     preferences: (hid: HouseholdId) => ["household", hid, "preferences"] as const,
+    /** Whether the chrome asks the caller to convert the household to a group. */
+    conversion: (hid: HouseholdId) => ["household", hid, "conversion"] as const,
     /**
      * One randomizer pool read, keyed by its filters (meal randomizer plan
      * §4). Unlike every other row in this namespace, a query built on this

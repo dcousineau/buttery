@@ -4,8 +4,8 @@ import type { Main as RecipeRecord } from "@buttery/lexicons/exchange/recipe/rec
 import { getAtprotoOAuthClient } from "./oauth-node";
 
 /**
- * Thrown when the PDS rejects a write because the stored OAuth grant predates
- * (or is narrower than) the scopes in `ATPROTO_SCOPE`. Not recoverable
+ * Thrown when the PDS rejects a call because the stored OAuth grant predates
+ * (or is narrower than) the scopes in `PERSONAL_SCOPE`. Not recoverable
  * server-side: a refresh token carries its original scope, so the only fix is
  * sending the user back through the authorization flow.
  */
@@ -27,7 +27,7 @@ export class AtprotoScopeError extends Error {
  * the code the PDS surfaces isn't specific to this case. Matching the message
  * also hands us the exact missing scope to name in the re-auth prompt.
  */
-function asScopeError(err: unknown): AtprotoScopeError | null {
+export function asScopeError(err: unknown): AtprotoScopeError | null {
   const message = err instanceof Error ? err.message : typeof err === "string" ? err : "";
   const match = /Missing required scope "([^"]*)"/.exec(message);
   return match ? new AtprotoScopeError(match[1] || null) : null;

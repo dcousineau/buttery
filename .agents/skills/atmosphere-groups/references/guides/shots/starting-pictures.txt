@@ -1,0 +1,6 @@
+- heading "Picture" [level=2]
+- list:
+  - listitem:
+    - strong: Avatar
+    - button "Remove the avatar": Remove
+    - button "Change the avatar": Change
