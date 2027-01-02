@@ -100,5 +100,6 @@ Deleting a household removes it from Buttery for every member, and Buttery signs
 out of its Group. The Group and the records already in it are **not** erased from
 the Group host.
 
-Want the technical picture? Read
+Want the technical picture? Start with the diagrams in
+[Household layout](./layout.md), then read
 [Households on the protocol](./on-the-protocol.md).
