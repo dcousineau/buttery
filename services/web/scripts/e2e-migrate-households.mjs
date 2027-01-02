@@ -129,7 +129,7 @@ await run(async () => {
     check(`${who} sees what is household only`, (await page.getByRole("img", { name: "Household only" }).count()) > 0);
     await shot(page, `after-${who}`);
   }
-  await chef.goto(`${APP}/households`, { waitUntil: "networkidle" });
+  await chef.goto(`${APP}/settings/household`, { waitUntil: "networkidle" });
   await title(chef, NAME).waitFor();
   check("settings show the account as connected", (await chef.getByRole("button", { name: "Reconnect household account" }).count()) === 0);
   await sous.goto(`${APP}/household/recipes/${CAKE}`, { waitUntil: "networkidle" });
@@ -138,7 +138,7 @@ await run(async () => {
   check("the app can write to it: sous's favourite is on the host", favourite === true);
 
   console.log("\n== clean up ==");
-  await chef.goto(`${APP}/households`, { waitUntil: "networkidle" });
+  await chef.goto(`${APP}/settings/household`, { waitUntil: "networkidle" });
   await chef.getByRole("button", { name: "Delete household" }).click();
   await chef.getByRole("dialog").getByRole("button", { name: "Delete household" }).click();
   await until("the household to go", async () => (await householdNamed(NAME)).deleted_at);

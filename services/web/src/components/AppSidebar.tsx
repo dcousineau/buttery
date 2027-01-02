@@ -88,7 +88,11 @@ export default function AppSidebar() {
         <SidebarFooter>
           <SidebarMenu>
             <SidebarMenuItem>
-              <SidebarMenuButton isActive={pathname === "/households"} className={ACTIVE} render={<Link to="/households" onClick={() => setOpenMobile(false)} />}>
+              <SidebarMenuButton
+                isActive={pathname === "/settings" || pathname.startsWith("/settings/")}
+                className={ACTIVE}
+                render={<Link to="/settings" onClick={() => setOpenMobile(false)} />}
+              >
                 <span className="relative flex shrink-0">
                   <Settings />
                   {needsAttention ? (

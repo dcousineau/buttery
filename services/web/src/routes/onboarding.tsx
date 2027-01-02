@@ -9,6 +9,7 @@ import { createHousehold } from "#/lib/api";
 import { errorMessage } from "#/lib/api";
 import { useHydratedSession } from "#/lib/auth-client";
 import { formatPublished } from "#/lib/format";
+import { ExistingGroupPlaceholder } from "#/components/households/ExistingGroupPlaceholder";
 import { HandleField } from "#/components/households/HandleField";
 import { HouseholdAccountDisclosure } from "#/components/households/HouseholdAccountDisclosure";
 import { useHandlePick } from "#/components/households/use-handle-pick";
@@ -566,6 +567,9 @@ function CreateHouseholdCard({ initialName, initialHandle }: { initialName: stri
             </p>
           ) : null}
         </form>
+
+        <div className={HAIRLINE} />
+        <ExistingGroupPlaceholder />
         {reauthDialog}
       </CardContent>
     </Card>

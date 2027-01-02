@@ -161,7 +161,7 @@ const drafts = (page) => page.getByRole("img", { name: "Draft — only in Butter
 const activate = (old, person) => db.query('update session set active_household_id = $1 where "userId" = (select id from "user" where did = $2)', [old.id, person.did]);
 async function openSettings(page, person, old) {
   await activate(old, person);
-  await page.goto(`${APP}/households`, { waitUntil: "networkidle" });
+  await page.goto(`${APP}/settings/household`, { waitUntil: "networkidle" });
   await title(page, old.name).waitFor();
 }
 async function openBox(page, person, old) {
@@ -749,7 +749,7 @@ const scenarios = {
     await checkStillOld("spent session", tired, beforeTired);
     await chef.getByRole("button", { name: "Reconnect account" }).click();
     await passPds(chef, CHEF);
-    await chef.waitForURL(/\/households/);
+    await chef.waitForURL(/\/settings\/household/);
     await chef.waitForLoadState("networkidle");
     await title(chef, tired.name).waitFor();
     check("reconnecting comes back to the same household, handle kept", (await handleField(chef).inputValue()) === handleOf("tired"), await handleField(chef).inputValue());
@@ -976,7 +976,7 @@ const scenarios = {
       recipes: [["mixed", "draft"]],
     });
     await openBox(chef, CHEF, old);
-    await chef.goto(`${APP}/households`, { waitUntil: "networkidle" });
+    await chef.goto(`${APP}/settings/household`, { waitUntil: "networkidle" });
     const newer = `Deep mixed new ${stamp}`;
     await makeHousehold(chef, newer);
     const fresh = await householdNamed(newer);

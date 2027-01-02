@@ -14,7 +14,7 @@ const sessionOf = (key, to) => db.query("update atproto_oauth_session set key = 
 
 async function settings(page, person) {
   await open(page, person);
-  await page.goto(`${APP}/households`, { waitUntil: "networkidle" });
+  await page.goto(`${APP}/settings/household`, { waitUntil: "networkidle" });
   return section(page, "Household account");
 }
 
@@ -71,7 +71,7 @@ await run(async () => {
   check("sous can read the household space", (await recordsIn(home, SAVED_RECIPE, SOUS)).size === RECIPES.length);
 
   console.log("\n== clean up ==");
-  await chef.goto(`${APP}/households`, { waitUntil: "networkidle" });
+  await chef.goto(`${APP}/settings/household`, { waitUntil: "networkidle" });
   await chef.getByRole("button", { name: "Delete household" }).click();
   await chef.getByRole("dialog").getByRole("button", { name: "Delete household" }).click();
   await until("the household to go", async () => (await one("select deleted_at from household where id = $1", [HH])).deleted_at);

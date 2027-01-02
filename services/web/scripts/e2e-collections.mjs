@@ -243,7 +243,7 @@ await run(async () => {
   await openEdit(chef, FEASTS);
   check("so does the edit dialog", await dialog(chef).getByText("Not yet saved to household").isVisible());
   await shot(chef, "held-back");
-  await chef.goto(`${APP}/households`, { waitUntil: "networkidle" });
+  await chef.goto(`${APP}/settings/household`, { waitUntil: "networkidle" });
   await chef.getByRole("button", { name: "Reconnect household account" }).click();
   await checkCollection("after reconnecting", { name: FEASTS, recipes: [RICE, PIE, STEW] });
 
@@ -266,7 +266,7 @@ await run(async () => {
   check("no recipe went with it", same(await savedRecipes(), recipesBefore));
 
   console.log("\n== sous leaves ==");
-  await sous.goto(`${APP}/households`, { waitUntil: "networkidle" });
+  await sous.goto(`${APP}/settings/household`, { waitUntil: "networkidle" });
   await sous.getByRole("button", { name: "Leave household" }).click();
   await dialog(sous).getByRole("button", { name: "Leave", exact: true }).click();
   await until("sous to go", () => one("select 1 from household_member where household_id = $1 and did = $2 and deleted_at is not null", [home.id, SOUS.did]));
@@ -275,7 +275,7 @@ await run(async () => {
   console.log("\n== clean up ==");
   await xrpc(PDS, "com.atproto.repo.deleteRecord", { token: CHEF.jwt, body: { repo, collection, rkey } });
   await xrpc(PDS, "com.atproto.repo.deleteRecord", { token: CHEF.jwt, body: { repo: CHEF.did, collection: "exchange.recipe.recipe", rkey: live.uri.split("/").at(-1) } });
-  await chef.goto(`${APP}/households`, { waitUntil: "networkidle" });
+  await chef.goto(`${APP}/settings/household`, { waitUntil: "networkidle" });
   await chef.getByRole("button", { name: "Delete household" }).click();
   await dialog(chef).getByRole("button", { name: "Delete household" }).click();
   await until("the household to go", async () => (await householdNamed(NAME)).deleted_at);

@@ -18,6 +18,7 @@ import { Route as OauthClientMetadataDotjsonRouteImport } from './routes/oauth-c
 import { Route as OfflineRouteImport } from './routes/offline'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as TipJarRouteImport } from './routes/tip-jar'
 import { Route as HouseholdIndexRouteImport } from './routes/household.index'
@@ -29,6 +30,8 @@ import { Route as HouseholdsIndexRouteImport } from './routes/households.index'
 import { Route as HouseholdsSwitchRouteImport } from './routes/households.switch'
 import { Route as InviteTokenRouteImport } from './routes/invite.$token'
 import { Route as RecipesIdRouteImport } from './routes/recipes.$id'
+import { Route as SettingsIndexRouteImport } from './routes/settings.index'
+import { Route as SettingsHouseholdRouteImport } from './routes/settings.household'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiPlanWeekDoticsRouteImport } from './routes/api/plan/week[.]ics'
 import { Route as HouseholdRecipesIndexRouteImport } from './routes/household.recipes.index'
@@ -85,6 +88,11 @@ const PrivacyRoute = PrivacyRouteImport.update({
   path: '/privacy',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SettingsRoute = SettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TermsRoute = TermsRouteImport.update({
   id: '/terms',
   path: '/terms',
@@ -139,6 +147,16 @@ const RecipesIdRoute = RecipesIdRouteImport.update({
   id: '/recipes/$id',
   path: '/recipes/$id',
   getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsIndexRoute = SettingsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsHouseholdRoute = SettingsHouseholdRouteImport.update({
+  id: '/household',
+  path: '/household',
+  getParentRoute: () => SettingsRoute,
 } as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
@@ -197,6 +215,7 @@ export interface FileRoutesByFullPath {
   '/offline': typeof OfflineRoute
   '/onboarding': typeof OnboardingRoute
   '/privacy': typeof PrivacyRoute
+  '/settings': typeof SettingsRouteWithChildren
   '/terms': typeof TermsRoute
   '/tip-jar': typeof TipJarRoute
   '/household/list': typeof HouseholdListRoute
@@ -206,8 +225,10 @@ export interface FileRoutesByFullPath {
   '/households/switch': typeof HouseholdsSwitchRoute
   '/invite/$token': typeof InviteTokenRoute
   '/recipes/$id': typeof RecipesIdRoute
+  '/settings/household': typeof SettingsHouseholdRoute
   '/household/': typeof HouseholdIndexRoute
   '/households/': typeof HouseholdsIndexRoute
+  '/settings/': typeof SettingsIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/plan/week.ics': typeof ApiPlanWeekDoticsRoute
   '/household/recipes/$id': typeof HouseholdRecipesIdRoute
@@ -236,8 +257,10 @@ export interface FileRoutesByTo {
   '/households/switch': typeof HouseholdsSwitchRoute
   '/invite/$token': typeof InviteTokenRoute
   '/recipes/$id': typeof RecipesIdRoute
+  '/settings/household': typeof SettingsHouseholdRoute
   '/household': typeof HouseholdIndexRoute
   '/households': typeof HouseholdsIndexRoute
+  '/settings': typeof SettingsIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/plan/week.ics': typeof ApiPlanWeekDoticsRoute
   '/household/recipes/$id': typeof HouseholdRecipesIdRoute
@@ -259,6 +282,7 @@ export interface FileRoutesById {
   '/offline': typeof OfflineRoute
   '/onboarding': typeof OnboardingRoute
   '/privacy': typeof PrivacyRoute
+  '/settings': typeof SettingsRouteWithChildren
   '/terms': typeof TermsRoute
   '/tip-jar': typeof TipJarRoute
   '/household/list': typeof HouseholdListRoute
@@ -268,8 +292,10 @@ export interface FileRoutesById {
   '/households/switch': typeof HouseholdsSwitchRoute
   '/invite/$token': typeof InviteTokenRoute
   '/recipes/$id': typeof RecipesIdRoute
+  '/settings/household': typeof SettingsHouseholdRoute
   '/household/': typeof HouseholdIndexRoute
   '/households/': typeof HouseholdsIndexRoute
+  '/settings/': typeof SettingsIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/plan/week.ics': typeof ApiPlanWeekDoticsRoute
   '/household/recipes/$id': typeof HouseholdRecipesIdRoute
@@ -292,6 +318,7 @@ export interface FileRouteTypes {
     | '/offline'
     | '/onboarding'
     | '/privacy'
+    | '/settings'
     | '/terms'
     | '/tip-jar'
     | '/household/list'
@@ -301,8 +328,10 @@ export interface FileRouteTypes {
     | '/households/switch'
     | '/invite/$token'
     | '/recipes/$id'
+    | '/settings/household'
     | '/household/'
     | '/households/'
+    | '/settings/'
     | '/api/auth/$'
     | '/api/plan/week.ics'
     | '/household/recipes/$id'
@@ -331,8 +360,10 @@ export interface FileRouteTypes {
     | '/households/switch'
     | '/invite/$token'
     | '/recipes/$id'
+    | '/settings/household'
     | '/household'
     | '/households'
+    | '/settings'
     | '/api/auth/$'
     | '/api/plan/week.ics'
     | '/household/recipes/$id'
@@ -353,6 +384,7 @@ export interface FileRouteTypes {
     | '/offline'
     | '/onboarding'
     | '/privacy'
+    | '/settings'
     | '/terms'
     | '/tip-jar'
     | '/household/list'
@@ -362,8 +394,10 @@ export interface FileRouteTypes {
     | '/households/switch'
     | '/invite/$token'
     | '/recipes/$id'
+    | '/settings/household'
     | '/household/'
     | '/households/'
+    | '/settings/'
     | '/api/auth/$'
     | '/api/plan/week.ics'
     | '/household/recipes/$id'
@@ -385,6 +419,7 @@ export interface RootRouteChildren {
   OfflineRoute: typeof OfflineRoute
   OnboardingRoute: typeof OnboardingRoute
   PrivacyRoute: typeof PrivacyRoute
+  SettingsRoute: typeof SettingsRouteWithChildren
   TermsRoute: typeof TermsRoute
   TipJarRoute: typeof TipJarRoute
   HouseholdListRoute: typeof HouseholdListRoute
@@ -468,6 +503,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PrivacyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings': {
+      id: '/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof SettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/terms': {
       id: '/terms'
       path: '/terms'
@@ -545,6 +587,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RecipesIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings/': {
+      id: '/settings/'
+      path: '/'
+      fullPath: '/settings/'
+      preLoaderRoute: typeof SettingsIndexRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/household': {
+      id: '/settings/household'
+      path: '/household'
+      fullPath: '/settings/household'
+      preLoaderRoute: typeof SettingsHouseholdRouteImport
+      parentRoute: typeof SettingsRoute
+    }
     '/api/auth/$': {
       id: '/api/auth/$'
       path: '/api/auth/$'
@@ -611,6 +667,20 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface SettingsRouteChildren {
+  SettingsHouseholdRoute: typeof SettingsHouseholdRoute
+  SettingsIndexRoute: typeof SettingsIndexRoute
+}
+
+const SettingsRouteChildren: SettingsRouteChildren = {
+  SettingsHouseholdRoute: SettingsHouseholdRoute,
+  SettingsIndexRoute: SettingsIndexRoute,
+}
+
+const SettingsRouteWithChildren = SettingsRoute._addFileChildren(
+  SettingsRouteChildren,
+)
+
 interface HouseholdRecipesRouteChildren {
   HouseholdRecipesIdRoute: typeof HouseholdRecipesIdRoute
   HouseholdRecipesNewRoute: typeof HouseholdRecipesNewRoute
@@ -638,6 +708,7 @@ const rootRouteChildren: RootRouteChildren = {
   OfflineRoute: OfflineRoute,
   OnboardingRoute: OnboardingRoute,
   PrivacyRoute: PrivacyRoute,
+  SettingsRoute: SettingsRouteWithChildren,
   TermsRoute: TermsRoute,
   TipJarRoute: TipJarRoute,
   HouseholdListRoute: HouseholdListRoute,

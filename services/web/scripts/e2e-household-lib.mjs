@@ -130,7 +130,7 @@ export async function makeHousehold(page, name) {
     await page.locator("main button").first().click();
     await page.waitForURL(`${APP}/household`);
   }
-  await page.goto(`${APP}/households`, { waitUntil: "networkidle" });
+  await page.goto(`${APP}/settings/household`, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "create another" }).click();
   await page.getByLabel("New household name").fill(name);
   await act(page.getByRole("button", { name: "Create another" }), title(page, name));
@@ -138,7 +138,7 @@ export async function makeHousehold(page, name) {
 
 /** Bring `guest` into the household `host` has open, by an invite link. */
 export async function invite(host, guest) {
-  await host.goto(`${APP}/households`, { waitUntil: "networkidle" });
+  await host.goto(`${APP}/settings/household`, { waitUntil: "networkidle" });
   await host.getByRole("radio", { name: /Shareable link/ }).check({ force: true });
   await host.getByRole("button", { name: "Create invite" }).click();
   await host.getByText("Invite link", { exact: true }).waitFor();

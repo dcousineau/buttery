@@ -580,7 +580,7 @@ async function createForm(page, screen, { name, handle, submit, as, dialog = fal
 
 async function settingsScreens(page) {
   console.log("\n== household settings, as an owner ==");
-  await goto(page, "/households");
+  await goto(page, "/settings/household");
   await section(page, "Household account").getByText("Connected", { exact: true }).waitFor();
   await audit(page, "settings, owner");
   await walk(page, "settings, owner");
@@ -623,7 +623,7 @@ async function settingsScreens(page) {
 /** Make the two kinds of invite with the keyboard, and take one back. Returns the link. */
 async function inviteScreens(page) {
   console.log("\n== inviting ==");
-  await goto(page, "/households");
+  await goto(page, "/settings/household");
   const submit = page.getByRole("button", { name: "Create invite" });
   await hush(page);
   await press(page, submit);
@@ -665,7 +665,7 @@ async function inviteScreens(page) {
 /** With someone else in the household, an owner has buttons for each person. */
 async function memberButtons(page) {
   console.log("\n== an owner takes someone out ==");
-  await goto(page, "/households");
+  await goto(page, "/settings/household");
   await audit(page, "settings, owner of two");
   const members = section(page, /^Members/);
   const about = await members
@@ -708,7 +708,7 @@ async function joinScreens(link) {
   await guest.waitForURL(`${APP}/household`);
   check("joining works with the keyboard alone", Boolean(await until("the member", async () => (await membersOf(await householdNamed(NAME)))[SOUS.did])));
 
-  await goto(guest, "/households");
+  await goto(guest, "/settings/household");
   check("a member has no owner's buttons", (await guest.getByRole("button", { name: /Rename|Delete household/ }).count()) === 0);
   await audit(guest, "settings, member");
   await walk(guest, "settings, member");
@@ -802,7 +802,7 @@ async function recipeScreens(page) {
 
 async function secondHousehold(page) {
   console.log("\n== another household ==");
-  await goto(page, "/households");
+  await goto(page, "/settings/household");
   const opener = page.getByRole("button", { name: "create another" });
   const dialog = await openDialog(page, opener, "create another dialog");
   await checkFields(page, "create another dialog");
@@ -841,7 +841,7 @@ async function secondHousehold(page) {
 /** Without its stored grant, the server answers as it does a sign-in from before households had accounts. */
 async function reauthDialog(page) {
   console.log("\n== asked for new permission ==");
-  await goto(page, "/households");
+  await goto(page, "/settings/household");
   await press(page, page.getByRole("button", { name: "create another" }));
   await write(page, page.getByLabel("New household name"), `C-${stamp} never`);
   await page.getByText(/^Available/).waitFor();
@@ -867,12 +867,12 @@ async function oldHousehold(owner, member) {
   await seed();
   await db.query("update household set name = $2 where id = $1", [HH, OLD]);
   await openOld(member, SOUS);
-  await goto(member, "/households");
+  await goto(member, "/settings/household");
   await audit(member, "old household, member");
   await openOld(owner, CHEF);
   check("old household: drafts are said in words", (await owner.getByRole("img", { name: "Draft — only in Buttery" }).count()) >= 2);
   await audit(owner, "old household, recipe box");
-  await goto(owner, "/households");
+  await goto(owner, "/settings/household");
   const card = section(owner, "Household account");
   await card.getByText("Available", { exact: true }).waitFor();
   await audit(owner, "convert");
@@ -926,7 +926,7 @@ async function oldHousehold(owner, member) {
 async function motion(page) {
   console.log("\n== motion ==");
   await page.emulateMedia({ reducedMotion: "reduce" });
-  for (const path of ["/login", "/households", "/household/recipes", `/household/recipes/${SOUP}`]) {
+  for (const path of ["/login", "/settings/household", "/household/recipes", `/household/recipes/${SOUP}`]) {
     await goto(page, path);
     const moving = await page.evaluate(() =>
       document
@@ -957,7 +957,7 @@ async function joined(owner) {
   return guest;
 }
 async function deleteHousehold(page) {
-  await goto(page, "/households");
+  await goto(page, "/settings/household");
   const opener = page.getByRole("button", { name: "Delete household" });
   await press(page, opener);
   await press(page, page.getByRole("dialog").getByRole("button", { name: "Delete household" }));

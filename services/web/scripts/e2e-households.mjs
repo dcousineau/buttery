@@ -91,7 +91,7 @@ async function checkRoles(label, household, chef, sous) {
   check(`${label}: group host`, same(host, { chef: asHost(chef), sous: asHost(sous) }), host);
 }
 
-const openHousehold = (page) => page.goto(`${APP}/households`, { waitUntil: "networkidle" });
+const openHousehold = (page) => page.goto(`${APP}/settings/household`, { waitUntil: "networkidle" });
 /**
  * Wait for the app to move off a household's page, to one that has loaded. Not by
  * role: an open dialog hides the heading from the accessibility tree.
@@ -256,7 +256,7 @@ await run(async () => {
   check("nothing was made", (await groupsOf()) === before && !(await householdNamed(SECOND)));
   await chef.getByRole("button", { name: "Reconnect account" }).click();
   await passPds(chef, CHEF);
-  await chef.waitForURL(/\/households\?create=/);
+  await chef.waitForURL(/\/settings\/household\?create=/);
   await chef.waitForLoadState("networkidle");
   const kept = await chef.getByLabel("New household name").inputValue();
   check("reconnecting returns chef to the form, name kept", kept === SECOND, kept);

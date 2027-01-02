@@ -131,7 +131,7 @@ const preview = (page) => page.locator('[data-slot="handle-preview"]');
 const saysNow = (page, text) => says(page).filter({ hasText: text }).waitFor();
 const hasFocus = (locator) => locator.evaluate((el) => el === el.ownerDocument.activeElement);
 
-const openSettings = (page) => page.goto(`${APP}/households`, { waitUntil: "networkidle" });
+const openSettings = (page) => page.goto(`${APP}/settings/household`, { waitUntil: "networkidle" });
 async function openCreateAnother(page) {
   await openSettings(page);
   await page.getByRole("button", { name: "create another" }).click();
@@ -317,7 +317,7 @@ async function steps() {
   console.log("\n== A1: a first sign-in is held on onboarding ==");
   const sous = watch(await signIn(SOUS));
   check("signing in lands on onboarding", sous.url() === `${APP}/onboarding`, sous.url());
-  for (const path of ["/household", "/households", "/household/recipes"]) {
+  for (const path of ["/household", "/settings/household", "/households", "/household/recipes"]) {
     await sous.goto(`${APP}${path}`, { waitUntil: "networkidle" });
     check(`${path} leads back there`, sous.url() === `${APP}/onboarding`, sous.url());
   }

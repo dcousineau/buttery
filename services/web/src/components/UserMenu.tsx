@@ -66,7 +66,7 @@ function HouseholdSection({ verdict }: { verdict: OnboardingVerdict | null }) {
         </div>
       </div>
 
-      <DropdownMenuItem render={<Link to="/households" />}>
+      <DropdownMenuItem render={<Link to="/settings/household" />}>
         <Settings aria-hidden="true" />
         Manage household
       </DropdownMenuItem>

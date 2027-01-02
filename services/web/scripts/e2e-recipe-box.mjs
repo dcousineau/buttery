@@ -190,7 +190,7 @@ await run(async () => {
   const held = await asKept(draft);
   check("the change is saved, and owed", held.favorite === true && held.publish_state === "stale", held);
   check("the household needs reconnecting", (await householdNamed(NAME)).state === "needs_reauth");
-  await chef.goto(`${APP}/households`, { waitUntil: "networkidle" });
+  await chef.goto(`${APP}/settings/household`, { waitUntil: "networkidle" });
   await chef.getByRole("button", { name: "Reconnect household account" }).click();
   await until("the owed write", async () => (await asKept(draft)).publish_state === "synced");
   await checkRecord("after reconnecting", draft, (r) => r.favorite === true);
@@ -206,7 +206,7 @@ await run(async () => {
   check("the public recipe itself stays", (await recipeNamed(PIE))?.id === pie);
 
   console.log("\n== clean up ==");
-  await chef.goto(`${APP}/households`, { waitUntil: "networkidle" });
+  await chef.goto(`${APP}/settings/household`, { waitUntil: "networkidle" });
   await chef.getByRole("button", { name: "Delete household" }).click();
   await chef.getByRole("dialog").getByRole("button", { name: "Delete household" }).click();
   await until("the household to go", async () => (await householdNamed(NAME)).deleted_at);

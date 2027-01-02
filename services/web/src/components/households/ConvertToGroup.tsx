@@ -33,7 +33,7 @@ export function ConvertToGroup({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const pick = useHandlePick({ name, initial: initialHandle, householdId });
-  const { accepted, reauthDialog } = useHouseholdRefusals(setError, householdFormPath("/households", { handle: pick.label }));
+  const { accepted, reauthDialog } = useHouseholdRefusals(setError, householdFormPath("/settings/household", { handle: pick.label }));
 
   /** An error is about the handle that was submitted, not the one they pick next. */
   function edit(value: string) {
